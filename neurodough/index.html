@@ -212,7 +212,7 @@ async function build(kind,body){
       for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
         while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);if(!line.trim())continue;let o;try{o=JSON.parse(line)}catch(e){continue}
           if(typeof o.p==='number')$('ndBarFill').style.width=Math.min(95,4+o.p/260)+'%';
-          if(o.error)error=o.error;if(o.done)result=o}}
+          if(o.error)error=o.error+(o.why?' (Reason: '+String(o.why).slice(0,30)+')':'');if(o.done)result=o}}
       if(!result&&!error)error='The connection dropped. Refresh the page to check if your game finished.'}
   }catch(e){error='The connection dropped. Refresh the page to check if your game finished.'}
   clearInterval(tick);busy=false;$('ndBuild').hidden=true;

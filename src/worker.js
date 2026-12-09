@@ -77,7 +77,9 @@ Hard technical rules:
 - Fill the whole window and stay responsive: resize the canvas on window resize and work in both landscape and portrait.
 - Controls must work with touch (pointer events), mouse and keyboard. Buttons and targets at least 64px.
 - Start with a calm title screen and a big Play button; audio may only start after that first tap. Include a clearly visible Sound on/off button and a Pause button.
-- Must be bug-free and playable for at least 5 minutes. Keep the code compact and clear (aim for under 40 KB).
+- Must be bug-free and playable for at least 5 minutes.
+- Keep the code compact: aim for under 35 KB. Use data arrays and loops instead of repeating similar code, keep comments short, and do not include long word lists (around 20 to 40 items is plenty).
+- If the plan mentions a voice reading words aloud, use the browser's built-in speechSynthesis, only after a tap, and wrap it in try/catch so the game still works without it.
 
 Design rules for neurodivergent kids:
 - Follow the plan's sensory needs precisely. Default to calm: soft colours with good contrast, smooth slow motion, gentle sounds, no flashing faster than twice a second, no sudden loud noises, no jump scares, no screen shake unless the plan asks for it.
@@ -103,42 +105,69 @@ function extractHtml(t) {
 }
 const titleOf = (html, fallback) => { const m = html.match(/<title>([^<]{1,80})<\/title>/i); return (m ? m[1] : fallback || 'My game').trim(); };
 
+// Reads one streamed Claude response. Returns { text, stop, error }.
+async function readClaude(r, onText) {
+  const reader = r.body.getReader(), dec = new TextDecoder();
+  let buf = '', text = '', stop = null, error = null;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i); buf = buf.slice(i + 1);
+      if (line.charCodeAt(0) !== 100 || !line.startsWith('data:')) continue; // 'd'
+      if (line.includes('"text_delta"')) {
+        try { const ev = JSON.parse(line.slice(5)); text += ev.delta.text; await onText(text.length); } catch (e) {}
+      } else if (line.includes('"message_delta"')) {
+        try { const ev = JSON.parse(line.slice(5)); if (ev.delta && ev.delta.stop_reason) stop = ev.delta.stop_reason; } catch (e) {}
+      } else if (line.includes('"type":"error"') || line.includes('"type": "error"')) {
+        error = line.slice(5, 300);
+      }
+    }
+  }
+  return { text, stop, error };
+}
+
 // Streams progress lines (NDJSON) to the browser while Claude writes the game.
 function streamGame(env, ctx, system, messages, onDone, onFail) {
   const { readable, writable } = new TransformStream();
   const w = writable.getWriter(), enc = new TextEncoder();
   const send = o => w.write(enc.encode(JSON.stringify(o) + '\n')).catch(() => {});
   const run = (async () => {
-    let ok = false;
+    let ok = false, why = 'start', total = 0, last = 0, base = 0;
+    const progress = async n => { total = base + n; if (total - last > 1500) { last = total; await send({ p: total }); } };
     try {
       await send({ p: 0 });
-      const r = await claude(env, { model: MODEL, max_tokens: 24000, system, messages, stream: true });
-      if (!r.ok) { await send({ error: r.status === 429 || r.status === 529 ? 'The game builder is very busy. Please try again in a minute. This try was not counted.' : 'The game builder could not start. Please try again. This try was not counted.', code: r.status }); return; }
-      const reader = r.body.getReader(), dec = new TextDecoder();
-      let buf = '', text = '', last = 0, stop = null;
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buf += dec.decode(value, { stream: true });
-        let i;
-        while ((i = buf.indexOf('\n')) >= 0) {
-          const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-          if (!line.startsWith('data:')) continue;
-          let ev; try { ev = JSON.parse(line.slice(5).trim()); } catch (e) { continue; }
-          if (ev.type === 'content_block_delta' && ev.delta && ev.delta.type === 'text_delta') {
-            text += ev.delta.text;
-            if (text.length - last > 1500) { last = text.length; await send({ p: text.length }); }
-          } else if (ev.type === 'message_delta' && ev.delta && ev.delta.stop_reason) stop = ev.delta.stop_reason;
-          else if (ev.type === 'error') { await send({ error: 'The game builder hit a problem. Please try again. This try was not counted.' }); return; }
+      let msgs = messages, text = '', stop = null;
+      for (let part = 0; part < 2; part++) {
+        const r = await claude(env, { model: MODEL, max_tokens: 64000, system, messages: msgs, stream: true });
+        if (!r.ok) {
+          why = 'http_' + r.status; console.log(JSON.stringify({ nd: 'build', why, body: (await r.text()).slice(0, 300) }));
+          await send({ error: r.status === 429 || r.status === 529 ? 'The game builder is very busy. Please try again in a minute. This try was not counted.' : 'The game builder could not start. Please try again. This try was not counted.', why });
+          return;
         }
+        const res = await readClaude(r, progress);
+        if (res.error) { why = 'stream_error'; console.log(JSON.stringify({ nd: 'build', why, err: res.error })); await send({ error: 'The game builder hit a problem. Please try again. This try was not counted.', why }); return; }
+        text += res.text; stop = res.stop; base = text.length;
+        if (stop !== 'max_tokens') break;
+        // Ran out of room: ask Claude to carry on from exactly where it stopped.
+        msgs = messages.concat([{ role: 'assistant', content: text }, { role: 'user', content: 'You ran out of space. Continue the HTML exactly from the character where you stopped. Output only the remaining HTML, with no repetition and no explanation.' }]);
       }
-      const html = stop === 'max_tokens' ? null : extractHtml(text);
-      if (!html) { await send({ error: "The game didn't come out right. Please try again. This try was not counted." }); return; }
-      const res = await onDone(html);
+      const html = extractHtml(text.replace(/^```[a-z]*\s*/i, '').replace(/```\s*$/, ''));
+      if (!html) {
+        why = stop === 'max_tokens' ? 'too_long' : (text.length < 500 ? 'too_short' : (/<\/html>/i.test(text) ? 'bad_html' : 'no_end'));
+        console.log(JSON.stringify({ nd: 'build', why, stop, len: text.length, head: text.slice(0, 120), tail: text.slice(-120) }));
+        await send({ error: "The game didn't come out right. Please try again. This try was not counted.", why });
+        return;
+      }
+      const result = await onDone(html);
       ok = true;
-      await send(Object.assign({ done: true }, res));
+      console.log(JSON.stringify({ nd: 'build', why: 'ok', len: html.length }));
+      await send(Object.assign({ done: true }, result));
     } catch (e) {
-      await send({ error: 'Something went wrong while building. Please try again. This try was not counted.' });
+      console.log(JSON.stringify({ nd: 'build', why: 'exception', msg: String(e && e.message || e).slice(0, 300) }));
+      await send({ error: 'Something went wrong while building. Please try again. This try was not counted.', why: 'exception' });
     } finally {
       if (!ok) { try { await onFail(); } catch (e) {} }
       try { await w.close(); } catch (e) {}
