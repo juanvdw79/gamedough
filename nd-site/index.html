@@ -299,7 +299,8 @@ function intro(show){$('ndHero').hidden=!show;$('how').hidden=!show;$('pricing')
 function render(){
   $('ndGate').hidden=true;$('ndApp').hidden=false;
   intro(['#how','#pricing','#bulk'].includes(location.hash)); // signed in: hide the intro, How it works and Pricing
-  const fold=st.games.length>0&&!chatOpen;$('ndChatBox').hidden=fold;$('ndChatToggle').hidden=!st.games.length;$('ndChatToggle').textContent=fold?'Show chat and game plans':'Hide chat and game plans';
+  const planning=st.games.length>0&&!st.chatBuilt&&st.messages.length>0;
+  const fold=st.games.length>0&&(!chatOpen||st.chatBuilt);$('ndChatBox').hidden=fold;$('ndChatToggle').hidden=!planning;$('ndChatToggle').textContent=fold?'Show the chat for your next game':'Hide the chat';
   $('ndLeft').textContent='This month: '+st.left.builds+(st.left.builds==1?' new game':' new games')+' · '+st.left.tweaks+(st.left.tweaks==1?' change':' changes')+' left'+(st.tier==='plus'?' \u00b7 Plus':'')+((st.credits&&(st.credits.games||st.credits.tweaks))?' (includes top-ups)':'');
   $('ndChat').textContent='';msg('assistant',st.returning?RETURN_Q:GREETING);
   if(st.returning&&!st.messages.length){if(!busy)$('ndChat').appendChild(optionBox(RETURN_OPTS));
@@ -313,7 +314,7 @@ function render(){
   renderGames();
 }
 // Returning families see a grid of their games; one game opens in the big view.
-let selGid=null;
+let selGid=null,selInfo=false;
 function thumb(g){
   const w=document.createElement('div');w.style.cssText='position:relative;width:100%;aspect-ratio:16/10;overflow:hidden;border-radius:14px;background:#1E1B3A';
   const f=document.createElement('iframe');f.className='nd-thumb';f.title='Small preview of '+g.title;f.tabIndex=-1;f.setAttribute('aria-hidden','true');
@@ -322,12 +323,24 @@ function thumb(g){
   const fit=()=>{const k=w.clientWidth/1280;if(k>0)f.style.transform='scale('+k+')'};
   if(window.ResizeObserver)new ResizeObserver(fit).observe(w);setTimeout(fit,0);
   w.appendChild(f);return w}
-function gameCard(g){
+function infoPanel(g,host,btn){
+  if(host.dataset.open==='1'){host.hidden=true;host.dataset.open='';btn.textContent='Plan and chat';return}
+  host.hidden=false;host.dataset.open='1';btn.textContent='Hide plan and chat';host.textContent='Loading...';
+  post('game-info',{gid:g.gid}).then(d=>{host.textContent='';if(d.error){host.textContent=d.error;return}
+    if(d.plan){const h=document.createElement('h4');h.style.cssText='margin:0;font-family:Fredoka,sans-serif;font-size:19px';h.textContent='Game plan';const pl=document.createElement('div');pl.className='nd-plan';pl.textContent=d.plan;host.append(h,pl)}
+    const h2=document.createElement('h4');h2.style.cssText='margin:6px 0 0;font-family:Fredoka,sans-serif;font-size:19px';h2.textContent='Chat with the helper';host.appendChild(h2);
+    if(d.chat&&d.chat.length){const box=document.createElement('div');box.className='nd-chat';box.style.cssText='max-height:420px;overflow:auto';
+      d.chat.forEach(m=>{const e=document.createElement('div');e.className='nd-msg '+(m.role==='user'?'me':'ai');e.textContent=m.text;box.appendChild(e)});host.appendChild(box)}
+    else{const p=document.createElement('p');p.className='nd-small';p.textContent='The chat for this game was not saved (it was made before chats were kept with each game).';host.appendChild(p)}})}
+function gameCard(g,showInfo){
     const c=document.createElement('div');c.className='nd-card';c.style.cssText='display:flex;flex-direction:column;gap:12px;background:#FFFDF8';c.dataset.gid=g.gid;
     const t=document.createElement('div');t.className='nd-row';t.style.justifyContent='space-between';
     const n=document.createElement('strong');n.style.cssText='font-family:Fredoka,sans-serif;font-size:22px;font-weight:600';n.textContent=g.title;
     const a=document.createElement('a');a.href='/nd/play/'+g.gid;a.target='_blank';a.rel='noopener';a.className='nd-btn warm';a.style.textDecoration='none';a.textContent='Open full screen for my child';
-    t.append(n,a);c.appendChild(t);
+    const ib=document.createElement('button');ib.type='button';ib.className='nd-btn alt';ib.textContent='Plan and chat';
+    t.append(n);const tr=document.createElement('div');tr.className='nd-row';tr.append(ib,a);t.appendChild(tr);c.appendChild(t);
+    const info=document.createElement('div');info.hidden=true;info.style.cssText='display:flex;flex-direction:column;gap:10px;background:#FFFFFF;border:2px solid #F1E9DD;border-radius:16px;padding:14px 16px';c.appendChild(info);
+    ib.onclick=()=>infoPanel(g,info,ib);if(showInfo)setTimeout(()=>{infoPanel(g,info,ib);info.scrollIntoView({behavior:RMf?'auto':'smooth',block:'start'})},0);
     {const f=document.createElement('iframe');f.className='nd-frame';f.title='Parent preview of '+g.title;f.setAttribute('sandbox','allow-scripts allow-pointer-lock');f.src='/nd/play/'+g.gid+'?v='+g.updated;c.appendChild(f);}
     const eb=document.createElement('div');eb.className='nd-bug';eb.hidden=true;eb.style.cssText='background:#FFF0EE;border:2px solid #F3B4AC;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:10px';c.appendChild(eb);
     const fm=document.createElement('form');fm.className='nd-row';fm.style.alignItems='flex-end';
@@ -348,7 +361,7 @@ function renderGames(){
   if(selGid){ // one game, big
     const back=document.createElement('button');back.type='button';back.className='nd-btn alt';back.style.alignSelf='flex-start';back.textContent='\u2190 All my games';
     back.onclick=()=>{selGid=null;renderGames();$('ndApp').scrollIntoView({behavior:RMf?'auto':'smooth',block:'start'})};
-    box.append(back,gameCard(st.games.find(g=>g.gid===selGid)));return}
+    box.append(back,gameCard(st.games.find(g=>g.gid===selGid),selInfo));selInfo=false;return}
   const h=document.createElement('h3');h.style.cssText='margin:0;font-family:Fredoka,sans-serif;font-size:22px';h.textContent=st.games.length>1?'Your games':'Your game';box.appendChild(h);
   const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:16px';
   st.games.forEach(g=>{
@@ -361,7 +374,9 @@ function renderGames(){
     const row=document.createElement('div');row.className='nd-row';
     const play=document.createElement('a');play.href='/nd/play/'+g.gid;play.target='_blank';play.rel='noopener';play.className='nd-btn warm';play.style.cssText='text-decoration:none;min-height:40px;padding:8px 16px;font-size:15px';play.textContent='Play';
     const more=document.createElement('button');more.type='button';more.className='nd-btn alt';more.style.cssText='min-height:40px;padding:8px 16px;font-size:15px';more.textContent='Open';more.onclick=open.onclick;
-    row.append(play,more);c.append(open,row);grid.appendChild(c)});
+    const pc=document.createElement('button');pc.type='button';pc.className='nd-btn alt';pc.style.cssText='min-height:40px;padding:8px 14px;font-size:15px';pc.textContent='Plan and chat';
+    pc.onclick=()=>{selGid=g.gid;selInfo=true;renderGames()};
+    row.append(play,more,pc);c.append(open,row);grid.appendChild(c)});
   const nw=document.createElement('button');nw.type='button';nw.className='nd-card';
   nw.style.cssText='cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:200px;border:3px dashed #BDE9E4;background:#F3FBFA;font:800 18px Nunito,sans-serif;color:#0E6E66';
   nw.innerHTML='<span style="font-size:44px;line-height:1">+</span><span>New game</span>';nw.onclick=()=>$('ndNew').click();

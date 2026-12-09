@@ -41,6 +41,7 @@ function state(f) {
     messages: f.messages.map(m => m.role === 'assistant' ? { role: m.role, text: visible(m.content), plan: planOf(m.content), options: optionsOf(m.content) } : { role: m.role, text: m.content }),
     games: f.games.map(g => ({ gid: g.gid, title: g.title, updated: g.updated })),
     returning: f.games.length > 0,
+    chatBuilt: !!f.chatBuilt,
     left: { builds: Math.max(0, buildCap(f) - f.usage.builds) + cred(f).games, tweaks: Math.max(0, LIM(f).tweaks - f.usage.tweaks) + cred(f).tweaks, msgs: Math.max(0, LIM(f).msgs - f.usage.msgs) },
     tier: f.tier || 'standard', credits: cred(f), billing: !!f.billing, topups: { game: 399, changes: 299 },
     canTrade: canTrade(f), tradeWhy: tradeWhy(f), trade: TRADE.tweaks,
@@ -332,7 +333,7 @@ async function api(path, req, env, ctx) {
     if (f.messages.length > 60) f.messages = f.messages.slice(-60);
     f.usage.msgs++;
     const plan = planOf(reply);
-    if (plan) { f.plan = plan; f.planOk = false; }
+    if (plan) { f.plan = plan; f.planOk = false; f.chatBuilt = false; }
     await saveFam(env, code, f);
     return json(Object.assign({ reply: visible(reply), newPlan: !!plan }, state(f)));
   }
@@ -374,7 +375,9 @@ async function api(path, req, env, ctx) {
     return streamGame(env, ctx, attempts, async html => {
       const g = await loadFam(env, code);
       let gid;
-      if (isBuild) { gid = rid(); g.games.unshift({ gid, title: titleOf(html, 'My game'), plan: f.plan, created: Date.now(), updated: Date.now() }); const fx0 = await Promise.race([factsP, new Promise(r => setTimeout(() => r(null), 5000))]); if (fx0) g.games[0].facts = fx0; if (g.usage.builds < buildCap(g)) g.usage.builds++; else cred(g).games = Math.max(0, cred(g).games - 1); }
+      if (isBuild) { gid = rid(); g.games.unshift({ gid, title: titleOf(html, 'My game'), plan: f.plan, created: Date.now(), updated: Date.now() }); const fx0 = await Promise.race([factsP, new Promise(r => setTimeout(() => r(null), 5000))]); if (fx0) g.games[0].facts = fx0;
+        g.chatBuilt = true;
+        g.games[0].chat = (g.messages || []).map(m => ({ role: m.role, text: m.role === 'assistant' ? visible(m.content) : m.content })).filter(m => m.text).slice(-60); if (g.usage.builds < buildCap(g)) g.usage.builds++; else cred(g).games = Math.max(0, cred(g).games - 1); }
       else { gid = game.gid; const it = g.games.find(x => x.gid === gid); if (it) { it.updated = Date.now(); it.title = titleOf(html, it.title); if (!it.facts) { const fx1 = await Promise.race([factsP, new Promise(r => setTimeout(() => r(null), 5000))]); if (fx1) it.facts = fx1; } } if (g.usage.tweaks < LIM(g).tweaks) g.usage.tweaks++; else cred(g).tweaks = Math.max(0, cred(g).tweaks - 1); }
       await env.ND.put('html:' + gid, html, { expirationTtl: TTL });
       g.busy = 0; await saveFam(env, code, g);
@@ -383,6 +386,13 @@ async function api(path, req, env, ctx) {
     factsP);
   }
 
+  if (path === 'game-info') {
+    const g = f.games.find(x => x.gid === body.gid);
+    if (!g) return json({ error: "That game wasn't found." }, 404);
+    let chat = g.chat || null;
+    if (!chat && g.plan && g.plan === f.plan && f.messages.length) chat = f.messages.map(m => ({ role: m.role, text: m.role === 'assistant' ? visible(m.content) : m.content })).filter(m => m.text); // older game: its chat may still be the current one
+    return json({ plan: g.plan || null, chat });
+  }
   if (path === 'devices-reset') {
     if (pilot || !devs.dev) return json({ error: 'Nothing to sign out.' }, 400);
     const raw = await env.ND.get('dev:' + code), rec = raw ? JSON.parse(raw) : null;
@@ -398,7 +408,7 @@ async function api(path, req, env, ctx) {
   }
 
   if (path === 'restart') {
-    f.messages = []; f.plan = null; f.planOk = false; await saveFam(env, code, f);
+    f.messages = []; f.plan = null; f.planOk = false; f.chatBuilt = false; await saveFam(env, code, f);
     return json(state(f));
   }
 
