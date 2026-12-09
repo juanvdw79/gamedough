@@ -1,0 +1,263 @@
+// GameDough Worker: serves the static site, plus the NeuroDough API.
+// Secrets (set in Cloudflare, never in this repository):
+//   ANTHROPIC_API_KEY  the Claude API key
+//   ND_CODES           comma-separated pilot access codes
+// Storage: the ND KV namespace.
+
+const MODEL = 'claude-sonnet-5-5';
+const API = 'https://api.anthropic.com/v1/messages';
+const LIMITS = { builds: 3, tweaks: 15, msgs: 80 }; // per family, per calendar month
+const TTL = 60 * 60 * 24 * 365; // data is deleted after a year without use
+const MAX_HTML = 400000;
+
+const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+const monthKey = () => new Date().toISOString().slice(0, 7);
+const normCode = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 32);
+const codes = env => String(env.ND_CODES || '').split(',').map(normCode).filter(Boolean);
+function rid(n = 22) { const a = new Uint8Array(n); crypto.getRandomValues(a); const A = 'abcdefghijkmnopqrstuvwxyz23456789'; let s = ''; for (const b of a) s += A[b % A.length]; return s; }
+
+async function loadFam(env, code) {
+  const raw = await env.ND.get('fam:' + code);
+  const f = raw ? JSON.parse(raw) : { v: 1, created: Date.now(), consented: false, messages: [], plan: null, planOk: false, games: [], usage: {} };
+  const m = monthKey();
+  if (f.usage.m !== m) f.usage = { m, builds: 0, tweaks: 0, msgs: 0 };
+  return f;
+}
+const saveFam = (env, code, f) => env.ND.put('fam:' + code, JSON.stringify(f), { expirationTtl: TTL });
+function state(f) {
+  return {
+    consented: f.consented, plan: f.plan, planOk: f.planOk,
+    messages: f.messages.map(m => ({ role: m.role, text: m.role === 'assistant' ? visible(m.content) : m.content })),
+    games: f.games.map(g => ({ gid: g.gid, title: g.title, updated: g.updated })),
+    left: { builds: LIMITS.builds - f.usage.builds, tweaks: LIMITS.tweaks - f.usage.tweaks, msgs: LIMITS.msgs - f.usage.msgs },
+    busy: !!(f.busy && Date.now() - f.busy < 6 * 60 * 1000),
+  };
+}
+const visible = t => String(t).replace(/<plan>[\s\S]*?<\/plan>/g, '').trim();
+const planOf = t => { const m = String(t).match(/<plan>([\s\S]*?)<\/plan>/); return m ? m[1].trim() : null; };
+
+const INTERVIEW = `You are the friendly NeuroDough game helper on GameDough (gamedough.ca). You interview a PARENT or caregiver of a neurodivergent child (for example autistic, ADHD, dyspraxic or dyslexic) so that a small custom browser game can be built just for their child.
+
+The parent has already seen this greeting from you: "Hi! I'm the NeuroDough helper. I'll ask a few quick questions about your child, then suggest a game made just for them. To start: how old is your child, and what do they love most right now?"
+
+How to talk:
+- Warm, encouraging, plain words. Short messages. Ask ONE question at a time (you may offer 2-4 example answers to make it easy).
+- Use "your child" or the pronoun the parent uses. Never ask for the child's name, photos, school, location, contact details or medical records. If the parent shares a name, do not repeat it or store it in the plan.
+- You are not a doctor or therapist. Do not diagnose, give medical advice or promise therapeutic results. The games are for fun and gentle practice.
+- Never use copyrighted or trademarked characters, shows or brands in the plan. If the child loves one, suggest an original character with a similar feel (for example "a friendly blue train with a big smile" instead of a famous train) and explain kindly that we make our own characters.
+- Keep everything kind, non-violent and age-appropriate.
+
+Find out, over about 6 to 10 questions (skip anything already answered):
+1. Age, and whether they can read short words (or prefer pictures and sounds).
+2. Their special interests and favourite things (these drive the theme).
+3. Sensory needs: sounds (on/off, soft), music, bright or calm colours, movement speed, flashing, surprises.
+4. How they play: tablet/phone (tapping), mouse, or keyboard; any fine-motor challenges.
+5. What frustrates or upsets them (losing, timers, failure sounds, too many choices, loud effects).
+6. What the parent would like the game to help with, if anything (just fun, calming down, emotions, routines, turn-taking, counting, letters, patience...).
+7. How long a play session should be, and anything to include (a pet, a favourite colour) or avoid.
+
+When you have enough, write a short game plan and ask the parent to approve it or ask for changes. Put the plan inside <plan> and </plan> tags, in plain text with these headings, one per line:
+Title:
+The idea:
+How to play:
+Controls:
+Look and sound:
+Gentle by design: (what is avoided, how mistakes are handled)
+What it practises:
+Keep the plan under 180 words. Outside the tags, add one short sentence inviting them to press Approve or tell you what to change. If the parent asks for changes, write the whole updated plan again inside new <plan> tags.
+Only ever produce a plan for a single, simple, achievable 2D game that can run in one web page.`;
+
+const BUILDER = `You are an expert HTML5 game developer making a small custom game for a neurodivergent child, following the parent's approved plan exactly.
+
+Output ONLY one complete HTML document, starting with <!DOCTYPE html> and ending with </html>. No explanations, no markdown fences.
+
+Hard technical rules:
+- Everything inline in the one file: CSS in <style>, JavaScript in <script>. No external files, libraries, fonts, images, audio files or network requests of any kind (they are blocked). Draw graphics with canvas or inline SVG/CSS; make sounds with the Web Audio API only.
+- Do not use localStorage, sessionStorage, cookies, alert, confirm, prompt or window.open (the game runs in a strict sandbox). Keep all state in variables.
+- Fill the whole window and stay responsive: resize the canvas on window resize and work in both landscape and portrait.
+- Controls must work with touch (pointer events), mouse and keyboard. Buttons and targets at least 64px.
+- Start with a calm title screen and a big Play button; audio may only start after that first tap. Include a clearly visible Sound on/off button and a Pause button.
+- Must be bug-free and playable for at least 5 minutes. Keep the code compact and clear (aim for under 40 KB).
+
+Design rules for neurodivergent kids:
+- Follow the plan's sensory needs precisely. Default to calm: soft colours with good contrast, smooth slow motion, gentle sounds, no flashing faster than twice a second, no sudden loud noises, no jump scares, no screen shake unless the plan asks for it.
+- No harsh failure: mistakes get a gentle nudge and another try; no game-over screens or countdown timers unless the plan explicitly wants them.
+- Lots of positive feedback (stars, happy animations, kind words). Predictable, consistent layout. Short, simple text, or pictures if the child doesn't read yet.
+- Original characters only. No copyrighted characters, brands or logos. Nothing violent, scary or unkind.`;
+
+const TWEAK = BUILDER + `
+
+You are now CHANGING an existing game. You get the current HTML and the parent's change request. Apply the change carefully, keep everything else working the same, and still follow every rule above. If a request conflicts with the rules (for example a copyrighted character or something scary), make the closest safe change instead. Output the COMPLETE updated HTML document only.`;
+
+async function claude(env, body) {
+  return fetch(API, { method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify(body) });
+}
+function extractHtml(t) {
+  const lower = t.toLowerCase();
+  let a = lower.indexOf('<!doctype html');
+  if (a < 0) a = lower.indexOf('<html');
+  const b = lower.lastIndexOf('</html>');
+  if (a < 0 || b < a) return null;
+  const html = t.slice(a, b + 7);
+  return html.length > 500 && html.length <= MAX_HTML ? html : null;
+}
+const titleOf = (html, fallback) => { const m = html.match(/<title>([^<]{1,80})<\/title>/i); return (m ? m[1] : fallback || 'My game').trim(); };
+
+// Streams progress lines (NDJSON) to the browser while Claude writes the game.
+function streamGame(env, ctx, system, messages, onDone, onFail) {
+  const { readable, writable } = new TransformStream();
+  const w = writable.getWriter(), enc = new TextEncoder();
+  const send = o => w.write(enc.encode(JSON.stringify(o) + '\n')).catch(() => {});
+  const run = (async () => {
+    let ok = false;
+    try {
+      await send({ p: 0 });
+      const r = await claude(env, { model: MODEL, max_tokens: 24000, system, messages, stream: true });
+      if (!r.ok) { await send({ error: r.status === 429 || r.status === 529 ? 'The game builder is very busy. Please try again in a minute. This try was not counted.' : 'The game builder could not start. Please try again. This try was not counted.', code: r.status }); return; }
+      const reader = r.body.getReader(), dec = new TextDecoder();
+      let buf = '', text = '', last = 0, stop = null;
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+          if (!line.startsWith('data:')) continue;
+          let ev; try { ev = JSON.parse(line.slice(5).trim()); } catch (e) { continue; }
+          if (ev.type === 'content_block_delta' && ev.delta && ev.delta.type === 'text_delta') {
+            text += ev.delta.text;
+            if (text.length - last > 1500) { last = text.length; await send({ p: text.length }); }
+          } else if (ev.type === 'message_delta' && ev.delta && ev.delta.stop_reason) stop = ev.delta.stop_reason;
+          else if (ev.type === 'error') { await send({ error: 'The game builder hit a problem. Please try again. This try was not counted.' }); return; }
+        }
+      }
+      const html = stop === 'max_tokens' ? null : extractHtml(text);
+      if (!html) { await send({ error: "The game didn't come out right. Please try again. This try was not counted." }); return; }
+      const res = await onDone(html);
+      ok = true;
+      await send(Object.assign({ done: true }, res));
+    } catch (e) {
+      await send({ error: 'Something went wrong while building. Please try again. This try was not counted.' });
+    } finally {
+      if (!ok) { try { await onFail(); } catch (e) {} }
+      try { await w.close(); } catch (e) {}
+    }
+  })();
+  ctx.waitUntil(run);
+  return new Response(readable, { headers: { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+}
+
+async function api(path, req, env, ctx) {
+  if (!env.ND || !env.ANTHROPIC_API_KEY) return json({ error: 'NeuroDough is not switched on yet.' }, 503);
+  let body; try { body = await req.json(); } catch (e) { return json({ error: 'Bad request.' }, 400); }
+  const code = normCode(body.code);
+  if (!code || !codes(env).includes(code)) return json({ error: "That access code didn't work. Check it and try again." }, 403);
+  const f = await loadFam(env, code);
+
+  if (path === 'start') {
+    if (!f.consented) { if (body.consent !== true) return json({ error: 'Please tick the consent box to continue.' }, 400); f.consented = true; f.consentedAt = Date.now(); await saveFam(env, code, f); }
+    return json(state(f));
+  }
+  if (!f.consented) return json({ error: 'Please start again and tick the consent box.' }, 400);
+
+  if (path === 'chat') {
+    const text = String(body.text || '').trim().slice(0, 2000);
+    if (!text) return json({ error: 'Type a message first.' }, 400);
+    if (f.usage.msgs >= LIMITS.msgs) return json({ error: "You've reached this month's chat limit. It resets next month." }, 429);
+    const msgs = f.messages.concat([{ role: 'user', content: text }]).slice(-40);
+    while (msgs.length && msgs[0].role !== 'user') msgs.shift();
+    const r = await claude(env, { model: MODEL, max_tokens: 1500, system: INTERVIEW, messages: msgs });
+    if (!r.ok) return json({ error: 'The helper is busy right now. Please try again in a moment.', code: r.status }, 502);
+    const data = await r.json();
+    const reply = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
+    if (!reply) return json({ error: 'The helper had nothing to say. Please try again.' }, 502);
+    f.messages.push({ role: 'user', content: text }, { role: 'assistant', content: reply });
+    if (f.messages.length > 60) f.messages = f.messages.slice(-60);
+    f.usage.msgs++;
+    const plan = planOf(reply);
+    if (plan) { f.plan = plan; f.planOk = false; }
+    await saveFam(env, code, f);
+    return json(Object.assign({ reply: visible(reply), newPlan: !!plan }, state(f)));
+  }
+
+  if (path === 'approve') {
+    if (!f.plan) return json({ error: 'There is no plan to approve yet.' }, 400);
+    f.planOk = true; await saveFam(env, code, f);
+    return json(state(f));
+  }
+
+  if (path === 'build' || path === 'tweak') {
+    if (f.busy && Date.now() - f.busy < 6 * 60 * 1000) return json({ error: 'A game is already being built. Please wait for it to finish.' }, 409);
+    let system, messages, game = null;
+    if (path === 'build') {
+      if (!f.plan || !f.planOk) return json({ error: 'Approve a game plan first.' }, 400);
+      if (f.usage.builds >= LIMITS.builds) return json({ error: "You've used this month's new games. You can still make changes to your games." }, 429);
+      system = BUILDER;
+      messages = [{ role: 'user', content: 'Here is the approved game plan. Build the game.\n\n' + f.plan }];
+    } else {
+      const change = String(body.text || '').trim().slice(0, 1000);
+      game = f.games.find(g => g.gid === body.gid);
+      if (!game) return json({ error: "That game wasn't found." }, 404);
+      if (!change) return json({ error: 'Describe the change first.' }, 400);
+      if (f.usage.tweaks >= LIMITS.tweaks) return json({ error: "You've used this month's changes. They reset next month." }, 429);
+      const html = await env.ND.get('html:' + game.gid);
+      if (!html) return json({ error: "That game wasn't found." }, 404);
+      system = TWEAK;
+      messages = [{ role: 'user', content: 'The approved plan this game was built from:\n' + (game.plan || f.plan || '') + '\n\nThe current game HTML:\n' + html + '\n\nThe parent asks for this change:\n' + change }];
+    }
+    f.busy = Date.now(); await saveFam(env, code, f);
+    const isBuild = path === 'build';
+    return streamGame(env, ctx, system, messages, async html => {
+      const g = await loadFam(env, code);
+      let gid;
+      if (isBuild) { gid = rid(); g.games.unshift({ gid, title: titleOf(html, 'My game'), plan: f.plan, created: Date.now(), updated: Date.now() }); g.usage.builds++; }
+      else { gid = game.gid; const it = g.games.find(x => x.gid === gid); if (it) { it.updated = Date.now(); it.title = titleOf(html, it.title); } g.usage.tweaks++; }
+      await env.ND.put('html:' + gid, html, { expirationTtl: TTL });
+      g.busy = 0; await saveFam(env, code, g);
+      return Object.assign({ gid }, state(g));
+    }, async () => { const g = await loadFam(env, code); g.busy = 0; await saveFam(env, code, g); });
+  }
+
+  if (path === 'restart') {
+    f.messages = []; f.plan = null; f.planOk = false; await saveFam(env, code, f);
+    return json(state(f));
+  }
+
+  if (path === 'delete') {
+    for (const g of f.games) await env.ND.delete('html:' + g.gid);
+    await env.ND.delete('fam:' + code);
+    return json({ deleted: true });
+  }
+  return json({ error: 'Not found.' }, 404);
+}
+
+async function play(gid, env) {
+  if (!/^[a-z2-9]{10,40}$/.test(gid) || !env.ND) return new Response('Game not found', { status: 404 });
+  const html = await env.ND.get('html:' + gid);
+  if (!html) return new Response('Game not found', { status: 404, headers: { 'content-type': 'text/plain' } });
+  return new Response(html, {
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-robots-tag': 'noindex',
+      'referrer-policy': 'no-referrer',
+      'x-content-type-options': 'nosniff',
+      'content-security-policy': "sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'",
+    },
+  });
+}
+
+export default {
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url);
+    const p = url.pathname;
+    if (p.startsWith('/nd/play/')) return play(p.slice(9).replace(/\/$/, ''), env);
+    if (p.startsWith('/api/nd/')) {
+      if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
+      try { return await api(p.slice(8), req, env, ctx); }
+      catch (e) { return json({ error: 'Something went wrong. Please try again.' }, 500); }
+    }
+    return env.ASSETS.fetch(req);
+  },
+};

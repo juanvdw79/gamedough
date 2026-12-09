@@ -1,9 +1,17 @@
 {
-  // Cloudflare settings: serve this folder as a static website.
+  // Cloudflare settings for gamedough.ca.
+  // Static pages are served from this folder; src/worker.js adds the NeuroDough API.
   "name": "gamedough",
+  "main": "src/worker.js",
   "compatibility_date": "2025-09-01",
   "assets": {
     "directory": "./",
+    "binding": "ASSETS",
     "not_found_handling": "404-page"
-  }
+  },
+  // Storage for NeuroDough families and games. Cloudflare creates it on the first deploy.
+  "kv_namespaces": [
+    { "binding": "ND" }
+  ]
+  // Secrets are set in the Cloudflare dashboard, never here: ANTHROPIC_API_KEY and ND_CODES.
 }
