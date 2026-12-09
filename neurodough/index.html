@@ -42,7 +42,11 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 .nd-btn:disabled{opacity:.5;cursor:default}
 .nd-in{font:600 17px Nunito,system-ui,sans-serif;border:2px solid #E2D6C5;border-radius:14px;padding:12px 14px;background:#FFFDF8;color:#1E1B3A;width:100%}
 .nd-in:focus-visible{outline:3px solid #19B3A6;outline-offset:1px}
-.nd-chat{display:flex;flex-direction:column;gap:10px;max-height:460px;overflow:auto;padding:4px}
+.nd-chat{display:flex;flex-direction:column;gap:10px;padding:4px}
+.nd-pcard{display:flex;flex-direction:column;gap:10px;margin:6px 0}
+.nd-pcard.old{opacity:.6}
+.nd-pcard h3{margin:0;font-family:Fredoka,sans-serif;font-size:22px}
+.nd-tag{font-size:13px;font-weight:800;border-radius:999px;padding:3px 10px;background:#F1E9DD;color:#5A5670;margin-left:8px;vertical-align:middle}
 .nd-msg{max-width:80%;padding:12px 16px;border-radius:18px;font-size:16px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .nd-msg.ai{background:#E6F7F5;align-self:flex-start;border-bottom-left-radius:6px}
 .nd-msg.me{background:#FFE9DF;align-self:flex-end;border-bottom-right-radius:6px}
@@ -106,20 +110,18 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 <div id="ndChatBox" style="display: flex; flex-direction: column; gap: 12px">
 <h3 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 22px">Chat with the helper</h3>
 <div id="ndChat" class="nd-chat" aria-live="polite"></div>
-<div id="ndPlanBox" hidden style="display: flex; flex-direction: column; gap: 10px">
-<h3 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 22px">Game plan</h3>
-<div id="ndPlan" class="nd-plan"></div>
-<div class="nd-row"><button id="ndApprove" class="nd-btn warm" type="button">Approve and build my game</button><button id="ndChange" class="nd-btn alt" type="button">I'd like changes</button><span id="ndPlanOk" class="nd-small" hidden>Approved.</span></div>
-</div>
 <div id="ndBuild" hidden style="display: flex; flex-direction: column; gap: 8px">
 <p id="ndBuildMsg" style="margin: 0; font-weight: 800">Mixing the dough...</p>
 <div class="nd-bar"><div id="ndBarFill"></div></div>
 <p class="nd-small">This usually takes 2 to 4 minutes. Please keep this page open.</p>
 </div>
-<form id="ndForm" class="nd-row" style="align-items: flex-end">
-<label for="ndText" style="position: absolute; left: -9999px">Your message</label>
+<form id="ndForm" style="display: flex; flex-direction: column; gap: 8px">
+<label for="ndText" id="ndTextLabel" style="font-weight: 800">Your answer</label>
+<div class="nd-row" style="align-items: flex-end">
 <textarea id="ndText" class="nd-in" rows="2" maxlength="2000" placeholder="Type your answer..." style="flex: 1 1 320px; resize: vertical"></textarea>
 <button id="ndSend" class="nd-btn" type="submit">Send</button>
+<button id="ndCancel" class="nd-btn alt" type="button" hidden>Cancel</button>
+</div>
 </form>
 <p id="ndErr" class="nd-err" role="alert"></p>
 </div>
@@ -142,7 +144,7 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 <script>
 (function(){
 const $=id=>document.getElementById(id);
-let code='',st=null,busy=false;
+let code='',st=null,busy=false,changeMode=false;
 try{code=localStorage.getItem('nd-code')||''}catch(e){}
 const GREETING="Hi! I'm the NeuroDough helper. I'll ask a few quick questions about your child, then suggest a game made just for them. To start: how old is your child, and what do they love most right now?";
 async function post(path,body){
@@ -151,13 +153,34 @@ async function post(path,body){
   if(!r.ok&&!d.error)d.error='Something went wrong. Please try again.';return d;
 }
 function msg(role,text){const d=document.createElement('div');d.className='nd-msg '+(role==='user'?'me':'ai');d.textContent=text;$('ndChat').appendChild(d);$('ndChat').scrollTop=$('ndChat').scrollHeight}
+function planCard(text,ver,latest){
+  const c=document.createElement('div');c.className='nd-pcard'+(latest?'':' old');
+  const h=document.createElement('h3');h.textContent=ver>1?'Updated game plan':'Game plan';
+  const tg=document.createElement('span');tg.className='nd-tag';tg.textContent=latest?(ver>1?'Version '+ver+' · newest':'Version 1'):'Earlier version';h.appendChild(tg);c.appendChild(h);
+  const b=document.createElement('div');b.className='nd-plan';b.textContent=text;c.appendChild(b);
+  if(latest){const row=document.createElement('div');row.className='nd-row';
+    const ap=document.createElement('button');ap.type='button';ap.className='nd-btn warm';ap.id='ndApprove';ap.textContent=st.planOk?'Build another game from this plan':'Approve and build my game';ap.disabled=busy||st.left.builds<=0;ap.onclick=approve;
+    const ch=document.createElement('button');ch.type='button';ch.className='nd-btn alt';ch.id='ndChange';ch.textContent="I'd like changes";ch.disabled=busy;ch.onclick=()=>{changeMode=true;showForm();$('ndText').focus();$('ndForm').scrollIntoView({behavior:'smooth',block:'center'})};
+    row.append(ap,ch);if(st.planOk){const ok=document.createElement('span');ok.className='nd-small';ok.textContent='Approved.';row.appendChild(ok)}
+    c.appendChild(row)}
+  return c;
+}
+function hasPlan(){return st&&st.messages.some(m=>m.plan)}
+function showForm(){
+  const plan=hasPlan();
+  $('ndForm').hidden=plan&&!changeMode;
+  $('ndCancel').hidden=!(plan&&changeMode);
+  $('ndTextLabel').textContent=plan?'What would you like to change in the plan?':'Your answer';
+  $('ndText').placeholder=plan?'For example: no voice, and use farm animals instead of zoo animals':'Type your answer...';
+  $('ndSend').textContent=plan?'Send changes':'Send';
+}
 function render(){
   $('ndGate').hidden=true;$('ndApp').hidden=false;
   $('ndLeft').textContent='This month: '+st.left.builds+' new games · '+st.left.tweaks+' changes left';
-  $('ndChat').textContent='';msg('assistant',GREETING);for(const m of st.messages)msg(m.role,m.text);
-  $('ndPlanBox').hidden=!st.plan;$('ndPlan').textContent=st.plan||'';
-  $('ndApprove').hidden=false;$('ndApprove').disabled=busy||st.left.builds<=0;$('ndApprove').textContent=st.planOk?'Build another game from this plan':'Approve and build my game';
-  $('ndPlanOk').hidden=!st.planOk;
+  $('ndChat').textContent='';msg('assistant',GREETING);
+  let last=-1,ver=0;st.messages.forEach((m,i)=>{if(m.plan)last=i});
+  st.messages.forEach((m,i)=>{if(m.text)msg(m.role,m.text);if(m.plan){ver++;$('ndChat').appendChild(planCard(m.plan,ver,i===last))}});
+  showForm();
   renderGames();
 }
 function renderGames(){
@@ -194,10 +217,11 @@ $('ndForm').onsubmit=async e=>{e.preventDefault();if(busy)return;const v=$('ndTe
   const typing=document.createElement('div');typing.className='nd-msg ai';typing.textContent='...';$('ndChat').appendChild(typing);$('ndChat').scrollTop=$('ndChat').scrollHeight;
   const d=await post('chat',{text:v});typing.remove();busy=false;$('ndSend').disabled=false;
   if(d.error){$('ndErr').textContent=d.error;$('ndText').value=v;$('ndChat').lastChild&&$('ndChat').lastChild.remove();return}
-  st=d;render();if(d.newPlan)$('ndPlanBox').scrollIntoView({behavior:'smooth',block:'center'});$('ndText').focus()};
+  st=d;if(d.newPlan)changeMode=false;render();
+  if(d.newPlan){const cards=document.querySelectorAll('.nd-pcard');const lc=cards[cards.length-1];if(lc)lc.scrollIntoView({behavior:'smooth',block:'start'})}else $('ndText').focus()};
+$('ndCancel').onclick=()=>{changeMode=false;$('ndText').value='';showForm()};
 $('ndText').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('ndForm').requestSubmit()}});
-$('ndChange').onclick=()=>{$('ndText').placeholder='Tell the helper what to change in the plan...';$('ndText').focus()};
-$('ndApprove').onclick=async()=>{if(busy)return;$('ndErr').textContent='';if(!st.planOk){const d=await post('approve');if(d.error){$('ndErr').textContent=d.error;return}st=d}build('build',{})};
+async function approve(){if(busy)return;$('ndErr').textContent='';if(!st.planOk){const d=await post('approve');if(d.error){$('ndErr').textContent=d.error;return}st=d}build('build',{})}
 const FUN=['Mixing the dough...','Rolling out the levels...','Shaping the characters...','Adding the sprinkles...','Tuning the sounds...','Testing the bounce...','Almost out of the oven...'];
 async function build(kind,body){
   if(busy)return;busy=true;$('ndErr').textContent='';$('ndBuild').hidden=false;$('ndBuild').scrollIntoView({behavior:'smooth',block:'center'});
@@ -220,7 +244,7 @@ async function build(kind,body){
   if(result){st=result;render();$('ndGames').scrollIntoView({behavior:'smooth',block:'start'})}
   else{if(st)render();$('ndErr').textContent=error}
 }
-$('ndNew').onclick=async()=>{if(busy)return;const d=await post('restart');if(d.error){$('ndErr').textContent=d.error;return}st=d;render();$('ndText').focus()};
+$('ndNew').onclick=async()=>{if(busy)return;changeMode=false;const d=await post('restart');if(d.error){$('ndErr').textContent=d.error;return}st=d;render();$('ndText').focus()};
 $('ndOut').onclick=()=>{try{localStorage.removeItem('nd-code')}catch(e){}code='';st=null;$('ndApp').hidden=true;$('ndGate').hidden=false;$('ndCode').value='';$('ndConsent').checked=false};
 $('ndDel').onclick=()=>{$('ndDelYes').hidden=false;$('ndDel').hidden=true;setTimeout(()=>{$('ndDelYes').hidden=true;$('ndDel').hidden=false},8000)};
 $('ndDelYes').onclick=async()=>{const d=await post('delete');if(d.error){$('ndErr').textContent=d.error;return}$('ndOut').click();$('ndGateErr').textContent='Everything has been deleted.'};

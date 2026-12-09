@@ -27,7 +27,7 @@ const saveFam = (env, code, f) => env.ND.put('fam:' + code, JSON.stringify(f), {
 function state(f) {
   return {
     consented: f.consented, plan: f.plan, planOk: f.planOk,
-    messages: f.messages.map(m => ({ role: m.role, text: m.role === 'assistant' ? visible(m.content) : m.content })),
+    messages: f.messages.map(m => m.role === 'assistant' ? { role: m.role, text: visible(m.content), plan: planOf(m.content) } : { role: m.role, text: m.content }),
     games: f.games.map(g => ({ gid: g.gid, title: g.title, updated: g.updated })),
     left: { builds: LIMITS.builds - f.usage.builds, tweaks: LIMITS.tweaks - f.usage.tweaks, msgs: LIMITS.msgs - f.usage.msgs },
     busy: !!(f.busy && Date.now() - f.busy < 6 * 60 * 1000),
