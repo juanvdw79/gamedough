@@ -66,7 +66,7 @@ a:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{
 <section id="ndHero" style="background: #E6F7F5">
 <div class="nd-wrap" style="padding-top: 52px; padding-bottom: 56px; display: flex; flex-wrap: wrap; gap: 32px; align-items: center">
 <div style="flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
-<span style="align-self: flex-start; font-weight: 800; font-size: 14px; background: #FFFFFF; border: 2px solid #BDE9E4; border-radius: 999px; padding: 6px 14px; color: #0E6E66">Pilot · invite only</span>
+<span style="align-self: flex-start; font-weight: 800; font-size: 14px; background: #FFFFFF; border: 2px solid #BDE9E4; border-radius: 999px; padding: 6px 14px; color: #0E6E66">Early access</span>
 <h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 60px; line-height: 1.02">NeuroDough</h1>
 <p style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 26px; color: #0E6E66">Your child's ideas, shaped into their own game.</p>
 <p style="margin: 0; font-size: 18px; line-height: 1.55; max-width: 36em">Custom games for neurodivergent kids, whether autistic, ADHD or simply wired their own way. Tell our AI helper what your child loves and what they need, and it builds a game around their interests, their senses and their pace.</p>
@@ -99,12 +99,14 @@ a:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{
 <h3 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 24px">Monthly</h3>
 <p style="margin: 0"><span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 44px">C$7.50</span> <span class="nd-small" style="font-size: 16px">a month</span></p>
 <p class="nd-small" style="font-size: 15px">Cancel any time.</p>
+<button type="button" class="nd-btn" data-plan="monthly" style="align-self: flex-start; margin-top: 8px">Choose monthly</button>
 </div>
 <div class="nd-card" style="display: flex; flex-direction: column; gap: 6px; border-color: #19B3A6; background: #F3FBFA; position: relative">
 <span style="position: absolute; top: -14px; left: 20px; background: #19B3A6; color: #FFFFFF; font-weight: 800; font-size: 13px; border-radius: 999px; padding: 4px 12px">2 months free</span>
 <h3 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 24px">Yearly</h3>
 <p style="margin: 0"><span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 44px">C$75</span> <span class="nd-small" style="font-size: 16px">a year</span></p>
 <p class="nd-small" style="font-size: 15px">Works out to C$6.25 a month.</p>
+<button type="button" class="nd-btn warm" data-plan="yearly" style="align-self: flex-start; margin-top: 8px">Choose yearly</button>
 </div>
 </div>
 <div class="nd-card" style="max-width: 760px; background: #FFFDF8">
@@ -115,7 +117,9 @@ a:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{
 <li>Chat with the NeuroDough helper to plan each game</li>
 <li>Your games stay yours to play any time, plus all the free calm games</li>
 </ul>
-<p class="nd-small" style="margin-top: 12px; font-size: 15px">Prices in Canadian dollars. Sign-up is opening soon: email <a href="mailto:hello@gamedough.ca">hello@gamedough.ca</a> to join early.</p>
+<p class="nd-small" style="margin-top: 12px; font-size: 15px">Prices in Canadian dollars. Payment is handled securely by Stripe; we never see your card number. After paying you get your access code straight away. Manage or cancel any time from your NeuroDough page.</p>
+<p id="ndPayErr" class="nd-err" role="alert" style="margin-top: 8px"></p>
+<script>document.querySelectorAll("[data-plan]").forEach(function(b){b.onclick=function(){var all=document.querySelectorAll("[data-plan]");all.forEach(function(x){x.disabled=true});var e=document.getElementById("ndPayErr");e.textContent="";var t=b.textContent;b.textContent="Opening checkout...";fetch("/api/nd/checkout",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({plan:b.dataset.plan})}).then(function(r){return r.json()}).then(function(d){if(d.url){location.href=d.url;return}throw new Error(d.error||"Checkout could not start.")}).catch(function(err){e.textContent=err.message||"Checkout could not start. Please try again.";b.textContent=t;all.forEach(function(x){x.disabled=false})})}})</script>
 </div>
 </section>
 
@@ -157,7 +161,7 @@ a:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{
 </div>
 
 <div class="nd-row" style="border-top: 2px solid #F6EFE5; padding-top: 14px; justify-content: space-between">
-<div class="nd-row"><button id="ndNew" class="nd-btn alt" type="button">Plan a new game</button><button id="ndOut" class="nd-btn alt" type="button">Sign out on this device</button></div>
+<div class="nd-row"><button id="ndNew" class="nd-btn alt" type="button">Plan a new game</button><button id="ndBill" class="nd-btn alt" type="button" hidden>Manage subscription</button><button id="ndOut" class="nd-btn alt" type="button">Sign out on this device</button></div>
 <div class="nd-row"><button id="ndDel" class="nd-btn alt" type="button" style="border-color: #B3261E; color: #B3261E">Delete everything</button><button id="ndDelYes" class="nd-btn" type="button" hidden style="background: #B3261E; border-color: #B3261E">Yes, delete all my games and answers</button></div>
 </div>
 </div>
@@ -252,8 +256,8 @@ async function start(withConsent){
   $('ndGateErr').textContent='';$('ndStart').disabled=true;
   const d=await post('start',withConsent?{consent:true}:{});
   $('ndStart').disabled=false;
-  if(d.error){$('ndGateErr').textContent=d.error;$('ndGate').hidden=false;$('ndApp').hidden=true;return false}
-  st=d;try{localStorage.setItem('nd-code',code)}catch(e){}render();if(st.busy){$('ndErr').textContent='A game is still being built. Refresh this page in a minute or two.'}return true;
+  if(d.error){$('ndGateErr').textContent=d.error;$('ndGate').hidden=false;$('ndApp').hidden=true;if(code&&!$('ndCode').value)$('ndCode').value=code;return false}
+  st=d;$('ndBill').hidden=!d.billing;try{localStorage.setItem('nd-code',code)}catch(e){}render();if(st.busy){$('ndErr').textContent='A game is still being built. Refresh this page in a minute or two.'}return true;
 }
 $('ndStart').onclick=()=>{code=$('ndCode').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(!code){$('ndGateErr').textContent='Enter your access code.';return}
   if(!$('ndConsent').checked){$('ndGateErr').textContent='Please tick the consent box to continue.';return}start(true)};
@@ -292,6 +296,7 @@ async function build(kind,body){
   else{if(st)render();$('ndErr').textContent=error}
 }
 $('ndNew').onclick=async()=>{if(busy)return;changeMode=false;chatOpen=true;const d=await post('restart');if(d.error){$('ndErr').textContent=d.error;return}st=d;render();$('ndText').focus()};
+$('ndBill').onclick=async()=>{$('ndBill').disabled=true;const d=await post('portal');$('ndBill').disabled=false;if(d.url)location.href=d.url;else $('ndErr').textContent=d.error};
 $('ndChatToggle').onclick=()=>{chatOpen=!chatOpen;render();if(chatOpen)$('ndChatBox').scrollIntoView({behavior:'smooth',block:'start'})};
 $('ndHow').onclick=()=>{intro(true);$('how').scrollIntoView({behavior:'smooth',block:'start'})};
 $('ndOut').onclick=()=>{intro(true);chatOpen=false;try{localStorage.removeItem('nd-code')}catch(e){}code='';st=null;$('ndApp').hidden=true;$('ndGate').hidden=false;$('ndCode').value='';$('ndConsent').checked=false};

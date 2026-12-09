@@ -2,6 +2,8 @@
 // Secrets (set in Cloudflare, never in this repository):
 //   ANTHROPIC_API_KEY  the Claude API key
 //   ND_CODES           comma-separated pilot access codes
+//   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_MONTHLY, STRIPE_PRICE_YEARLY
+//                      NeuroDough subscriptions (a payment creates an access code)
 // Storage: the ND KV namespace.
 
 import { GameHub, GAMES } from './hub.js';
@@ -250,12 +252,15 @@ async function api(path, req, env, ctx) {
   if (!env.ND || !env.ANTHROPIC_API_KEY) return json({ error: 'NeuroDough is not switched on yet.' }, 503);
   let body; try { body = await req.json(); } catch (e) { return json({ error: 'Bad request.' }, 400); }
   const code = normCode(body.code);
-  if (!code || !codes(env).includes(code)) return json({ error: "That access code didn't work. Check it and try again." }, 403);
+  const pilot = !!code && codes(env).includes(code);
+  const sub = code && !pilot ? await subOf(env, code) : null;
+  if (!pilot && !sub) return json({ error: "That access code didn't work. Check it and try again." }, 403);
+  if (sub && !SUB_OK.includes(sub.status)) return json({ error: 'This subscription has ended, so the code no longer works. You can start a new one under Pricing on neurodough.ca. Your games are kept for a year.' }, 403);
   const f = await loadFam(env, code);
 
   if (path === 'start') {
     if (!f.consented) { if (body.consent !== true) return json({ error: 'Please tick the consent box to continue.' }, 400); f.consented = true; f.consentedAt = Date.now(); await saveFam(env, code, f); }
-    return json(state(f));
+    return json(Object.assign(state(f), { billing: !!sub }));
   }
   if (!f.consented) return json({ error: 'Please start again and tick the consent box.' }, 400);
 
@@ -568,6 +573,98 @@ async function galleryList(env) {
   return new Response(JSON.stringify(list.map(x => ({ gid: x.gid, title: x.title, maker: x.maker, added: x.added }))), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 }
 
+// ---------------- Stripe: NeuroDough subscriptions ----------------
+// A paid checkout creates an access code. The code works while the subscription is active.
+// KV: sub:<code> = { customer, subscription, status, plan }, sess:<checkout id> = code, subid:<subscription id> = code
+const SUB_OK = ['active', 'trialing', 'past_due'];
+const subOf = async (env, code) => { const r = await env.ND.get('sub:' + code); return r ? JSON.parse(r) : null; };
+function newCode() { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', a = new Uint8Array(8); crypto.getRandomValues(a); let s = 'ND'; for (const b of a) s += A[b % A.length]; return s; }
+const showCode = c => c.slice(0, 4) + '-' + c.slice(4, 8) + '-' + c.slice(8);
+
+async function stripe(env, method, path, params) {
+  const r = await fetch('https://api.stripe.com/v1/' + path, {
+    method, headers: { authorization: 'Bearer ' + env.STRIPE_SECRET_KEY, 'content-type': 'application/x-www-form-urlencoded' },
+    body: params ? new URLSearchParams(params).toString() : undefined,
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) console.log(JSON.stringify({ stripe: path, status: r.status, err: d.error && d.error.message }));
+  return r.ok ? d : null;
+}
+
+// Makes (once) the access code for a completed checkout.
+async function codeForSession(env, se) {
+  if (!se || se.mode !== 'subscription' || se.status !== 'complete') return null;
+  if (se.payment_status !== 'paid' && se.payment_status !== 'no_payment_required') return null;
+  const had = await env.ND.get('sess:' + se.id);
+  if (had) return had;
+  let code; do { code = newCode(); } while (codes(env).includes(code) || await env.ND.get('sub:' + code));
+  const subId = typeof se.subscription === 'string' ? se.subscription : se.subscription && se.subscription.id;
+  const cust = typeof se.customer === 'string' ? se.customer : se.customer && se.customer.id;
+  await env.ND.put('sub:' + code, JSON.stringify({ customer: cust, subscription: subId, status: 'active', plan: (se.metadata && se.metadata.plan) || '', created: Date.now() }));
+  await env.ND.put('sess:' + se.id, code, { expirationTtl: 60 * 60 * 24 * 90 });
+  if (subId) await env.ND.put('subid:' + subId, code);
+  console.log(JSON.stringify({ stripe: 'new_code', plan: se.metadata && se.metadata.plan }));
+  return code;
+}
+
+async function checkStripeSig(env, raw, header) {
+  if (!env.STRIPE_WEBHOOK_SECRET || !header) return false;
+  const parts = Object.create(null), v1 = [];
+  for (const kv of header.split(',')) { const i = kv.indexOf('='); const k = kv.slice(0, i).trim(), v = kv.slice(i + 1).trim(); if (k === 'v1') v1.push(v); else parts[k] = v; }
+  const t = Number(parts.t);
+  if (!t || Math.abs(Date.now() / 1000 - t) > 300 || !v1.length) return false;
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.STRIPE_WEBHOOK_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(t + '.' + raw)));
+  const hex = [...sig].map(b => b.toString(16).padStart(2, '0')).join('');
+  return v1.some(v => { if (v.length !== hex.length) return false; let d = 0; for (let i = 0; i < v.length; i++) d |= v.charCodeAt(i) ^ hex.charCodeAt(i); return d === 0; });
+}
+
+async function stripeWebhook(req, env) {
+  const raw = await req.text();
+  if (!(await checkStripeSig(env, raw, req.headers.get('stripe-signature')))) return json({ error: 'Bad signature.' }, 400);
+  let ev; try { ev = JSON.parse(raw); } catch (e) { return json({ error: 'Bad request.' }, 400); }
+  const o = ev.data && ev.data.object;
+  if (ev.type === 'checkout.session.completed' || ev.type === 'checkout.session.async_payment_succeeded') await codeForSession(env, o);
+  else if (ev.type === 'customer.subscription.updated' || ev.type === 'customer.subscription.deleted') {
+    const code = await env.ND.get('subid:' + o.id);
+    if (code) { const s = await subOf(env, code); if (s) { s.status = ev.type === 'customer.subscription.deleted' ? 'canceled' : o.status; s.updated = Date.now(); await env.ND.put('sub:' + code, JSON.stringify(s)); } }
+  }
+  return json({ received: true });
+}
+
+async function billing(path, req, env, origin) {
+  if (!env.ND) return json({ error: 'Not available.' }, 503);
+  let body; try { body = await req.json(); } catch (e) { return json({ error: 'Bad request.' }, 400); }
+  if (path === 'checkout') {
+    const plan = body.plan === 'yearly' ? 'yearly' : 'monthly';
+    const price = plan === 'yearly' ? env.STRIPE_PRICE_YEARLY : env.STRIPE_PRICE_MONTHLY;
+    if (!env.STRIPE_SECRET_KEY || !price) return json({ error: 'Sign-up is not open yet. Email hello@gamedough.ca to join early.' }, 503);
+    const params = {
+      mode: 'subscription', 'line_items[0][price]': price, 'line_items[0][quantity]': '1',
+      success_url: origin + '/welcome/?session_id={CHECKOUT_SESSION_ID}', cancel_url: origin + '/#pricing',
+      allow_promotion_codes: 'true', billing_address_collection: 'auto',
+      'metadata[plan]': plan, 'subscription_data[metadata][product]': 'neurodough', 'subscription_data[metadata][plan]': plan,
+    };
+    if (env.STRIPE_TAX === 'on') params['automatic_tax[enabled]'] = 'true';
+    const se = await stripe(env, 'POST', 'checkout/sessions', params);
+    return se && se.url ? json({ url: se.url }) : json({ error: 'Checkout could not start. Please try again in a moment.' }, 502);
+  }
+  if (path === 'session') {
+    const id = String(body.id || '');
+    if (!/^cs_[A-Za-z0-9_]{10,200}$/.test(id)) return json({ error: 'That link is not complete.' }, 400);
+    let code = await env.ND.get('sess:' + id);
+    if (!code && env.STRIPE_SECRET_KEY) code = await codeForSession(env, await stripe(env, 'GET', 'checkout/sessions/' + id));
+    return code ? json({ code: showCode(code) }) : json({ pending: true });
+  }
+  if (path === 'portal') {
+    const sub = await subOf(env, normCode(body.code));
+    if (!sub || !sub.customer || !env.STRIPE_SECRET_KEY) return json({ error: 'There is no subscription for this code.' }, 404);
+    const ps = await stripe(env, 'POST', 'billing_portal/sessions', { customer: sub.customer, return_url: origin + '/#start' });
+    return ps && ps.url ? json({ url: ps.url }) : json({ error: 'Could not open subscription settings. Please try again.' }, 502);
+  }
+  return json({ error: 'Not found.' }, 404);
+}
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -585,6 +682,7 @@ export default {
       if (p === '/') map = '/nd-site/';
       else if (p === '/play' || p === '/play/') map = '/nd-site/play/';
       else if (p === '/privacy' || p === '/privacy/') map = '/nd-site/privacy/';
+      else if (p === '/welcome' || p === '/welcome/') map = '/nd-site/welcome/';
       else if ((mm2 = p.match(/^\/games\/(bubble-garden|train-sort|breathing-balloon)\/?$/))) map = '/nd-site/games/' + mm2[1] + '/';
       else if (p === '/robots.txt' || p.startsWith('/nd-site/')) return env.ASSETS.fetch(req);
       if (map) return env.ASSETS.fetch(new Request(url.origin + map, req));
@@ -612,6 +710,15 @@ export default {
     if (p.startsWith('/api/build/') || p.startsWith('/api/admin/')) {
       if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
       try { return p.startsWith('/api/build/') ? await bapi(p.slice(11), req, env, ctx) : await adminApi(p.slice(11), req, env); }
+      catch (e) { return json({ error: 'Something went wrong. Please try again.' }, 500); }
+    }
+    if (p === '/api/stripe/webhook') {
+      if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
+      try { return await stripeWebhook(req, env); } catch (e) { return json({ error: 'Webhook failed.' }, 500); }
+    }
+    if (p === '/api/nd/checkout' || p === '/api/nd/session' || p === '/api/nd/portal') {
+      if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
+      try { return await billing(p.slice(8), req, env, ndHost ? url.origin : 'https://neurodough.ca'); }
       catch (e) { return json({ error: 'Something went wrong. Please try again.' }, 500); }
     }
     if (p.startsWith('/api/nd/')) {
