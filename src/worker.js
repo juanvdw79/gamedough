@@ -11,7 +11,11 @@ export { GameHub };
 
 const MODEL = 'claude-sonnet-5-5';
 const API = 'https://api.anthropic.com/v1/messages';
-const LIMITS = { builds: 1, tweaks: 5, msgs: 40 }; // per family, per calendar month
+const LIMITS = { builds: 1, tweaks: 5, msgs: 40 }; // per family, per calendar month (NeuroDough)
+const PLUS = { builds: 3, tweaks: 15, msgs: 120 }; // NeuroDough Plus
+const TOPUP = { game: { games: 1, tweaks: 2 }, changes: { games: 0, tweaks: 5 } }; // credits, kept until used
+const LIM = f => (f.tier === 'plus' ? PLUS : LIMITS);
+const cred = f => (f.credits = f.credits || { games: 0, tweaks: 0 });
 const TRADE = { tweaks: 2, games: 1 }; // a family may swap 2 changes for 1 extra game a month
 const TTL = 60 * 60 * 24 * 365; // data is deleted after a year without use
 const MAX_HTML = 400000;
@@ -37,13 +41,14 @@ function state(f) {
     messages: f.messages.map(m => m.role === 'assistant' ? { role: m.role, text: visible(m.content), plan: planOf(m.content), options: optionsOf(m.content) } : { role: m.role, text: m.content }),
     games: f.games.map(g => ({ gid: g.gid, title: g.title, updated: g.updated })),
     returning: f.games.length > 0,
-    left: { builds: Math.max(0, buildCap(f) - f.usage.builds), tweaks: Math.max(0, LIMITS.tweaks - f.usage.tweaks), msgs: Math.max(0, LIMITS.msgs - f.usage.msgs) },
+    left: { builds: Math.max(0, buildCap(f) - f.usage.builds) + cred(f).games, tweaks: Math.max(0, LIM(f).tweaks - f.usage.tweaks) + cred(f).tweaks, msgs: Math.max(0, LIM(f).msgs - f.usage.msgs) },
+    tier: f.tier || 'standard', credits: cred(f), billing: !!f.billing, topups: { game: 399, changes: 299 },
     canTrade: canTrade(f), trade: TRADE.tweaks,
     busy: !!(f.busy && Date.now() - f.busy < 6 * 60 * 1000),
   };
 }
-const buildCap = f => LIMITS.builds + (f.usage.extra || 0);
-const canTrade = f => f.usage.builds >= buildCap(f) && f.usage.traded < TRADE.games && LIMITS.tweaks - f.usage.tweaks >= TRADE.tweaks;
+const buildCap = f => LIM(f).builds + (f.usage.extra || 0);
+const canTrade = f => f.usage.builds >= buildCap(f) && !cred(f).games && f.usage.traded < TRADE.games && LIM(f).tweaks - f.usage.tweaks >= TRADE.tweaks;
 // A family planning another game: the helper first learns if it's for the same child or someone new.
 const RETURN_Q = 'Welcome back! Is this new game for the same child as before, or for someone new?';
 function returningNote(f) {
@@ -296,17 +301,19 @@ async function api(path, req, env, ctx) {
   if (!pilot && !sub) return json({ error: "That access code didn't work. Check it and try again." }, 403);
   if (sub && !SUB_OK.includes(sub.status)) return json({ error: 'This subscription has ended, so the code no longer works. You can start a new one under Pricing on neurodough.ca. Your games are kept for a year.' }, 403);
   const f = await loadFam(env, code);
+  const tier = sub && sub.tier === 'plus' ? 'plus' : 'standard';
+  if (f.tier !== tier || f.billing !== !!sub) { f.tier = tier; f.billing = !!sub; await saveFam(env, code, f); }
 
   if (path === 'start') {
     if (!f.consented) { if (body.consent !== true) return json({ error: 'Please tick the consent box to continue.' }, 400); f.consented = true; f.consentedAt = Date.now(); await saveFam(env, code, f); }
-    return json(Object.assign(state(f), { billing: !!sub }));
+    return json(state(f));
   }
   if (!f.consented) return json({ error: 'Please start again and tick the consent box.' }, 400);
 
   if (path === 'chat') {
     const text = String(body.text || '').trim().slice(0, 2000);
     if (!text) return json({ error: 'Type a message first.' }, 400);
-    if (f.usage.msgs >= LIMITS.msgs) return json({ error: "You've reached this month's chat limit. It resets next month." }, 429);
+    if (f.usage.msgs >= LIM(f).msgs) return json({ error: "You've reached this month's chat limit. It resets next month." }, 429);
     const msgs = f.messages.concat([{ role: 'user', content: text }]).slice(-40);
     while (msgs.length && msgs[0].role !== 'user') msgs.shift();
     const r = await claude(env, { model: MODEL, max_tokens: 1500, system: INTERVIEW + returningNote(f), messages: msgs });
@@ -334,7 +341,7 @@ async function api(path, req, env, ctx) {
     let attempts, game = null, isTrade = false;
     if (path === 'build') {
       if (!f.plan || !f.planOk) return json({ error: 'Approve a game plan first.' }, 400);
-      if (f.usage.builds >= buildCap(f)) {
+      if (f.usage.builds >= buildCap(f) && !cred(f).games) {
         if (canTrade(f)) return json({ error: "You've used this month's new game. Press Plan a new game to swap " + TRADE.tweaks + " changes for a 2nd game." }, 429);
         return json({ error: "You've used this month's new games. You can still make changes to your games." }, 429);
       }
@@ -344,7 +351,7 @@ async function api(path, req, env, ctx) {
       game = f.games.find(g => g.gid === body.gid);
       if (!game) return json({ error: "That game wasn't found." }, 404);
       if (!change) return json({ error: 'Describe the change first.' }, 400);
-      if (f.usage.tweaks >= LIMITS.tweaks) return json({ error: "You've used this month's changes. They reset next month." }, 429);
+      if (f.usage.tweaks >= LIM(f).tweaks && !cred(f).tweaks) return json({ error: "You've used this month's changes. You can buy more, or they reset next month." }, 429);
       const html = await env.ND.get('html:' + game.gid);
       if (!html) return json({ error: "That game wasn't found." }, 404);
       const content = 'The approved plan this game was built from:\n' + (game.plan || f.plan || '') + '\n\nThe current game HTML:\n' + html + '\n\nThe parent asks for this change:\n' + change;
@@ -358,8 +365,8 @@ async function api(path, req, env, ctx) {
     return streamGame(env, ctx, attempts, async html => {
       const g = await loadFam(env, code);
       let gid;
-      if (isBuild) { gid = rid(); g.games.unshift({ gid, title: titleOf(html, 'My game'), plan: f.plan, created: Date.now(), updated: Date.now() }); g.usage.builds++; }
-      else { gid = game.gid; const it = g.games.find(x => x.gid === gid); if (it) { it.updated = Date.now(); it.title = titleOf(html, it.title); } g.usage.tweaks++; }
+      if (isBuild) { gid = rid(); g.games.unshift({ gid, title: titleOf(html, 'My game'), plan: f.plan, created: Date.now(), updated: Date.now() }); if (g.usage.builds < buildCap(g)) g.usage.builds++; else cred(g).games = Math.max(0, cred(g).games - 1); }
+      else { gid = game.gid; const it = g.games.find(x => x.gid === gid); if (it) { it.updated = Date.now(); it.title = titleOf(html, it.title); } if (g.usage.tweaks < LIM(g).tweaks) g.usage.tweaks++; else cred(g).tweaks = Math.max(0, cred(g).tweaks - 1); }
       await env.ND.put('html:' + gid, html, { expirationTtl: TTL });
       g.busy = 0; await saveFam(env, code, g);
       return Object.assign({ gid }, state(g));
@@ -645,6 +652,21 @@ async function stripe(env, method, path, params, idem) {
 }
 
 // Makes (once) the access code for a completed checkout.
+async function creditTopup(env, se) {
+  if (!se || se.mode !== 'payment' || se.status !== 'complete' || se.payment_status !== 'paid') return false;
+  const item = se.metadata && se.metadata.topup, code = normCode(se.metadata && se.metadata.code);
+  if (!TOPUP[item] || !code) return false;
+  if (await env.ND.get('topup:' + se.id)) return true; // already credited
+  const raw = await env.ND.get('fam:' + code);
+  if (!raw) throw new Error('family not found for top-up'); // Stripe retries; check logs
+  const f = JSON.parse(raw), c = cred(f);
+  c.games += TOPUP[item].games; c.tweaks += TOPUP[item].tweaks;
+  await saveFam(env, code, f);
+  await env.ND.put('topup:' + se.id, '1', { expirationTtl: 60 * 60 * 24 * 400 });
+  console.log(JSON.stringify({ stripe: 'topup', item }));
+  return true;
+}
+
 async function codeForSession(env, se) {
   if (!se || se.mode !== 'subscription' || se.status !== 'complete') return null;
   if (se.payment_status !== 'paid' && se.payment_status !== 'no_payment_required') return null;
@@ -659,7 +681,7 @@ async function codeForSession(env, se) {
     const other = await subOf(env, code);
     if (!other || other.session === se.id) break;
   }
-  await env.ND.put('sub:' + code, JSON.stringify({ customer: cust, subscription: subId, session: se.id, status: 'active', plan: (se.metadata && se.metadata.plan) || '', created: Date.now() }));
+  await env.ND.put('sub:' + code, JSON.stringify({ customer: cust, subscription: subId, session: se.id, status: 'active', plan: (se.metadata && se.metadata.plan) || '', tier: /^plus/.test((se.metadata && se.metadata.plan) || '') ? 'plus' : 'standard', created: Date.now() }));
   await env.ND.put('sess:' + se.id, code, { expirationTtl: 60 * 60 * 24 * 90 });
   if (subId) await env.ND.put('subid:' + subId, code);
   if (cust) await env.ND.put('cust:' + cust, code);
@@ -689,6 +711,8 @@ async function syncSub(env, subId) {
   const s = await subOf(env, code);
   if (!s) return;
   s.status = sub.status; s.cancelAt = sub.cancel_at || null; s.updated = Date.now();
+  const priceId = sub.items && sub.items.data && sub.items.data[0] && sub.items.data[0].price && sub.items.data[0].price.id;
+  s.tier = [env.STRIPE_PRICE_PLUS_MONTHLY, env.STRIPE_PRICE_PLUS_YEARLY].includes(priceId) ? 'plus' : 'standard';
   await env.ND.put('sub:' + code, JSON.stringify(s));
 }
 
@@ -702,7 +726,7 @@ async function stripeWebhook(req, env) {
   if (ev.type === 'checkout.session.completed' || ev.type === 'checkout.session.async_payment_succeeded') {
     const se = await stripe(env, 'GET', 'checkout/sessions/' + o.id); // fresh copy, not the event's snapshot
     if (!se) return json({ error: 'Could not read the checkout session.' }, 500);
-    await codeForSession(env, se);
+    if (se.mode === 'payment') await creditTopup(env, se); else await codeForSession(env, se);
   } else if (ev.type === 'customer.subscription.updated' || ev.type === 'customer.subscription.deleted') {
     await syncSub(env, o.id);
   } else if (ev.type === 'invoice.paid' || ev.type === 'invoice.payment_failed') {
@@ -725,8 +749,9 @@ async function billing(path, req, env, origin) {
   if (!env.ND) return json({ error: 'Not available.' }, 503);
   let body; try { body = await req.json(); } catch (e) { return json({ error: 'Bad request.' }, 400); }
   if (path === 'checkout') {
-    const plan = body.plan === 'yearly' ? 'yearly' : 'monthly';
-    const price = plan === 'yearly' ? env.STRIPE_PRICE_YEARLY : env.STRIPE_PRICE_MONTHLY;
+    const PRICES = { monthly: env.STRIPE_PRICE_MONTHLY, yearly: env.STRIPE_PRICE_YEARLY, plus_monthly: env.STRIPE_PRICE_PLUS_MONTHLY, plus_yearly: env.STRIPE_PRICE_PLUS_YEARLY };
+    const plan = PRICES[body.plan] !== undefined ? body.plan : 'monthly';
+    const price = PRICES[plan];
     if (!env.STRIPE_SECRET_KEY || !price) return json({ error: 'Sign-up is not open yet. Email hello@gamedough.ca to join early.' }, 503);
     const params = {
       mode: 'subscription', 'line_items[0][price]': price, 'line_items[0][quantity]': '1',
@@ -745,6 +770,25 @@ async function billing(path, req, env, origin) {
     let code = await env.ND.get('sess:' + id);
     if (!code && env.STRIPE_SECRET_KEY) { const se = await stripe(env, 'GET', 'checkout/sessions/' + id); if (se && se.id === id) code = await codeForSession(env, se); }
     return code ? json({ code: showCode(code) }) : json({ pending: true });
+  }
+  if (path === 'topup') {
+    const item = body.item === 'game' ? 'game' : body.item === 'changes' ? 'changes' : null;
+    const price = item === 'game' ? env.STRIPE_PRICE_EXTRA_GAME : item === 'changes' ? env.STRIPE_PRICE_CHANGE_PACK : null;
+    if (!item || !price || !env.STRIPE_SECRET_KEY) return json({ error: 'Top-ups are not available yet.' }, 503);
+    const code = normCode(body.code);
+    const pilot = !!code && codes(env).includes(code), sub = code && !pilot ? await subOf(env, code) : null;
+    if (!pilot && !(sub && SUB_OK.includes(sub.status))) return json({ error: "That access code didn't work." }, 403);
+    if (!(await env.ND.get('fam:' + code))) return json({ error: 'Start NeuroDough with your code first.' }, 400);
+    const params = {
+      mode: 'payment', 'line_items[0][price]': price, 'line_items[0][quantity]': '1',
+      success_url: origin + '/?topup=done#start', cancel_url: origin + '/#start',
+      'automatic_tax[enabled]': 'true', integration_identifier: 'hosted_web_0001', 'invoice_creation[enabled]': 'true',
+      'metadata[code]': code, 'metadata[topup]': item, 'payment_intent_data[metadata][topup]': item,
+    };
+    if (sub && sub.customer) params.customer = sub.customer; else params.customer_creation = 'always';
+    const rid = /^[A-Za-z0-9-]{16,64}$/.test(String(body.rid || '')) ? body.rid : null;
+    const se = await stripe(env, 'POST', 'checkout/sessions', params, rid ? 'nd-topup-' + item + '-' + rid : undefined);
+    return se && se.url ? json({ url: se.url }) : json({ error: 'Checkout could not start. Please try again in a moment.' }, 502);
   }
   if (path === 'portal') {
     const sub = await subOf(env, normCode(body.code));
@@ -807,7 +851,7 @@ export default {
       if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
       try { return await stripeWebhook(req, env); } catch (e) { return json({ error: 'Webhook failed.' }, 500); }
     }
-    if (p === '/api/nd/checkout' || p === '/api/nd/session' || p === '/api/nd/portal') {
+    if (p === '/api/nd/checkout' || p === '/api/nd/session' || p === '/api/nd/portal' || p === '/api/nd/topup') {
       if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
       try { return await billing(p.slice(8), req, env, ndHost ? url.origin : 'https://neurodough.ca'); }
       catch (e) { return json({ error: 'Something went wrong. Please try again.' }, 500); }
