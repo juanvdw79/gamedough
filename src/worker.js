@@ -254,6 +254,8 @@ async function api(path, req, env, ctx) {
   const code = normCode(body.code);
   const pilot = !!code && codes(env).includes(code);
   const sub = code && !pilot ? await subOf(env, code) : null;
+  // Codes from sandbox (test) payments stop working once the site runs on a live Stripe key.
+  if (sub && String(sub.session || '').startsWith('cs_test_') && /_live_/.test(env.STRIPE_SECRET_KEY || '')) return json({ error: "That access code didn't work. Check it and try again." }, 403);
   if (!pilot && !sub) return json({ error: "That access code didn't work. Check it and try again." }, 403);
   if (sub && !SUB_OK.includes(sub.status)) return json({ error: 'This subscription has ended, so the code no longer works. You can start a new one under Pricing on neurodough.ca. Your games are kept for a year.' }, 403);
   const f = await loadFam(env, code);
@@ -702,6 +704,7 @@ async function billing(path, req, env, origin) {
   }
   if (path === 'portal') {
     const sub = await subOf(env, normCode(body.code));
+    if (sub && String(sub.session || '').startsWith('cs_test_') && /_live_/.test(env.STRIPE_SECRET_KEY || '')) return json({ error: 'There is no subscription for this code.' }, 404);
     if (!sub || !sub.customer || !env.STRIPE_SECRET_KEY) return json({ error: 'There is no subscription for this code.' }, 404);
     const ps = await stripe(env, 'POST', 'billing_portal/sessions', { customer: sub.customer, return_url: origin + '/#start' });
     return ps && ps.url ? json({ url: ps.url }) : json({ error: 'Could not open subscription settings. Please try again.' }, 502);
