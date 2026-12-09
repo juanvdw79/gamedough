@@ -386,7 +386,7 @@ async function api(path, req, env, ctx) {
   if (path === 'devices-reset') {
     if (pilot || !devs.dev) return json({ error: 'Nothing to sign out.' }, 400);
     const raw = await env.ND.get('dev:' + code), rec = raw ? JSON.parse(raw) : null;
-    if (rec) { const mine = rec.d[devs.dev]; rec.d = mine ? { [devs.dev]: mine } : {}; await env.ND.put('dev:' + code, JSON.stringify(rec), { expirationTtl: 400 * 864e5 }); }
+    if (rec) { const mine = rec.d[devs.dev]; rec.d = mine ? { [devs.dev]: mine } : {}; await env.ND.put('dev:' + code, JSON.stringify(rec), { expirationTtl: 400 * 86400 }); }
     return json(Object.assign(state(f), { devices: 1, maxDevices: MAX_DEVICES }));
   }
   if (path === 'trade') { // swap changes for one more new game this month
@@ -664,7 +664,7 @@ async function deviceCheck(env, code, body, req) {
   if (where !== 'unknown' && (!rec.places[where] || now - rec.places[where] > 3600e3)) { rec.places[where] = now; changed = true; }
   for (const k in rec.places) if (now - rec.places[k] > 7 * 864e5) { delete rec.places[k]; changed = true; }
   if (changed) {
-    await env.ND.put('dev:' + code, JSON.stringify(rec), { expirationTtl: 400 * 864e5 });
+    await env.ND.put('dev:' + code, JSON.stringify(rec), { expirationTtl: 400 * 86400 });
     const regions = Object.keys(rec.places).length;
     if (!reason && Object.keys(rec.d).length >= MAX_DEVICES) reason = 'using all ' + MAX_DEVICES + ' devices';
     if (!reason && regions >= 3) reason = 'used from ' + regions + ' places this week';
