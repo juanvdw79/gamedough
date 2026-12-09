@@ -233,7 +233,8 @@ function optionBox(opts){
   opts.forEach(o=>{const l=document.createElement('label');l.className='nd-opt';const c=document.createElement('input');c.type='checkbox';c.value=o;const t=document.createElement('span');t.textContent=o;l.append(c,t);fs.appendChild(l)});
   return fs;
 }
-function curOpts(){const last=st&&st.messages[st.messages.length-1];return last&&last.role==='assistant'&&last.options&&!last.plan?last.options:null}
+const RETURN_Q="Welcome back! Is this new game for the same child as before, or for someone new?",RETURN_OPTS=['Same child as before','Someone new'];
+function curOpts(){if(st&&st.returning&&!st.messages.length)return RETURN_OPTS;const last=st&&st.messages[st.messages.length-1];return last&&last.role==='assistant'&&last.options&&!last.plan?last.options:null}
 function hasPlan(){return st&&st.messages.some(m=>m.plan)}
 function showForm(){
   const plan=hasPlan();
@@ -251,7 +252,12 @@ function render(){
   intro(['#how','#pricing'].includes(location.hash)); // signed in: hide the intro, How it works and Pricing
   const fold=st.games.length>0&&!chatOpen;$('ndChatBox').hidden=fold;$('ndChatToggle').hidden=!st.games.length;$('ndChatToggle').textContent=fold?'Show chat and game plans':'Hide chat and game plans';
   $('ndLeft').textContent='This month: '+st.left.builds+(st.left.builds==1?' new game':' new games')+' · '+st.left.tweaks+(st.left.tweaks==1?' change':' changes')+' left'+(st.left.builds<=0&&st.canTrade?' · swap '+st.trade+' changes for a 2nd game':'');
-  $('ndChat').textContent='';msg('assistant',GREETING);
+  $('ndChat').textContent='';msg('assistant',st.returning?RETURN_Q:GREETING);
+  if(st.returning&&!st.messages.length){if(!busy)$('ndChat').appendChild(optionBox(RETURN_OPTS));
+    // Tell them up front how a new game can be made this month
+    const n=document.createElement('p');n.className='nd-small';n.style.cssText='margin:2px 0 6px 6px';
+    n.textContent=st.left.builds>0?'':st.canTrade?'You have used this month\u2019s new game. You can still plan one: when the plan is ready, you can swap '+st.trade+' changes to build it as a 2nd game.':'You have used this month\u2019s new game. You can plan one now and build it next month, or keep changing your games.';
+    if(n.textContent)$('ndChat').appendChild(n)}
   let last=-1,ver=0;st.messages.forEach((m,i)=>{if(m.plan)last=i});
   const lastIdx=st.messages.length-1;
   st.messages.forEach((m,i)=>{if(m.text)msg(m.role,m.text);

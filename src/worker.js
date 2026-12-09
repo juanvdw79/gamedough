@@ -36,12 +36,27 @@ function state(f) {
     consented: f.consented, plan: f.plan, planOk: f.planOk,
     messages: f.messages.map(m => m.role === 'assistant' ? { role: m.role, text: visible(m.content), plan: planOf(m.content), options: optionsOf(m.content) } : { role: m.role, text: m.content }),
     games: f.games.map(g => ({ gid: g.gid, title: g.title, updated: g.updated })),
+    returning: f.games.length > 0,
     left: { builds: Math.max(0, LIMITS.builds - f.usage.builds), tweaks: Math.max(0, LIMITS.tweaks - f.usage.tweaks), msgs: Math.max(0, LIMITS.msgs - f.usage.msgs) },
     canTrade: canTrade(f), trade: TRADE.tweaks,
     busy: !!(f.busy && Date.now() - f.busy < 6 * 60 * 1000),
   };
 }
 const canTrade = f => f.usage.builds >= LIMITS.builds && f.usage.traded < TRADE.games && LIMITS.tweaks - f.usage.tweaks >= TRADE.tweaks;
+// A family planning another game: the helper first learns if it's for the same child or someone new.
+const RETURN_Q = 'Welcome back! Is this new game for the same child as before, or for someone new?';
+function returningNote(f) {
+  if (!f.games.length) return '';
+  const last = f.games[0] && f.games[0].plan;
+  return `
+
+THIS FAMILY HAS MADE A GAME BEFORE. Instead of the usual greeting, the parent has just seen: "${RETURN_Q}" with the choices "Same child as before" and "Someone new". Their first message answers it.
+- Same child: you already know this child from the earlier plan below. Don't ask again about age, reading, controls or sensory needs unless the parent says something changed. Ask what they'd like this time (new interests, a different kind of game, or more of what worked), then suggest a new plan in 2 to 4 questions. Keep the same gentle-by-design settings.
+- Someone new: treat it as a different child. Don't reuse anything about the earlier child, and interview from the start (age and reading first).
+- Not clear: ask once, with the two choices.
+The earlier approved plan, for reference only:
+${String(last || '(not available)').slice(0, 3000)}`;
+}
 const visible = t => String(t).replace(/<plan>[\s\S]*?<\/plan>/g, '').replace(/<options>[\s\S]*?<\/options>/g, '').trim();
 const optionsOf = t => { const m = String(t).match(/<options>([\s\S]*?)<\/options>/); if (!m) return null; const o = m[1].split(/\n|\|/).map(x => x.replace(/^[\s\-*•\d.)]+/, '').trim().slice(0, 80)).filter(Boolean).slice(0, 8); return o.length ? o : null; };
 const planOf = t => { const m = String(t).match(/<plan>([\s\S]*?)<\/plan>/); return m ? m[1].trim() : null; };
@@ -293,7 +308,7 @@ async function api(path, req, env, ctx) {
     if (f.usage.msgs >= LIMITS.msgs) return json({ error: "You've reached this month's chat limit. It resets next month." }, 429);
     const msgs = f.messages.concat([{ role: 'user', content: text }]).slice(-40);
     while (msgs.length && msgs[0].role !== 'user') msgs.shift();
-    const r = await claude(env, { model: MODEL, max_tokens: 1500, system: INTERVIEW, messages: msgs });
+    const r = await claude(env, { model: MODEL, max_tokens: 1500, system: INTERVIEW + returningNote(f), messages: msgs });
     if (!r.ok) return json({ error: 'The helper is busy right now. Please try again in a moment.', code: r.status }, 502);
     const data = await r.json();
     const reply = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
