@@ -149,6 +149,26 @@ function applyEdits(orig, text) {
   return h ? { html: h, edits: n } : { why: 'edit_broke_html' };
 }
 
+// Short, true, kid-friendly facts about the real things in a game plan (animals, places, hobbies...).
+const FACTS = `You write fun facts for a parent and child to read together while their custom game is being built.
+From the game plan, pick the real-world subjects (animals, places, hobbies, foods, objects, nature, space, vehicles and so on). Write 8 short fun facts about those subjects.
+Rules:
+- Only well-known, true facts. If you are not sure a number or detail is right, leave it out.
+- Each fact under 25 words, simple words a 7 to 12 year old can read, upbeat and calm.
+- Nothing scary, sad, violent, gross or about danger. No brands, shows or copyrighted characters.
+- Don't mention the child or the game. No questions, no emojis.
+Reply with only a JSON array of 8 strings.`;
+async function factsFor(env, plan) {
+  if (!plan) return null;
+  const r = await claude(env, { model: 'claude-haiku-5-5', max_tokens: 900, system: FACTS, messages: [{ role: 'user', content: 'The game plan:\n' + String(plan).slice(0, 4000) }] });
+  if (!r.ok) return null;
+  const d = await r.json();
+  const t = (d.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+  const m = t.match(/\[[\s\S]*\]/);
+  if (!m) return null;
+  try { return JSON.parse(m[0]).filter(x => typeof x === 'string' && x.length > 10 && x.length < 240).slice(0, 10); } catch (e) { return null; }
+}
+
 async function claude(env, body) {
   return fetch(API, { method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify(body) });
 }
@@ -194,7 +214,7 @@ const fullHtml = (text, stop) => {
 };
 
 // Streams progress lines (NDJSON) to the browser while Claude writes the game.
-function streamGame(env, ctx, attempts, onDone, onFail) {
+function streamGame(env, ctx, attempts, onDone, onFail, extra) {
   const { readable, writable } = new TransformStream();
   const w = writable.getWriter(), enc = new TextEncoder();
   const send = o => w.write(enc.encode(JSON.stringify(o) + '\n')).catch(() => {});
@@ -203,6 +223,7 @@ function streamGame(env, ctx, attempts, onDone, onFail) {
     const progress = async n => { total = base + n; if (total - last > 1500) { last = total; await send({ p: total }); } };
     try {
       await send({ p: 0 });
+      if (extra) extra.then(facts => { if (facts && facts.length) return send({ facts }); }).catch(() => {}); // fun facts while waiting
       let html = null, mode = '';
       for (let at = 0; at < attempts.length && !html; at++) {
       const { system, messages, max_tokens, finish, name } = attempts[at];
@@ -327,7 +348,8 @@ async function api(path, req, env, ctx) {
       await env.ND.put('html:' + gid, html, { expirationTtl: TTL });
       g.busy = 0; await saveFam(env, code, g);
       return Object.assign({ gid }, state(g));
-    }, async () => { const g = await loadFam(env, code); g.busy = 0; await saveFam(env, code, g); });
+    }, async () => { const g = await loadFam(env, code); g.busy = 0; await saveFam(env, code, g); },
+    isBuild ? factsFor(env, f.plan).catch(() => null) : null);
   }
 
   if (path === 'restart') {

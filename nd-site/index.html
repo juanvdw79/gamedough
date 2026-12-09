@@ -60,7 +60,7 @@ a:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{
 .nd-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .nd-small{font-size:14px;color:#5A5670;margin:0}
 [hidden]{display:none!important}
-@media (prefers-reduced-motion:reduce){.nd-bar>div{transition:none}}
+@media (prefers-reduced-motion:reduce){.nd-bar>div{transition:none}#ndFactText{transition:none!important}}
 </style>
 
 <section id="ndHero" style="background: #E6F7F5">
@@ -143,6 +143,7 @@ a:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{
 <p id="ndBuildMsg" style="margin: 0; font-weight: 800">Mixing the dough...</p>
 <div class="nd-bar"><div id="ndBarFill"></div></div>
 <p class="nd-small">This usually takes 2 to 4 minutes. Please keep this page open.</p>
+<div id="ndFact" hidden style="margin-top: 14px; background: #FFF6D6; border: 2px solid #F4D57A; border-radius: 18px; padding: 16px 20px"><p style="margin: 0 0 6px; font-weight: 800; font-size: 14px; color: #8A6A00">Did you know?</p><p id="ndFactText" aria-live="polite" style="margin: 0; font-size: 18px; line-height: 1.5; transition: opacity .4s"></p><div class="nd-row" style="margin-top: 10px; justify-content: space-between"><span id="ndFactCount" class="nd-small"></span><button id="ndFactNext" type="button" style="font: 800 14px Nunito, sans-serif; background: none; border: 0; color: #0E6E66; text-decoration: underline; cursor: pointer; min-height: 32px">Next fact</button></div></div>
 </div>
 <p id="ndErr" class="nd-err" role="alert"></p>
 <button id="ndChatToggle" type="button" hidden class="nd-btn alt" style="align-self: flex-start">Show chat and game plans</button>
@@ -179,6 +180,7 @@ a:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{
 (function(){
 const $=id=>document.getElementById(id);
 let code='',st=null,busy=false,changeMode=false,chatOpen=false;
+const RMf=matchMedia('(prefers-reduced-motion: reduce)').matches;
 try{code=localStorage.getItem('nd-code')||''}catch(e){}
 const GREETING="Hi! I'm the NeuroDough helper. I'll ask a few quick questions about your child, then suggest a game made just for them. To start: how old is your child, and what do they love most right now?";
 async function post(path,body){
@@ -275,8 +277,14 @@ $('ndText').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.pr
 async function approve(trade){if(busy)return;$('ndErr').textContent='';if(!st.planOk){const d=await post('approve');if(d.error){$('ndErr').textContent=d.error;return}st=d}build('build',trade?{trade:true}:{})}
 const FUN=['Mixing the dough...','Rolling out the levels...','Shaping the characters...','Adding the sprinkles...','Tuning the sounds...','Testing the bounce...','Almost out of the oven...'];
 async function build(kind,body){
-  if(busy)return;busy=true;$('ndErr').textContent='';$('ndBuild').hidden=false;$('ndBuild').scrollIntoView({behavior:'smooth',block:'center'});
-  document.querySelectorAll('#ndApp button,#ndApp textarea').forEach(b=>b.disabled=true);
+  if(busy)return;busy=true;$('ndErr').textContent='';$('ndBuild').hidden=false;
+  // While building: fold the chat and earlier games so only the progress (and fun facts) show
+  chatOpen=false;$('ndChatBox').hidden=true;$('ndChatToggle').hidden=true;if(kind==='build')$('ndGames').hidden=true;intro(false);
+  $('ndFact').hidden=true;let facts=[],fx=0,ftick=null;
+  const showFact=()=>{if(!facts.length)return;const el=$('ndFactText');el.style.opacity=0;setTimeout(()=>{el.textContent=facts[fx%facts.length];$('ndFactCount').textContent=(fx%facts.length+1)+' of '+facts.length;el.style.opacity=1;fx++},RMf?0:300)};
+  $('ndFactNext').onclick=()=>{clearInterval(ftick);showFact();ftick=setInterval(showFact,12000)};
+  window.scrollTo({top:$('ndApp').getBoundingClientRect().top+scrollY-20,behavior:RMf?'auto':'smooth'});
+  document.querySelectorAll('#ndApp button,#ndApp textarea').forEach(b=>b.disabled=true);$('ndFactNext').disabled=false;
   let fi=0;$('ndBuildMsg').textContent=kind==='tweak'?'Reshaping your game...':FUN[0];$('ndBarFill').style.width='3%';
   const tick=setInterval(()=>{fi=(fi+1)%FUN.length;if(kind!=='tweak')$('ndBuildMsg').textContent=FUN[fi]},4000);
   let result=null,error='';
@@ -287,10 +295,11 @@ async function build(kind,body){
       for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
         while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);if(!line.trim())continue;let o;try{o=JSON.parse(line)}catch(e){continue}
           if(typeof o.p==='number')$('ndBarFill').style.width=Math.min(95,4+o.p/260)+'%';
+          if(Array.isArray(o.facts)&&o.facts.length&&!facts.length){facts=o.facts.map(String);$('ndFact').hidden=false;showFact();ftick=setInterval(showFact,12000)}
           if(o.error)error=o.error+(o.why?' (Reason: '+String(o.why).slice(0,30)+')':'');if(o.done)result=o}}
       if(!result&&!error)error='The connection dropped. Refresh the page to check if your game finished.'}
   }catch(e){error='The connection dropped. Refresh the page to check if your game finished.'}
-  clearInterval(tick);busy=false;$('ndBuild').hidden=true;
+  clearInterval(tick);clearInterval(ftick);$('ndFact').hidden=true;busy=false;$('ndBuild').hidden=true;
   document.querySelectorAll('#ndApp button,#ndApp textarea').forEach(b=>b.disabled=false);
   if(result){st=result;render();$('ndGames').scrollIntoView({behavior:'smooth',block:'start'})}
   else{if(st)render();$('ndErr').textContent=error}
