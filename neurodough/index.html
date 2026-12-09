@@ -111,15 +111,17 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 <div class="nd-row" style="justify-content: space-between"><h2 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 30px">Your NeuroDough</h2><span class="nd-row"><span id="ndLeft" class="nd-small"></span><button id="ndHow" type="button" hidden style="font: 800 14px Nunito, sans-serif; background: none; border: 0; color: #0E6E66; text-decoration: underline; cursor: pointer; padding: 6px 0">How NeuroDough works</button></span></div>
 
 <div id="ndGames" hidden style="display: flex; flex-direction: column; gap: 14px"></div>
-
-<div id="ndChatBox" style="display: flex; flex-direction: column; gap: 12px">
-<h3 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 22px">Chat with the helper</h3>
-<div id="ndChat" class="nd-chat" aria-live="polite"></div>
 <div id="ndBuild" hidden style="display: flex; flex-direction: column; gap: 8px">
 <p id="ndBuildMsg" style="margin: 0; font-weight: 800">Mixing the dough...</p>
 <div class="nd-bar"><div id="ndBarFill"></div></div>
 <p class="nd-small">This usually takes 2 to 4 minutes. Please keep this page open.</p>
 </div>
+<p id="ndErr" class="nd-err" role="alert"></p>
+<button id="ndChatToggle" type="button" hidden class="nd-btn alt" style="align-self: flex-start">Show chat and game plans</button>
+
+<div id="ndChatBox" style="display: flex; flex-direction: column; gap: 12px">
+<h3 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 22px">Chat with the helper</h3>
+<div id="ndChat" class="nd-chat" aria-live="polite"></div>
 <form id="ndForm" style="display: flex; flex-direction: column; gap: 8px">
 <label for="ndText" id="ndTextLabel" style="font-weight: 800">Your answer</label>
 <div class="nd-row" style="align-items: flex-end">
@@ -128,7 +130,6 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 <button id="ndCancel" class="nd-btn alt" type="button" hidden>Cancel</button>
 </div>
 </form>
-<p id="ndErr" class="nd-err" role="alert"></p>
 </div>
 
 <div class="nd-row" style="border-top: 2px solid #F6EFE5; padding-top: 14px; justify-content: space-between">
@@ -149,7 +150,7 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 <script>
 (function(){
 const $=id=>document.getElementById(id);
-let code='',st=null,busy=false,changeMode=false;
+let code='',st=null,busy=false,changeMode=false,chatOpen=false;
 try{code=localStorage.getItem('nd-code')||''}catch(e){}
 const GREETING="Hi! I'm the NeuroDough helper. I'll ask a few quick questions about your child, then suggest a game made just for them. To start: how old is your child, and what do they love most right now?";
 async function post(path,body){
@@ -192,6 +193,7 @@ function intro(show){$('ndHero').hidden=!show;$('how').hidden=!show;$('ndHow').h
 function render(){
   $('ndGate').hidden=true;$('ndApp').hidden=false;
   intro(!st.games.length);
+  const fold=st.games.length>0&&!chatOpen;$('ndChatBox').hidden=fold;$('ndChatToggle').hidden=!st.games.length;$('ndChatToggle').textContent=fold?'Show chat and game plans':'Hide chat and game plans';
   $('ndLeft').textContent='This month: '+st.left.builds+' new games · '+st.left.tweaks+' changes left';
   $('ndChat').textContent='';msg('assistant',GREETING);
   let last=-1,ver=0;st.messages.forEach((m,i)=>{if(m.plan)last=i});
@@ -265,9 +267,10 @@ async function build(kind,body){
   if(result){st=result;render();$('ndGames').scrollIntoView({behavior:'smooth',block:'start'})}
   else{if(st)render();$('ndErr').textContent=error}
 }
-$('ndNew').onclick=async()=>{if(busy)return;changeMode=false;const d=await post('restart');if(d.error){$('ndErr').textContent=d.error;return}st=d;render();$('ndText').focus()};
+$('ndNew').onclick=async()=>{if(busy)return;changeMode=false;chatOpen=true;const d=await post('restart');if(d.error){$('ndErr').textContent=d.error;return}st=d;render();$('ndText').focus()};
+$('ndChatToggle').onclick=()=>{chatOpen=!chatOpen;render();if(chatOpen)$('ndChatBox').scrollIntoView({behavior:'smooth',block:'start'})};
 $('ndHow').onclick=()=>{intro(true);$('how').scrollIntoView({behavior:'smooth',block:'start'})};
-$('ndOut').onclick=()=>{intro(true);try{localStorage.removeItem('nd-code')}catch(e){}code='';st=null;$('ndApp').hidden=true;$('ndGate').hidden=false;$('ndCode').value='';$('ndConsent').checked=false};
+$('ndOut').onclick=()=>{intro(true);chatOpen=false;try{localStorage.removeItem('nd-code')}catch(e){}code='';st=null;$('ndApp').hidden=true;$('ndGate').hidden=false;$('ndCode').value='';$('ndConsent').checked=false};
 $('ndDel').onclick=()=>{$('ndDelYes').hidden=false;$('ndDel').hidden=true;setTimeout(()=>{$('ndDelYes').hidden=true;$('ndDel').hidden=false},8000)};
 $('ndDelYes').onclick=async()=>{const d=await post('delete');if(d.error){$('ndErr').textContent=d.error;return}$('ndOut').click();$('ndGateErr').textContent='Everything has been deleted.'};
 addEventListener('message',e=>{
