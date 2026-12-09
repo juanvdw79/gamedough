@@ -20,6 +20,31 @@ h1,h2,.big{font-family:"Luckiest Guy",Impact,sans-serif;font-weight:400;letter-s
 button{font:inherit;cursor:pointer}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<style id="gd-phone">
+/* Phone layout: edge to edge when upright, game fills the screen when sideways. */
+.gd-turn{display:none}
+@media (max-width:600px){
+ body>header{padding:12px 12px 4px!important}
+ body>header h1{font-size:32px!important}
+ body>header p{font-size:14px!important}
+ .wrap{padding:6px 4px 16px!important}
+ .case{padding:6px!important;border-radius:18px!important}
+ .screen{border-radius:12px!important}
+}
+@media (pointer:coarse) and (orientation:portrait) and (max-width:600px){
+ .gd-turn{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 4px 8px;padding:9px 12px;border-radius:12px;background:rgba(0,0,0,.25);font:800 14px Nunito,system-ui,sans-serif;color:#fff4cf;text-align:center}
+}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:540px){
+ body>header,.how,.board,.gd-turn,section.board{display:none!important}
+ body>a[href="/games/"]{display:none!important}
+ .wrap{padding:4px!important;max-width:none!important}
+ .case{display:flex!important;gap:6px;align-items:stretch;justify-content:center;padding:4px!important;border-radius:14px!important;box-shadow:none!important}
+ .screen{height:calc(100vh - 8px);height:calc(100svh - 8px);width:auto!important;max-width:calc(100vw - 152px);flex:none;border-radius:10px!important}
+ .pad{display:flex!important;flex-direction:column;justify-content:center;gap:6px!important;margin:0!important;width:132px;flex:none}
+ .pad>*{min-height:44px!important;font-size:15px!important;padding:6px 8px!important}
+ .pad .tog{display:none!important}
+}
+</style>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="description" content="Play Shopping Cart Derby free on GameDough.">
 <style>.board{display:none!important}#mpBtn{display:none!important}body>header{padding-top:52px!important}</style>
@@ -728,6 +753,17 @@ function loop(now){
 requestAnimationFrame(loop);
 if(best)ovP.textContent+=' Best score: '+best+'.';
 }
+</script>
+<script id="gd-phone-js">
+(function(){
+  var c=document.querySelector('.case');if(!c)return;
+  var t=document.createElement('div');t.className='gd-turn';t.setAttribute('aria-hidden','true');t.textContent='\u21bb Turn your phone sideways for a bigger game';
+  c.parentNode.insertBefore(t,c);
+  var mq=window.matchMedia('(pointer:coarse) and (orientation:landscape) and (max-height:540px)'),was=mq.matches;
+  function fit(){var now=mq.matches;if(now&&!was){setTimeout(function(){window.scrollTo(0,c.getBoundingClientRect().top+window.scrollY-4)},250)}was=now}
+  window.addEventListener('resize',fit);window.addEventListener('orientationchange',fit);
+  if(was)setTimeout(function(){window.scrollTo(0,c.getBoundingClientRect().top+window.scrollY-4)},300);
+})();
 </script>
 </body>
 </html>
