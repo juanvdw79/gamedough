@@ -122,6 +122,7 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 <div class="nd-card" style="max-width: 900px; background: #FFFDF8">
 <h3 style="margin: 0 0 8px; font-family: Fredoka, sans-serif; font-size: 20px">Need a little more some month?</h3>
 <p style="margin: 0; line-height: 1.6">Top up any time from your NeuroDough page: <strong>an extra game (with 2 changes) for C$3.99</strong>, or <strong>5 more changes for C$2.99</strong>. Top-ups never expire. Both plans include all the free calm games, and your games stay yours to play.</p>
+<p style="margin: 12px 0 0; line-height: 1.6">Buying for a school, clinic or group? <a href="#bulk" style="font-weight: 800">Ask about codes for several families</a>.</p>
 <p class="nd-small" style="margin-top: 12px; font-size: 15px">Prices in Canadian dollars. Payment is handled securely by Stripe; we never see your card number. After paying you get your access code straight away. Switch plans, manage or cancel any time from your NeuroDough page.</p>
 <p id="ndPayErr" class="nd-err" role="alert" style="margin-top: 8px"></p>
 </div>
@@ -135,6 +136,41 @@ document.querySelectorAll("[data-plan]").forEach(function(b){b.onclick=function(
 var plan=(b.dataset.plan==="plus"?"plus_":"")+per;
 fetch("/api/nd/checkout",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({plan:plan,rid:(window.crypto&&crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2,12))})}).then(function(r){return r.json()}).then(function(d){if(d.url){location.href=d.url;return}throw new Error(d.error||"Checkout could not start.")})
 .catch(function(err){e.textContent=err.message||"Checkout could not start. Please try again.";b.textContent=t;all.forEach(function(x){x.disabled=false})})}})})();</script>
+</section>
+
+<section id="bulk" class="nd-wrap" style="padding-top: 48px; padding-bottom: 8px; display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 40px">For schools and clinics</h2>
+<p style="margin: 0; font-size: 18px; line-height: 1.55; max-width: 44em">Buying NeuroDough for several families? Schools, therapists, clinics and support groups can get a set of access codes to hand out. Each family uses their own code, chats with the helper about their child and gets games made just for them. We send one invoice you can pay by card or bank transfer.</p>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; max-width: 900px; align-items: start">
+<div class="nd-card" style="background: #FFFDF8">
+<h3 style="margin: 0 0 10px; font-family: Fredoka, sans-serif; font-size: 20px">Price per child, per year</h3>
+<table style="width: 100%; border-collapse: collapse; font-size: 16px">
+<tr><td style="padding: 6px 0; border-bottom: 1px solid #F1E9DD">10 to 24 children</td><td style="padding: 6px 0; border-bottom: 1px solid #F1E9DD; text-align: right; font-weight: 800">C$60</td></tr>
+<tr><td style="padding: 6px 0; border-bottom: 1px solid #F1E9DD">25 to 49 children</td><td style="padding: 6px 0; border-bottom: 1px solid #F1E9DD; text-align: right; font-weight: 800">C$54</td></tr>
+<tr><td style="padding: 6px 0">50 or more</td><td style="padding: 6px 0; text-align: right; font-weight: 800">C$48</td></tr>
+</table>
+<p class="nd-small" style="margin-top: 10px; font-size: 15px">Each code includes the full NeuroDough plan for a year: a new game and 5 changes every month. Plus codes and fewer than 10 children: just ask.</p>
+</div>
+<form id="ndBulkForm" class="nd-card" style="display: flex; flex-direction: column; gap: 10px">
+<h3 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 20px">Ask for a quote</h3>
+<label style="font-weight: 800; display: flex; flex-direction: column; gap: 4px">Organisation<input name="org" class="nd-in" required maxlength="120" autocomplete="organization"></label>
+<label style="font-weight: 800; display: flex; flex-direction: column; gap: 4px">Your name<input name="name" class="nd-in" required maxlength="80" autocomplete="name"></label>
+<label style="font-weight: 800; display: flex; flex-direction: column; gap: 4px">Email<input name="email" type="email" class="nd-in" required maxlength="120" autocomplete="email"></label>
+<div class="nd-row" style="align-items: flex-end">
+<label style="font-weight: 800; display: flex; flex-direction: column; gap: 4px; flex: 1 1 180px">Type<select name="type" class="nd-in"><option>School</option><option>Clinic or therapist</option><option>Support group</option><option>Other</option></select></label>
+<label style="font-weight: 800; display: flex; flex-direction: column; gap: 4px; flex: 1 1 140px">About how many children?<input name="children" type="number" min="1" max="100000" class="nd-in"></label>
+</div>
+<label style="font-weight: 800; display: flex; flex-direction: column; gap: 4px">Anything else? (optional)<textarea name="message" class="nd-in" rows="3" maxlength="1500" placeholder="Please don't include children's names or details."></textarea></label>
+<input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position: absolute; left: -9999px; width: 1px; height: 1px">
+<div class="nd-row"><button type="submit" class="nd-btn warm">Send request</button><p id="ndBulkMsg" role="status" style="margin: 0; font-weight: 800"></p></div>
+<p class="nd-small" style="font-size: 14px">We use these details only to reply to you. We usually reply within 2 business days.</p>
+</form>
+</div>
+<script>(function(){var f=document.getElementById("ndBulkForm"),m=document.getElementById("ndBulkMsg");f.onsubmit=function(e){e.preventDefault();var d={};new FormData(f).forEach(function(v,k){d[k]=v});
+var b=f.querySelector("button[type=submit]");b.disabled=true;m.style.color="#1E1B3A";m.textContent="Sending...";
+fetch("/api/nd/bulk",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(d)}).then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})}).then(function(x){
+if(x.ok){f.reset();m.style.color="#0E6E66";m.textContent="Thank you! We'll be in touch soon."}else{m.style.color="#B3261E";m.textContent=x.j.error||"Something went wrong. Please email hello@gamedough.ca."}b.disabled=false})
+.catch(function(){m.style.color="#B3261E";m.textContent="Something went wrong. Please email hello@gamedough.ca.";b.disabled=false})}})();</script>
 </section>
 
 <section id="start" class="nd-wrap" style="padding-top: 40px; padding-bottom: 24px">
@@ -261,10 +297,10 @@ function showForm(){
   $('ndText').placeholder=plan&&changeMode?'For example: no voice, and use farm animals instead of zoo animals':opts?'Anything to add or explain...':'Type your answer...';
   $('ndSend').textContent=plan&&changeMode?'Send changes':'Send';
 }
-function intro(show){$('ndHero').hidden=!show;$('how').hidden=!show;$('pricing').hidden=!show;$('ndHow').hidden=show}
+function intro(show){$('ndHero').hidden=!show;$('how').hidden=!show;$('pricing').hidden=!show;$('bulk').hidden=!show;$('ndHow').hidden=show}
 function render(){
   $('ndGate').hidden=true;$('ndApp').hidden=false;
-  intro(['#how','#pricing'].includes(location.hash)); // signed in: hide the intro, How it works and Pricing
+  intro(['#how','#pricing','#bulk'].includes(location.hash)); // signed in: hide the intro, How it works and Pricing
   const fold=st.games.length>0&&!chatOpen;$('ndChatBox').hidden=fold;$('ndChatToggle').hidden=!st.games.length;$('ndChatToggle').textContent=fold?'Show chat and game plans':'Hide chat and game plans';
   $('ndLeft').textContent='This month: '+st.left.builds+(st.left.builds==1?' new game':' new games')+' · '+st.left.tweaks+(st.left.tweaks==1?' change':' changes')+' left'+(st.tier==='plus'?' \u00b7 Plus':'')+((st.credits&&(st.credits.games||st.credits.tweaks))?' (includes top-ups)':'');
   $('ndChat').textContent='';msg('assistant',st.returning?RETURN_Q:GREETING);
@@ -398,14 +434,16 @@ addEventListener('message',e=>{
   eb.append(p,det,r);eb.hidden=false;
 });
 // Header links to How it works / Pricing still work when signed in
-addEventListener('hashchange',()=>{if(st&&['#how','#pricing'].includes(location.hash)){intro(true);const t=document.querySelector(location.hash);if(t)t.scrollIntoView({behavior:'smooth',block:'start'})}});
-document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href$="#how"],a[href$="#pricing"]');if(!a||!st)return;const h=a.getAttribute('href').replace(/^.*#/,'#');if(location.hash===h){e.preventDefault();intro(true);const t=document.querySelector(h);if(t)t.scrollIntoView({behavior:'smooth',block:'start'})}});
-if(code)start(false).then(ok=>{if(!ok||!/[?&]topup=done/.test(location.search))return;
+addEventListener('hashchange',()=>{if(st&&['#how','#pricing','#bulk'].includes(location.hash)){intro(true);const t=document.querySelector(location.hash);if(t)t.scrollIntoView({behavior:'smooth',block:'start'})}});
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href$="#how"],a[href$="#pricing"],a[href$="#bulk"]');if(!a||!st)return;const h=a.getAttribute('href').replace(/^.*#/,'#');if(location.hash===h){e.preventDefault();intro(true);const t=document.querySelector(h);if(t)t.scrollIntoView({behavior:'smooth',block:'start'})}});
+if(code)start(false).then(async ok=>{const tm=location.search.match(/[?&]topup=([^&#]+)/);if(!ok||!tm)return;
   history.replaceState(null,'',location.pathname+'#start');const before=JSON.stringify(st.credits);let n=0;
+  if(/^cs_/.test(tm[1])){const c=await post('topupdone',{id:decodeURIComponent(tm[1])});if(c.credited){const d=await post('start');if(!d.error){st=d;render()}
+    $('ndErr').style.color='#0E6E66';$('ndErr').textContent='Thank you! Your top-up is ready.';setTimeout(()=>{$('ndErr').textContent='';$('ndErr').style.color=''},6000);return}}
   $('ndErr').style.color='#0E6E66';$('ndErr').textContent='Thank you! Adding your top-up...';
   const poll=async()=>{const d=await post('start');if(!d.error){st=d;render()}
     if(!d.error&&JSON.stringify(d.credits)!==before){$('ndErr').textContent='Your top-up is ready.';setTimeout(()=>{$('ndErr').textContent='';$('ndErr').style.color=''},6000);return}
-    if(++n<10)setTimeout(poll,2000);else{$('ndErr').style.color='';$('ndErr').textContent='Your payment went through. If your top-up does not show in a minute, refresh this page or email hello@gamedough.ca.'}};poll()});
+    if(++n<30)setTimeout(poll,2000);else{$('ndErr').style.color='';$('ndErr').textContent='Your payment went through. If your top-up does not show in a minute, refresh this page or email hello@gamedough.ca.'}};poll()});
 })();
 </script>
 

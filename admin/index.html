@@ -73,6 +73,22 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 <p class="nd-small" style="font-size: 16px">Play each game before approving it. Check it's fun, works, has nothing unsuitable for young kids, no real names or personal details, and no famous characters or brands.</p>
 <h2 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 28px">Waiting for review</h2><div id="aPend" style="display: flex; flex-direction: column; gap: 16px"></div>
 <h2 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 28px">In the gallery</h2><div id="aLive" style="display: flex; flex-direction: column; gap: 10px"></div>
+<h2 style="margin: 24px 0 0; font-family: Fredoka, sans-serif; font-size: 28px">NeuroDough: schools and clinics</h2>
+<h3 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 22px">Requests</h3><div id="bReq" style="display: flex; flex-direction: column; gap: 12px"></div>
+<form id="bMake" class="nd-card" style="display: flex; flex-direction: column; gap: 10px">
+<h3 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 22px">Make codes for an organisation</h3>
+<p class="nd-small" style="font-size: 15px">Send the invoice from Stripe first (Invoices, Create invoice). Make the codes once it is paid, or when you are happy to trust them.</p>
+<input type="hidden" name="request">
+<div class="nd-row" style="align-items: flex-end">
+<label style="font-weight: 800; display: flex; flex-direction: column; gap: 4px; flex: 2 1 240px">Organisation<input name="org" class="nd-in" required maxlength="120"></label>
+<label style="font-weight: 800; display: flex; flex-direction: column; gap: 4px; flex: 1 1 110px">How many codes<input name="count" type="number" min="1" max="500" value="10" class="nd-in"></label>
+<label style="font-weight: 800; display: flex; flex-direction: column; gap: 4px; flex: 1 1 110px">Months<input name="months" type="number" min="1" max="36" value="12" class="nd-in"></label>
+<label style="font-weight: 800; display: flex; flex-direction: column; gap: 4px; flex: 1 1 140px">Plan<select name="tier" class="nd-in"><option value="standard">NeuroDough</option><option value="plus">Plus</option></select></label>
+</div>
+<label style="font-weight: 800; display: flex; flex-direction: column; gap: 4px">Note for yourself (optional)<input name="note" class="nd-in" maxlength="300" placeholder="For example: invoice paid, Stripe invoice number"></label>
+<div class="nd-row"><button type="submit" class="nd-btn warm">Make codes</button><p id="bMsg" class="nd-small" style="font-size: 15px"></p></div>
+</form>
+<h3 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 22px">Code batches</h3><div id="bBatches" style="display: flex; flex-direction: column; gap: 12px"></div>
 <button id="aOut" class="nd-btn alt" type="button" style="align-self: flex-start">Forget the key on this device</button>
 </div>
 </section>
@@ -101,6 +117,28 @@ async function open(){$('aErr').textContent='';const d=await call('list');if(d.e
 $('aGo').onclick=()=>{key=$('aKey').value.trim();if(key)open()};
 $('aKey').addEventListener('keydown',e=>{if(e.key==='Enter')$('aGo').click()});
 $('aOut').onclick=()=>{try{localStorage.removeItem('gd-admin')}catch(e){}key='';$('aApp').hidden=true;$('aGate').hidden=false;$('aKey').value=''};
+// ---- schools and clinics
+const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const day=t=>new Date(t).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'});
+function showBulk(d){
+  const rq=$('bReq');rq.innerHTML=d.requests.length?'':'<p class="nd-small">No requests yet.</p>';
+  d.requests.forEach(r=>{const c=document.createElement('div');c.className='nd-card';c.style.cssText='display:flex;flex-direction:column;gap:6px'+(r.done?';opacity:.55':'');
+    c.innerHTML='<strong style="font-size:18px">'+esc(r.org)+'</strong><span>'+esc(r.name)+' &middot; <a href="mailto:'+esc(r.email)+'">'+esc(r.email)+'</a> &middot; '+esc(r.type)+' &middot; about '+esc(r.children||'?')+' children &middot; '+day(r.at)+'</span>'+(r.message?'<span style="white-space:pre-wrap">'+esc(r.message)+'</span>':'');
+    const row=document.createElement('div');row.className='nd-row';
+    const mk=document.createElement('button');mk.type='button';mk.className='nd-btn';mk.textContent='Make codes for this';mk.onclick=()=>{const f=$('bMake');f.org.value=r.org;f.count.value=r.children||10;f.request.value=r.id;f.scrollIntoView({behavior:'smooth',block:'center'});f.org.focus()};
+    const dn=document.createElement('button');dn.type='button';dn.className='nd-btn alt';dn.textContent=r.done?'Mark as not done':'Mark as done';dn.onclick=async()=>{const x=await call('bulk-done',{id:r.id,done:!r.done});if(!x.error)showBulk(x)};
+    row.append(mk,dn);c.appendChild(row);rq.appendChild(c)});
+  const bb=$('bBatches');bb.innerHTML=d.batches.length?'':'<p class="nd-small">No codes made yet.</p>';
+  d.batches.forEach(b=>{const c=document.createElement('div');c.className='nd-card';c.style.cssText='display:flex;flex-direction:column;gap:8px';
+    c.innerHTML='<strong style="font-size:18px">'+esc(b.org)+'</strong><span>'+b.count+' codes &middot; '+(b.tier==='plus'?'Plus':'NeuroDough')+' &middot; made '+day(b.made)+' &middot; work until '+day(b.expires)+(b.note?' &middot; '+esc(b.note):'')+'</span>';
+    const ta=document.createElement('textarea');ta.className='nd-in';ta.readOnly=true;ta.rows=Math.min(8,b.codes.length+1);ta.value=b.codes.join('\n');
+    const cp=document.createElement('button');cp.type='button';cp.className='nd-btn alt';cp.style.alignSelf='flex-start';cp.textContent='Copy codes';cp.onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(ta.value):Promise.reject()).then(()=>{cp.textContent='Copied!'},()=>{ta.select()})};
+    c.append(ta,cp);bb.appendChild(c)})}
+async function openBulk(){const d=await call('bulk-list');if(!d.error)showBulk(d)}
+$('bMake').onsubmit=async e=>{e.preventDefault();const f=$('bMake'),b=f.querySelector('button[type=submit]');b.disabled=true;$('bMsg').textContent='Making codes...';
+  const d=await call('bulk-codes',{org:f.org.value,count:f.count.value,months:f.months.value,tier:f.tier.value,note:f.note.value,request:f.request.value});b.disabled=false;
+  if(d.error){$('bMsg').textContent=d.error;return}$('bMsg').textContent='Done. The new codes are at the top of Code batches.';f.reset();f.request.value='';showBulk(d);$('bBatches').scrollIntoView({behavior:'smooth'})};
+const _show=show;show=function(d){_show(d);openBulk()};
 if(key)open();
 })();
 </script>

@@ -296,12 +296,14 @@ async function api(path, req, env, ctx) {
   const code = normCode(body.code);
   const pilot = !!code && codes(env).includes(code);
   const sub = code && !pilot ? await subOf(env, code) : null;
+  const org = code && !pilot && !sub ? await orgOf(env, code) : null;
+  if (org && org.expires < Date.now()) return json({ error: 'This code from ' + org.org + ' has expired. Please ask them about renewing.' }, 403);
   // Codes from sandbox (test) payments stop working once the site runs on a live Stripe key.
   if (sub && String(sub.session || '').startsWith('cs_test_') && /_live_/.test(env.STRIPE_SECRET_KEY || '')) return json({ error: "That access code didn't work. Check it and try again." }, 403);
-  if (!pilot && !sub) return json({ error: "That access code didn't work. Check it and try again." }, 403);
+  if (!pilot && !sub && !org) return json({ error: "That access code didn't work. Check it and try again." }, 403);
   if (sub && !SUB_OK.includes(sub.status)) return json({ error: 'This subscription has ended, so the code no longer works. You can start a new one under Pricing on neurodough.ca. Your games are kept for a year.' }, 403);
   const f = await loadFam(env, code);
-  const tier = sub && sub.tier === 'plus' ? 'plus' : 'standard';
+  const tier = (sub && sub.tier === 'plus') || (org && org.tier === 'plus') ? 'plus' : 'standard';
   if (f.tier !== tier || f.billing !== !!sub) { f.tier = tier; f.billing = !!sub; await saveFam(env, code, f); }
 
   if (path === 'start') {
@@ -595,6 +597,26 @@ async function bapi(path, req, env, ctx) {
   return json({ error: 'Not found.' }, 404);
 }
 
+// ---------------- Schools and clinics ----------------
+// KV: bulk:list = requests (newest first), org:<code> = { org, expires, tier, batch }, orgbatch:list = batches with their codes
+const orgOf = async (env, code) => { const r = await env.ND.get('org:' + code); return r ? JSON.parse(r) : null; };
+function randomCode() { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', a = new Uint8Array(8); crypto.getRandomValues(a); let s = 'ND'; for (const b of a) s += A[b % A.length]; return s; }
+const clean = (v, n) => String(v || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+
+async function bulkRequest(req, env) {
+  if (!env.ND) return json({ error: 'Not available.' }, 503);
+  let b; try { b = await req.json(); } catch (e) { return json({ error: 'Bad request.' }, 400); }
+  if (b.website) return json({ ok: true }); // a hidden field only robots fill in
+  const r = { id: rid(12), at: Date.now(), org: clean(b.org, 120), name: clean(b.name, 80), email: clean(b.email, 120), type: clean(b.type, 40), children: Math.max(0, Math.min(100000, parseInt(b.children, 10) || 0)), message: clean(b.message, 1500), done: false };
+  if (!r.org || !r.name || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(r.email)) return json({ error: 'Please fill in your organisation, name and a valid email.' }, 400);
+  const ip = req.headers.get('cf-connecting-ip') || 'x', rl = 'bulkrl:' + ip, n = parseInt(await env.ND.get(rl) || '0', 10);
+  if (n >= 5) return json({ error: 'Thanks, we have your request. Please email hello@gamedough.ca if you need anything else.' }, 429);
+  await env.ND.put(rl, String(n + 1), { expirationTtl: 3600 });
+  const list = await listGet(env, 'bulk:list'); list.unshift(r); await listPut(env, 'bulk:list', list.slice(0, 500));
+  console.log(JSON.stringify({ nd: 'bulk_request', children: r.children }));
+  return json({ ok: true });
+}
+
 async function adminApi(path, req, env) {
   if (!env.ADMIN_KEY || !env.ND) return json({ error: 'The review page is not switched on yet.' }, 503);
   let body; try { body = await req.json(); } catch (e) { return json({ error: 'Bad request.' }, 400); }
@@ -604,6 +626,23 @@ async function adminApi(path, req, env) {
   const pend = await listGet(env, 'gallery:pending'), list = await listGet(env, 'gallery:list');
   const setStatus = async (entry, status) => { if (!entry || !entry.code) return; const f = await loadB(env, entry.code); const it = f.games.find(g => g.gid === entry.gid); if (it) { it.gallery = status; await saveB(env, entry.code, f); } };
   if (path === 'list') return json({ pending: pend.map(({ code, ...x }) => x), live: list.map(({ code, ...x }) => x) });
+  if (path === 'bulk-list') return json({ requests: await listGet(env, 'bulk:list'), batches: await listGet(env, 'orgbatch:list') });
+  if (path === 'bulk-done') {
+    const l = await listGet(env, 'bulk:list'), it = l.find(x => x.id === body.id); if (it) { it.done = body.done !== false; await listPut(env, 'bulk:list', l); }
+    return json({ requests: l, batches: await listGet(env, 'orgbatch:list') });
+  }
+  if (path === 'bulk-codes') {
+    const orgName = clean(body.org, 120), count = Math.max(1, Math.min(500, parseInt(body.count, 10) || 0)), months = Math.max(1, Math.min(36, parseInt(body.months, 10) || 12));
+    if (!orgName) return json({ error: 'Give the organisation a name.' }, 400);
+    const tier = body.tier === 'plus' ? 'plus' : 'standard', expires = Date.now() + months * 30.44 * 24 * 3600 * 1000, batch = rid(10), made = [];
+    while (made.length < count) { const c = randomCode(); if (codes(env).includes(c) || made.includes(c) || await env.ND.get('org:' + c) || await env.ND.get('sub:' + c)) continue; made.push(c); }
+    for (const c of made) await env.ND.put('org:' + c, JSON.stringify({ org: orgName, expires, tier, batch }));
+    const batches = await listGet(env, 'orgbatch:list');
+    batches.unshift({ batch, org: orgName, tier, count, months, expires, made: Date.now(), note: clean(body.note, 300), request: clean(body.request, 20), codes: made.map(showCode) });
+    await listPut(env, 'orgbatch:list', batches.slice(0, 300));
+    if (body.request) { const l = await listGet(env, 'bulk:list'), it = l.find(x => x.id === body.request); if (it) { it.done = true; await listPut(env, 'bulk:list', l); } }
+    return json({ requests: await listGet(env, 'bulk:list'), batches });
+  }
   const gid = String(body.gid || '');
   if (path === 'approve') {
     const e = pend.find(x => x.gid === gid); if (!e) return json({ error: 'Not in the waiting list.' }, 404);
@@ -779,7 +818,8 @@ async function billing(path, req, env, origin) {
     if (!item || !price || !env.STRIPE_SECRET_KEY) return json({ error: 'Top-ups are not available yet.' }, 503);
     const code = normCode(body.code);
     const pilot = !!code && codes(env).includes(code), sub = code && !pilot ? await subOf(env, code) : null;
-    if (!pilot && !(sub && SUB_OK.includes(sub.status))) return json({ error: "That access code didn't work." }, 403);
+    const org = !pilot && !sub ? await orgOf(env, code) : null;
+    if (!pilot && !(sub && SUB_OK.includes(sub.status)) && !(org && org.expires > Date.now())) return json({ error: "That access code didn't work." }, 403);
     if (!(await env.ND.get('fam:' + code))) return json({ error: 'Start NeuroDough with your code first.' }, 400);
     const params = {
       mode: 'payment', 'line_items[0][price]': price, 'line_items[0][quantity]': '1',
@@ -851,6 +891,10 @@ export default {
       if (req.headers.get('Upgrade') !== 'websocket') return json({ error: 'Use a WebSocket.' }, 426);
       const stub = env.HUB.get(env.HUB.idFromName('room:' + mm[1] + ':' + mm[2]));
       return stub.fetch(req);
+    }
+    if (p === '/api/nd/bulk') {
+      if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
+      try { return await bulkRequest(req, env); } catch (e) { return json({ error: 'Something went wrong. Please email hello@gamedough.ca.' }, 500); }
     }
     if (p.startsWith('/api/build/') || p.startsWith('/api/admin/')) {
       if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
