@@ -305,12 +305,15 @@ async function api(path, req, env, ctx) {
   if (!pilot && !sub && !org) return json({ error: "That access code didn't work. Check it and try again." }, 403);
   if (sub && !SUB_OK.includes(sub.status)) return json({ error: 'This subscription has ended, so the code no longer works. You can start a new one under Pricing on neurodough.ca. Your games are kept for a year.' }, 403);
   const f = await loadFam(env, code);
+  if (await env.ND.get('blocked:' + code)) return json({ error: 'This code has been paused. Please email hello@gamedough.ca.' }, 403);
+  let devs = { n: 0 };
+  if (!pilot) { devs = await deviceCheck(env, code, body, req); if (!devs.ok) return devs.res; }
   const tier = (sub && sub.tier === 'plus') || (org && org.tier === 'plus') ? 'plus' : 'standard';
   if (f.tier !== tier || f.billing !== !!sub) { f.tier = tier; f.billing = !!sub; await saveFam(env, code, f); }
 
   if (path === 'start') {
     if (!f.consented) { if (body.consent !== true) return json({ error: 'Please tick the consent box to continue.' }, 400); f.consented = true; f.consentedAt = Date.now(); await saveFam(env, code, f); }
-    return json(state(f));
+    return json(Object.assign(state(f), { devices: devs.n, maxDevices: pilot ? 0 : MAX_DEVICES }));
   }
   if (!f.consented) return json({ error: 'Please start again and tick the consent box.' }, 400);
 
@@ -380,6 +383,12 @@ async function api(path, req, env, ctx) {
     factsP);
   }
 
+  if (path === 'devices-reset') {
+    if (pilot || !devs.dev) return json({ error: 'Nothing to sign out.' }, 400);
+    const raw = await env.ND.get('dev:' + code), rec = raw ? JSON.parse(raw) : null;
+    if (rec) { const mine = rec.d[devs.dev]; rec.d = mine ? { [devs.dev]: mine } : {}; await env.ND.put('dev:' + code, JSON.stringify(rec), { expirationTtl: 400 * 864e5 }); }
+    return json(Object.assign(state(f), { devices: 1, maxDevices: MAX_DEVICES }));
+  }
   if (path === 'trade') { // swap changes for one more new game this month
     if (!canTrade(f)) return json({ error: "A swap isn't available right now." }, 400);
     const fromMonth = Math.min(TRADE.tweaks, Math.max(0, LIM(f).tweaks - f.usage.tweaks)); // this month's changes first, then top-ups
@@ -632,6 +641,44 @@ async function bulkRequest(req, env) {
   return json({ ok: true });
 }
 
+// ---------------- Device limit and sharing alerts ----------------
+// KV dev:<code> = { d: { <device id>: { first, last, where } }, places: { <region>: last seen }, resets: { m, n } }
+// sharing:list = codes worth a look (newest first). blocked:<code> = paused by you.
+const MAX_DEVICES = 4, MAX_RESETS = 3;
+async function deviceCheck(env, code, body, req) {
+  const dev = /^[A-Za-z0-9-]{16,64}$/.test(String(body.device || '')) ? body.device : null;
+  if (!dev) return { ok: true, n: 0 }; // very old pages without a device id: let them through
+  const raw = await env.ND.get('dev:' + code), rec = raw ? JSON.parse(raw) : { d: {}, places: {}, resets: { m: '', n: 0 } };
+  const now = Date.now(), cf = req.cf || {}, where = [cf.region, cf.country].filter(Boolean).join(', ') || 'unknown';
+  const m = new Date().toISOString().slice(0, 7); if (rec.resets.m !== m) rec.resets = { m, n: 0 };
+  let changed = false, reason = null;
+  if (!rec.d[dev]) {
+    const n = Object.keys(rec.d).length;
+    if (n >= MAX_DEVICES) {
+      if (body.replaceDevices !== true) return { ok: false, res: json({ error: 'This code is already used on ' + n + ' devices.', deviceLimit: true, devices: n, max: MAX_DEVICES }, 403) };
+      if (rec.resets.n >= MAX_RESETS) return { ok: false, res: json({ error: 'Devices on this code were changed several times this month. Please email hello@gamedough.ca and we will sort it out.' }, 403) };
+      rec.d = {}; rec.resets.n++; reason = 'devices reset ' + rec.resets.n + ' times this month';
+    }
+    rec.d[dev] = { first: now, last: now, where }; changed = true;
+  } else if (now - rec.d[dev].last > 3600e3 || rec.d[dev].where !== where) { rec.d[dev].last = now; rec.d[dev].where = where; changed = true; }
+  if (where !== 'unknown' && (!rec.places[where] || now - rec.places[where] > 3600e3)) { rec.places[where] = now; changed = true; }
+  for (const k in rec.places) if (now - rec.places[k] > 7 * 864e5) { delete rec.places[k]; changed = true; }
+  if (changed) {
+    await env.ND.put('dev:' + code, JSON.stringify(rec), { expirationTtl: 400 * 864e5 });
+    const regions = Object.keys(rec.places).length;
+    if (!reason && Object.keys(rec.d).length >= MAX_DEVICES) reason = 'using all ' + MAX_DEVICES + ' devices';
+    if (!reason && regions >= 3) reason = 'used from ' + regions + ' places this week';
+    if (reason) await watch(env, code, reason);
+  }
+  return { ok: true, n: Object.keys(rec.d).length, dev };
+}
+async function watch(env, code, reason) {
+  const l = await listGet(env, 'sharing:list'), it = l.find(x => x.code === code);
+  if (it) { if (it.reason === reason && Date.now() - it.at < 864e5) return; it.reason = reason; it.at = Date.now(); it.seen = false; }
+  else l.unshift({ code, reason, at: Date.now(), seen: false });
+  l.sort((a, b) => b.at - a.at); await listPut(env, 'sharing:list', l.slice(0, 300));
+}
+
 async function adminApi(path, req, env) {
   if (!env.ADMIN_KEY || !env.ND) return json({ error: 'The review page is not switched on yet.' }, 503);
   let body; try { body = await req.json(); } catch (e) { return json({ error: 'Bad request.' }, 400); }
@@ -641,6 +688,22 @@ async function adminApi(path, req, env) {
   const pend = await listGet(env, 'gallery:pending'), list = await listGet(env, 'gallery:list');
   const setStatus = async (entry, status) => { if (!entry || !entry.code) return; const f = await loadB(env, entry.code); const it = f.games.find(g => g.gid === entry.gid); if (it) { it.gallery = status; await saveB(env, entry.code, f); } };
   if (path === 'list') return json({ pending: pend.map(({ code, ...x }) => x), live: list.map(({ code, ...x }) => x) });
+  if (path === 'sharing' || path === 'sharing-reset' || path === 'sharing-block' || path === 'sharing-seen') {
+    const c = normCode(body.code);
+    if (path === 'sharing-reset' && c) await env.ND.delete('dev:' + c);
+    if (path === 'sharing-block' && c) { if (body.block) await env.ND.put('blocked:' + c, '1'); else await env.ND.delete('blocked:' + c); }
+    const l = await listGet(env, 'sharing:list');
+    if (path === 'sharing-seen' && c) { const it = l.find(x => x.code === c); if (it) { it.seen = true; await listPut(env, 'sharing:list', l); } }
+    const out = [];
+    for (const it of l.slice(0, 60)) {
+      const raw = await env.ND.get('dev:' + it.code), rec = raw ? JSON.parse(raw) : { d: {}, places: {}, resets: {} };
+      const sub = await subOf(env, it.code), org = sub ? null : await orgOf(env, it.code);
+      out.push({ code: showCode(it.code), reason: it.reason, at: it.at, seen: it.seen, blocked: !!(await env.ND.get('blocked:' + it.code)),
+        who: sub ? 'Subscriber (Stripe customer ' + (sub.customer || '?') + ')' : org ? 'Organisation: ' + org.org : 'Other code',
+        devices: Object.values(rec.d).map(d => ({ where: d.where, last: d.last })), places: Object.keys(rec.places || {}), resets: (rec.resets && rec.resets.n) || 0 });
+    }
+    return json({ sharing: out });
+  }
   if (path === 'bulk-list') return json({ requests: await listGet(env, 'bulk:list'), batches: await listGet(env, 'orgbatch:list') });
   if (path === 'bulk-done') {
     const l = await listGet(env, 'bulk:list'), it = l.find(x => x.id === body.id); if (it) { it.done = body.done !== false; await listPut(env, 'bulk:list', l); }

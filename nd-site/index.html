@@ -178,6 +178,7 @@ if(x.ok){f.reset();m.style.color="#0E6E66";m.textContent="Thank you! We'll be in
 <input id="ndCode" class="nd-in" autocomplete="off" spellcheck="false" placeholder="ND00-0000-00" style="max-width: 320px; text-transform: uppercase; letter-spacing: .08em">
 <label style="display: flex; gap: 12px; align-items: flex-start; font-size: 16px; line-height: 1.5; max-width: 46em"><input type="checkbox" id="ndConsent" style="width: 24px; height: 24px; flex: none; accent-color: #19B3A6; margin-top: 2px"><span>I am the parent or guardian. I agree that what I share about my child (not their name) is stored by GameDough and sent to our AI provider, Anthropic, to create games, as described in the <a href="/privacy/">privacy notice</a>. I can delete everything at any time.</span></label>
 <div class="nd-row"><button id="ndStart" class="nd-btn" type="button">Start</button><p id="ndGateErr" class="nd-err" role="alert"></p></div>
+<div id="ndDevLimit" hidden style="background: #FFF6D6; border: 2px solid #F4D57A; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; max-width: 46em"><p id="ndDevLimitP" style="margin: 0; line-height: 1.5"></p><div class="nd-row"><button id="ndDevUse" type="button" class="nd-btn warm">Use this device and sign the others out</button></div></div>
 <p class="nd-small">No code yet? See <a href="#pricing">pricing</a>, or email <a href="mailto:hello@gamedough.ca">hello@gamedough.ca</a> to join.</p>
 </div>
 
@@ -209,7 +210,7 @@ if(x.ok){f.reset();m.style.color="#0E6E66";m.textContent="Thank you! We'll be in
 </div>
 
 <div class="nd-row" style="border-top: 2px solid #F6EFE5; padding-top: 14px; justify-content: space-between">
-<div class="nd-row"><button id="ndNew" class="nd-btn alt" type="button">Plan a new game</button><button id="ndBill" class="nd-btn alt" type="button" hidden>Manage subscription</button><button id="ndOut" class="nd-btn alt" type="button">Sign out on this device</button></div>
+<div class="nd-row"><button id="ndNew" class="nd-btn alt" type="button">Plan a new game</button><button id="ndBill" class="nd-btn alt" type="button" hidden>Manage subscription</button><button id="ndDevs" class="nd-btn alt" type="button" hidden>Sign out other devices</button><button id="ndOut" class="nd-btn alt" type="button">Sign out on this device</button></div>
 <div class="nd-row"><button id="ndDel" class="nd-btn alt" type="button" style="border-color: #B3261E; color: #B3261E">Delete everything</button><button id="ndDelYes" class="nd-btn" type="button" hidden style="background: #B3261E; border-color: #B3261E">Yes, delete all my games and answers</button></div>
 </div>
 </div>
@@ -256,8 +257,9 @@ const Music=(()=>{
 
 try{code=localStorage.getItem('nd-code')||''}catch(e){}
 const GREETING="Hi! I'm the NeuroDough helper. I'll ask a few quick questions about your child, then suggest a game made just for them. To start: how old is your child, and what do they love most right now?";
+let device='';try{device=localStorage.getItem('nd-device')||'';if(!device){device=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2));localStorage.setItem('nd-device',device)}}catch(e){}
 async function post(path,body){
-  const r=await fetch('/api/nd/'+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({code},body||{}))});
+  const r=await fetch('/api/nd/'+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({code,device},body||{}))});
   let d={};try{d=await r.json()}catch(e){d={error:'Something went wrong. Please try again.'}}
   if(!r.ok&&!d.error)d.error='Something went wrong. Please try again.';return d;
 }
@@ -367,10 +369,13 @@ function renderGames(){
 }
 async function start(withConsent){
   $('ndGateErr').textContent='';$('ndStart').disabled=true;
-  const d=await post('start',withConsent?{consent:true}:{});
-  $('ndStart').disabled=false;
+  const d=await post('start',Object.assign(withConsent?{consent:true}:{},start.replace?{replaceDevices:true}:{}));start.replace=false;
+  $('ndStart').disabled=false;$('ndDevLimit').hidden=true;
+  if(d.deviceLimit){$('ndGate').hidden=false;$('ndApp').hidden=true;if(code&&!$('ndCode').value)$('ndCode').value=code;
+    $('ndDevLimitP').textContent='This code is already used on '+d.devices+' devices, the most for one family. If this is your family, you can use it here: the other devices will be signed out and can sign in again later (up to 3 times a month). If someone else is using your code, this stops them.';
+    $('ndDevLimit').hidden=false;$('ndDevUse').onclick=()=>{if(!$('ndConsent').checked&&withConsent){$('ndGateErr').textContent='Please tick the consent box to continue.';return}start.replace=true;start(withConsent)};return false}
   if(d.error){$('ndGateErr').textContent=d.error;$('ndGate').hidden=false;$('ndApp').hidden=true;if(code&&!$('ndCode').value)$('ndCode').value=code;return false}
-  st=d;$('ndBill').hidden=!d.billing;try{localStorage.setItem('nd-code',code)}catch(e){}render();if(st.busy){$('ndErr').textContent='A game is still being built. Refresh this page in a minute or two.'}return true;
+  st=d;$('ndBill').hidden=!d.billing;$('ndDevs').hidden=!(d.maxDevices&&d.devices>1);$('ndDevs').textContent='Sign out other devices ('+d.devices+' of '+(d.maxDevices||4)+' in use)';try{localStorage.setItem('nd-code',code)}catch(e){}render();if(st.busy){$('ndErr').textContent='A game is still being built. Refresh this page in a minute or two.'}return true;
 }
 $('ndStart').onclick=()=>{code=$('ndCode').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(!code){$('ndGateErr').textContent='Enter your access code.';return}
   if(!$('ndConsent').checked){$('ndGateErr').textContent='Please tick the consent box to continue.';return}start(true)};
@@ -402,7 +407,7 @@ async function build(kind,body){
   const tick=setInterval(()=>{fi=(fi+1)%FUN.length;if(kind!=='tweak')$('ndBuildMsg').textContent=FUN[fi]},4000);
   let result=null,error='';
   try{
-    const r=await fetch('/api/nd/'+kind,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({code},body))});
+    const r=await fetch('/api/nd/'+kind,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({code,device},body))});
     if(!r.ok||!r.body){let d={};try{d=await r.json()}catch(e){}error=d.error||'Something went wrong. Please try again.'}
     else{const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
       for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
@@ -440,6 +445,7 @@ $('ndUpgrade').onclick=()=>upgrade();
 $('ndSwapNo').onclick=()=>{$('ndSwap').hidden=true};
 $('ndBill').onclick=async()=>{$('ndBill').disabled=true;const d=await post('portal');$('ndBill').disabled=false;if(d.url)location.href=d.url;else $('ndErr').textContent=d.error};
 $('ndMusic').onclick=()=>Music.toggle();
+$('ndDevs').onclick=async()=>{const d=await post('devices-reset');if(d.error){$('ndErr').textContent=d.error;return}st=d;$('ndDevs').hidden=true;$('ndErr').style.color='#0E6E66';$('ndErr').textContent='Other devices are signed out. They can sign in again with your code.';setTimeout(()=>{$('ndErr').textContent='';$('ndErr').style.color=''},6000)};
 $('ndChatToggle').onclick=()=>{chatOpen=!chatOpen;render();if(chatOpen)$('ndChatBox').scrollIntoView({behavior:'smooth',block:'start'})};
 $('ndHow').onclick=()=>{intro(true);$('how').scrollIntoView({behavior:'smooth',block:'start'})};
 $('ndOut').onclick=()=>{selGid=null;intro(true);chatOpen=false;try{localStorage.removeItem('nd-code')}catch(e){}code='';st=null;$('ndApp').hidden=true;$('ndGate').hidden=false;$('ndCode').value='';$('ndConsent').checked=false};

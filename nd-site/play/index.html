@@ -80,7 +80,7 @@ a:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{
   function empty(text,btn){box.textContent='';const c=document.createElement('div');c.className='nd-card';c.style.cssText='display:flex;flex-direction:column;gap:12px;grid-column:1/-1;max-width:640px';
     const p=document.createElement('p');p.style.cssText='margin:0;font-size:17px;line-height:1.5';p.textContent=text;const a=document.createElement('a');a.href='/#start';a.className='nd-btn warm';a.style.cssText='text-decoration:none;align-self:flex-start;display:inline-flex;align-items:center';a.textContent=btn;c.append(p,a);box.appendChild(c)}
   if(!code){empty('Games made just for your child, with your NeuroDough access code, will show up here.','Enter your access code');return}
-  fetch('/api/nd/start',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code})}).then(r=>r.json().then(d=>({ok:r.ok,d}))).then(({ok,d})=>{
+  fetch('/api/nd/start',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code,device:(function(){try{return localStorage.getItem('nd-device')||''}catch(e){return ''}})()})}).then(r=>r.json().then(d=>({ok:r.ok,d}))).then(({ok,d})=>{
     if(!ok||!Array.isArray(d.games)){empty('We could not open your games right now. Sign in again with your access code.','Sign in');return}
     if(!d.games.length){empty('You have not made a game yet. Chat with the NeuroDough helper to make your first one.','Make a game');return}
     box.textContent='';

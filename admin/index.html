@@ -89,6 +89,9 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 <div class="nd-row"><button type="submit" class="nd-btn warm">Make codes</button><p id="bMsg" class="nd-small" style="font-size: 15px"></p></div>
 </form>
 <h3 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 22px">Code batches</h3><div id="bBatches" style="display: flex; flex-direction: column; gap: 12px"></div>
+<h2 style="margin: 24px 0 0; font-family: Fredoka, sans-serif; font-size: 28px">NeuroDough: possible code sharing</h2>
+<p class="nd-small" style="font-size: 15px">Codes on all 4 devices, used from 3 or more places in a week, or with devices changed again and again. Families travel and get new phones, so look before acting: email them first.</p>
+<div id="sList" style="display: flex; flex-direction: column; gap: 12px"></div>
 <button id="aOut" class="nd-btn alt" type="button" style="align-self: flex-start">Forget the key on this device</button>
 </div>
 </section>
@@ -138,7 +141,17 @@ async function openBulk(){const d=await call('bulk-list');if(!d.error)showBulk(d
 $('bMake').onsubmit=async e=>{e.preventDefault();const f=$('bMake'),b=f.querySelector('button[type=submit]');b.disabled=true;$('bMsg').textContent='Making codes...';
   const d=await call('bulk-codes',{org:f.org.value,count:f.count.value,months:f.months.value,tier:f.tier.value,note:f.note.value,request:f.request.value});b.disabled=false;
   if(d.error){$('bMsg').textContent=d.error;return}$('bMsg').textContent='Done. The new codes are at the top of Code batches.';f.reset();f.request.value='';showBulk(d);$('bBatches').scrollIntoView({behavior:'smooth'})};
-const _show=show;show=function(d){_show(d);openBulk()};
+function showSharing(d){const box=$('sList');box.innerHTML=d.sharing.length?'':'<p class="nd-small">Nothing to look at.</p>';
+  d.sharing.forEach(x=>{const c=document.createElement('div');c.className='nd-card';c.style.cssText='display:flex;flex-direction:column;gap:6px'+(x.seen?';opacity:.6':'');
+    c.innerHTML='<strong style="font-size:18px">'+esc(x.code)+(x.blocked?' &middot; <span style="color:#B3261E">paused</span>':'')+'</strong><span>'+esc(x.reason)+' &middot; '+day(x.at)+' &middot; '+esc(x.who)+'</span>'+
+      '<span class="nd-small" style="font-size:14px">Devices: '+(x.devices.map(v=>esc(v.where)+' (last '+day(v.last)+')').join('; ')||'none')+'<br>Places this week: '+(esc(x.places.join(', '))||'none')+' &middot; resets this month: '+x.resets+'</span>';
+    const row=document.createElement('div');row.className='nd-row';const b=(t,fn,cls)=>{const e=document.createElement('button');e.type='button';e.className='nd-btn'+(cls?' '+cls:'');e.textContent=t;e.onclick=fn;row.appendChild(e)};
+    b('Sign out all its devices',async()=>{const r=await call('sharing-reset',{code:x.code});if(!r.error)showSharing(r)},'alt');
+    b(x.blocked?'Unpause code':'Pause code',async()=>{const r=await call('sharing-block',{code:x.code,block:!x.blocked});if(!r.error)showSharing(r)},x.blocked?'alt':'');
+    if(!x.seen)b('Looks fine',async()=>{const r=await call('sharing-seen',{code:x.code});if(!r.error)showSharing(r)},'alt');
+    c.appendChild(row);box.appendChild(c)})}
+async function openSharing(){const d=await call('sharing');if(!d.error)showSharing(d)}
+const _show=show;show=function(d){_show(d);openBulk();openSharing()};
 if(key)open();
 })();
 </script>
