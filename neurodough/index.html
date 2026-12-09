@@ -204,13 +204,14 @@ function renderGames(){
   const box=$('ndGames');box.textContent='';box.hidden=!st.games.length;if(!st.games.length)return;
   const h=document.createElement('h3');h.style.cssText='margin:0;font-family:Fredoka,sans-serif;font-size:22px';h.textContent=st.games.length>1?'Your games':'Your game';box.appendChild(h);
   st.games.forEach((g,i)=>{
-    const c=document.createElement('div');c.className='nd-card';c.style.cssText='display:flex;flex-direction:column;gap:12px;background:#FFFDF8';
+    const c=document.createElement('div');c.className='nd-card';c.style.cssText='display:flex;flex-direction:column;gap:12px;background:#FFFDF8';c.dataset.gid=g.gid;
     const t=document.createElement('div');t.className='nd-row';t.style.justifyContent='space-between';
     const n=document.createElement('strong');n.style.cssText='font-family:Fredoka,sans-serif;font-size:22px;font-weight:600';n.textContent=g.title;
     const a=document.createElement('a');a.href='/nd/play/'+g.gid;a.target='_blank';a.rel='noopener';a.className='nd-btn warm';a.style.textDecoration='none';a.textContent='Open full screen for my child';
     t.append(n,a);c.appendChild(t);
     if(i===0){const f=document.createElement('iframe');f.className='nd-frame';f.title='Parent preview of '+g.title;f.setAttribute('sandbox','allow-scripts allow-pointer-lock');f.src='/nd/play/'+g.gid+'?v='+g.updated;c.appendChild(f);}
     else{const b=document.createElement('button');b.className='nd-btn alt';b.type='button';b.textContent='Show parent preview';b.onclick=()=>{const f=document.createElement('iframe');f.className='nd-frame';f.title='Parent preview of '+g.title;f.setAttribute('sandbox','allow-scripts allow-pointer-lock');f.src='/nd/play/'+g.gid+'?v='+g.updated;b.replaceWith(f)};c.appendChild(b)}
+    const eb=document.createElement('div');eb.className='nd-bug';eb.hidden=true;eb.style.cssText='background:#FFF0EE;border:2px solid #F3B4AC;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:10px';c.appendChild(eb);
     const fm=document.createElement('form');fm.className='nd-row';fm.style.alignItems='flex-end';
     const lab=document.createElement('label');lab.style.cssText='flex:1 1 320px;display:flex;flex-direction:column;gap:6px;font-weight:800';lab.textContent='Ask for a change';
     const ta=document.createElement('textarea');ta.className='nd-in';ta.rows=2;ta.maxLength=1000;ta.placeholder='For example: make everything slower and add a purple cat';lab.appendChild(ta);
@@ -266,6 +267,17 @@ $('ndNew').onclick=async()=>{if(busy)return;changeMode=false;const d=await post(
 $('ndOut').onclick=()=>{try{localStorage.removeItem('nd-code')}catch(e){}code='';st=null;$('ndApp').hidden=true;$('ndGate').hidden=false;$('ndCode').value='';$('ndConsent').checked=false};
 $('ndDel').onclick=()=>{$('ndDelYes').hidden=false;$('ndDel').hidden=true;setTimeout(()=>{$('ndDelYes').hidden=true;$('ndDel').hidden=false},8000)};
 $('ndDelYes').onclick=async()=>{const d=await post('delete');if(d.error){$('ndErr').textContent=d.error;return}$('ndOut').click();$('ndGateErr').textContent='Everything has been deleted.'};
+addEventListener('message',e=>{
+  const d=e.data;if(!d||d.nd!=='error'||busy||!st)return;
+  const fr=[...document.querySelectorAll('iframe.nd-frame')].find(f=>f.contentWindow===e.source);if(!fr)return;
+  const card=fr.closest('.nd-card');const eb=card&&card.querySelector('.nd-bug');if(!eb||!eb.hidden)return;
+  const m=String(d.msg||'Unknown problem').slice(0,300);
+  eb.textContent='';const p=document.createElement('p');p.style.cssText='margin:0;font-weight:700';p.textContent='Something in this game didn\'t work properly.';
+  const det=document.createElement('p');det.className='nd-small';det.textContent='Details: '+m;
+  const b=document.createElement('button');b.type='button';b.className='nd-btn';b.textContent='Fix it for me (uses 1 change)';b.disabled=st.left.tweaks<=0;
+  b.onclick=()=>build('tweak',{gid:card.dataset.gid,text:'The game shows this error in the browser and does not work properly: "'+m+'". Find and fix the cause, check the rest of the code for similar problems, and make sure the game starts from the title screen and plays correctly.'});
+  eb.append(p,det,b);eb.hidden=false;
+});
 if(code)start(false);
 })();
 </script>

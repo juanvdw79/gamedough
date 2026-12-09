@@ -267,7 +267,14 @@ async function play(gid, env) {
   if (!/^[a-z2-9]{10,40}$/.test(gid) || !env.ND) return new Response('Game not found', { status: 404 });
   const html = await env.ND.get('html:' + gid);
   if (!html) return new Response('Game not found', { status: 404, headers: { 'content-type': 'text/plain' } });
-  return new Response(html, {
+  const shim = '<script>(function(){function M(){var d={};return{getItem:function(k){return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},setItem:function(k,v){d[k]=String(v)},removeItem:function(k){delete d[k]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}}' +
+    "['localStorage','sessionStorage'].forEach(function(n){try{window[n].length}catch(e){try{Object.defineProperty(window,n,{value:M(),configurable:true})}catch(e2){}}});" +
+    "var sent=0;function rep(m){if(sent++>2)return;try{parent.postMessage({nd:'error',msg:String(m).slice(0,300)},'*')}catch(e){}}" +
+    "addEventListener('error',function(e){rep((e.message||'Script error')+(e.lineno?' (line '+e.lineno+')':''))});" +
+    "addEventListener('unhandledrejection',function(e){var r=e.reason;rep('Promise: '+(r&&r.message?r.message:r))});})();</script>";
+  const m = html.match(/<head[^>]*>/i);
+  const out = m ? html.replace(m[0], m[0] + shim) : shim + html;
+  return new Response(out, {
     headers: {
       'content-type': 'text/html; charset=utf-8',
       'cache-control': 'no-store',
