@@ -1,6 +1,128 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>/* GameDough: scoreboards and multiplayer rooms for the games on gamedough.ca.
+   Gives the games the same small interface they use inside Claude, backed by gamedough.ca. */
+(function () {
+  if (window.claude) return;
+  var m = location.pathname.match(/\/games\/([a-z0-9-]+)/);
+  if (!m) return;
+  var GAME = m[1];
+  var ADJ = ['Cosmic', 'Bouncy', 'Sparkly', 'Giggly', 'Turbo', 'Fuzzy', 'Mighty', 'Sneaky', 'Jolly', 'Zippy', 'Wobbly', 'Super', 'Clever', 'Brave', 'Sunny', 'Silly'];
+  var NOUN = ['Pickle', 'Noodle', 'Dragon', 'Waffle', 'Comet', 'Penguin', 'Rocket', 'Taco', 'Otter', 'Muffin', 'Robot', 'Llama', 'Pancake', 'Gecko', 'Meteor', 'Dumpling'];
+  function rnd(n) { var A = 'abcdefghijkmnopqrstuvwxyz23456789', s = '', a = new Uint8Array(n); crypto.getRandomValues(a); for (var i = 0; i < n; i++) s += A[a[i] % A.length]; return s; }
+  function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+  var PID = ls('gd-pid'); if (!/^[a-z2-9]{20}$/.test(PID || '')) { PID = rnd(20); ls('gd-pid', PID); }
+  function newName() { var a = new Uint8Array(2); crypto.getRandomValues(a); return ADJ[a[0] % 16] + ' ' + NOUN[a[1] % 16]; }
+  var NAME = ls('gd-name'); if (!NAME || !/^[A-Z][a-z]+ [A-Z][a-z]+$/.test(NAME)) { NAME = newName(); ls('gd-name', NAME); }
+
+  // ---- scoreboard (db) ----
+  var subs = [], lastDocs = null, timer = null;
+  function snap(docs) {
+    return { docs: docs.map(function (d) { return { id: d.id, exists: true, data: function () { return JSON.parse(JSON.stringify(d.data)); } }; }), metadata: { fromCache: false, hasPendingWrites: false } };
+  }
+  function emit(docs) { lastDocs = docs; subs.forEach(function (s) { try { s.cb(snap(docs)); } catch (e) {} }); }
+  function poll() {
+    return fetch('/api/db/' + GAME, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .then(function (d) { emit(d.docs || []); })
+      .catch(function () { subs.forEach(function (s) { if (!lastDocs && s.err) { try { s.err({ code: 'upstream_error', message: 'unavailable' }); } catch (e) {} } }); });
+  }
+  function schedule() { clearTimeout(timer); timer = setTimeout(function () { if (!document.hidden) poll(); schedule(); }, 20000); }
+  var DB = {
+    collection: function () {
+      return { onSnapshot: function (cb, err) { var s = { cb: cb, err: err }; subs.push(s); if (lastDocs) setTimeout(function () { cb(snap(lastDocs)); }, 0); else poll(); schedule(); return function () { subs = subs.filter(function (x) { return x !== s; }); }; } };
+    },
+    doc: function (path) {
+      return {
+        set: function (data) {
+          return fetch('/api/db/' + GAME, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ uid: PID, doc: data }) })
+            .then(function (r) { return r.json().then(function (d) { if (!r.ok) { var e = new Error(d.error || 'save failed'); e.code = d.code || 'upstream_error'; throw e; } emit(d.docs || []); }); });
+        }
+      };
+    }
+  };
+  var USER = { id: function () { return Promise.resolve(PID); }, canEdit: function () { return Promise.resolve(false); } };
+
+  // ---- multiplayer rooms ----
+  function Room(name) {
+    var self = this, ws = null, me = null, mine = {}, others = {}, list = Object.freeze([]), plist = [], clist = [], tlist = {}, open = false, closed = false, sendT = null, tries = 0;
+    function rebuild(joined, left, updated) {
+      var arr = [];
+      if (me) arr.push(Object.freeze({ peer: me, by: PID, isMe: true, sameTab: true, kind: 'viewer', guest: false, presence: Object.freeze(Object.assign({}, mine)), updatedAt: Date.now() }));
+      Object.keys(others).forEach(function (k) { arr.push(others[k]); });
+      list = Object.freeze(arr);
+      var ch = { peers: list, joined: joined || [], left: left || [], updated: updated || [] };
+      plist.forEach(function (f) { try { f(ch); } catch (e) {} });
+    }
+    function setOpen(v) { if (open === v) return; open = v; clist.forEach(function (f) { try { f(v); } catch (e) {} }); }
+    function peerObj(p, pres, at) { return Object.freeze({ peer: p, by: null, isMe: false, sameTab: false, kind: 'viewer', guest: false, presence: Object.freeze(pres || {}), updatedAt: Date.now() }); }
+    function send(o) { if (ws && ws.readyState === 1) { try { ws.send(JSON.stringify(o)); } catch (e) {} } }
+    function flush() { sendT = null; send({ t: 'presence', p: mine }); }
+    function connect() {
+      if (closed) return;
+      ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/room/' + GAME + '/' + encodeURIComponent(name));
+      ws.onmessage = function (ev) {
+        var d; try { d = JSON.parse(ev.data); } catch (e) { return; }
+        if (d.t === 'hello') {
+          me = d.you; others = {}; tries = 0;
+          (d.peers || []).forEach(function (p) { others[p.peer] = peerObj(p.peer, p.presence, p.at); });
+          setOpen(true); rebuild(list.slice(), [], []); if (Object.keys(mine).length) flush();
+        } else if (d.t === 'peer') {
+          var was = others[d.peer]; others[d.peer] = peerObj(d.peer, d.presence, d.at); rebuild(was ? [] : [others[d.peer]], [], was ? [others[d.peer]] : []);
+        } else if (d.t === 'left') {
+          var gone = others[d.peer]; if (gone) { delete others[d.peer]; rebuild([], [gone], []); }
+        } else if (d.t === 'msg') {
+          (tlist[d.topic] || []).forEach(function (f) { try { f({ topic: d.topic, data: d.data, peer: d.peer, by: null, isMe: d.peer === me, sameTab: d.peer === me, kind: 'viewer', guest: false }); } catch (e) {} });
+        }
+      };
+      ws.onclose = function () { setOpen(false); others = {}; rebuild([], [], []); if (!closed) { tries++; setTimeout(connect, Math.min(8000, 800 * tries)); } };
+      ws.onerror = function () { try { ws.close(); } catch (e) {} };
+    }
+    connect();
+    var ping = setInterval(function () { send({ t: 'ping' }); }, 25000);
+    this.name = name;
+    this.presence = function (patch) {
+      Object.keys(patch || {}).forEach(function (k) { if (patch[k] === null) delete mine[k]; else mine[k] = patch[k]; });
+      if (!sendT) sendT = setTimeout(flush, 50);
+      return Promise.resolve();
+    };
+    this.peers = function () { return list; };
+    this.onPeers = function (f) { plist.push(f); setTimeout(function () { try { f({ peers: list, joined: list.slice(), left: [], updated: [] }); } catch (e) {} }, 0); return function () { plist = plist.filter(function (x) { return x !== f; }); }; };
+    this.connected = function () { return open; };
+    this.onConnection = function (f) { clist.push(f); setTimeout(function () { try { f(open); } catch (e) {} }, 0); return function () { clist = clist.filter(function (x) { return x !== f; }); }; };
+    this.emit = function (topic, data) { send({ t: 'emit', topic: topic, data: data }); return Promise.resolve(); };
+    this.on = function (topic, f) { (tlist[topic] = tlist[topic] || []).push(f); return function () { tlist[topic] = (tlist[topic] || []).filter(function (x) { return x !== f; }); }; };
+    this.leave = function () { closed = true; clearInterval(ping); try { ws && ws.close(); } catch (e) {} return Promise.resolve(); };
+  }
+  var lobby = null, rooms = {};
+  function getLobby() {
+    if (!lobby) {
+      lobby = new Room('lobby');
+      lobby.join = function (n) {
+        n = String(n || '').toLowerCase();
+        if (!/^[a-z0-9][a-z0-9_.-]{0,47}$/.test(n)) return Promise.reject({ code: 'invalid_argument' });
+        if (!rooms[n] || rooms[n]._left) { var r = new Room(n); var lv = r.leave; r.leave = function () { r._left = true; return lv(); }; rooms[n] = r; }
+        return Promise.resolve(rooms[n]);
+      };
+    }
+    return lobby;
+  }
+  window.claude = { use: function (n) { if (n === 'db') return Promise.resolve(DB); if (n === 'user') return Promise.resolve(USER); if (n === 'room') return Promise.resolve(getLobby()); return Promise.resolve(null); } };
+
+  // ---- made-up player names (no real names on public boards) ----
+  document.addEventListener('DOMContentLoaded', function () {
+    var nick = document.getElementById('nick'); if (!nick) return;
+    nick.readOnly = true; nick.value = NAME; nick.title = 'Your player name';
+    nick.style.cursor = 'default';
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = 'New name'; b.className = 'tog';
+    b.style.cssText = 'margin-left:8px;min-height:44px;padding:8px 16px;font:800 14px Nunito,system-ui,sans-serif;border-radius:999px;border:2px solid currentColor;background:transparent;color:inherit;cursor:pointer';
+    b.addEventListener('click', function () { NAME = newName(); ls('gd-name', NAME); nick.value = NAME; nick.dispatchEvent(new Event('change')); });
+    nick.parentNode.insertBefore(b, nick.nextSibling);
+    setTimeout(function () { nick.value = NAME; nick.dispatchEvent(new Event('change')); }, 0);
+  });
+})();
+</script>
+
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shopping Cart Derby | GameDough</title>
@@ -47,7 +169,7 @@ button{font:inherit;cursor:pointer}
 </style>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="description" content="Play Shopping Cart Derby free on GameDough.">
-<style>.board{display:none!important}#mpBtn{display:none!important}body>header{padding-top:52px!important}</style>
+<style>body>header{padding-top:52px!important}</style>
 </head>
 <body>
 <a href="/games/" style="position: fixed; top: 8px; left: 8px; z-index: 50; font: 800 14px Nunito, system-ui, sans-serif; background: #FFFDF8; color: #1E1B3A; border-radius: 999px; padding: 8px 14px; text-decoration: none; box-shadow: 0 3px 0 rgba(0,0,0,.25)">&larr; GameDough</a>
@@ -157,7 +279,7 @@ header p{margin:0;opacity:.85;max-width:44ch}
   <div><h2>Watch out</h2><p>Wet floors spin you out, box piles stop you hard, and shoppers push their carts slowly in the way. Bumping the shelves slows you down too.</p></div>
   <div><h2>Can smash</h2><p>Crash through soup can displays for 60 bonus points each. It costs a little speed, so choose your moments.</p></div>
   <div><h2>Scoring</h2><p>Points for your finishing place, for a fast time and for every display you smash. The leaderboard also tracks your fastest lap and your wins this month.</p></div>
-  <div><h2>Race friends</h2><p><b>Coming soon to GameDough.</b> Press Race with friends, pick a room code and share it. When everyone is in, anyone presses Start race and you all get the same countdown. Friends show up as carts with their names.</p></div>
+  <div><h2>Race friends</h2><p>Press Race with friends, pick a room code and share it. When everyone is in, anyone presses Start race and you all get the same countdown. Friends show up as carts with their names.</p></div>
   <div><h2>Quick escape</h2><p>Press <kbd>Q</kbd> or the Quick escape button to pause, go silent and switch to a times tables worksheet. Press <kbd>Esc</kbd> or Done to come back.</p></div>
   <div><h2>Calm mode</h2><p>Slows every cart a little, softens steering, and turns off screen shake, speed lines and bouncing, for players who get motion sick.</p></div>
 </section>
@@ -582,7 +704,7 @@ mpJoin.addEventListener('click',async()=>{
   mpCode.value=code;mpJoin.disabled=true;mpMsg.textContent='Connecting...';
   try{const c=window.claude;const room=c&&c.use?await c.use('room'):null;if(!room)throw new Error('none');
     const r=await room.join('cd-'+code.toLowerCase());startMp(r,room,code)}
-  catch(e){mpMsg.textContent='Playing with friends is coming soon to GameDough.'}
+  catch(e){mpMsg.textContent='Multiplayer could not connect. Check your internet connection and try again.'}
   mpJoin.disabled=false;
 });
 leaveBtn.addEventListener('click',()=>{au();leaveMp()});
@@ -681,7 +803,7 @@ nickIn.addEventListener('keydown',e=>{if(e.key==='Enter')nickIn.blur()});
 nickIn.addEventListener('change',()=>{const v=cleanNick(nickIn.value);nickIn.value=v;try{localStorage.setItem('cd-nick',v)}catch(e){}
   if(mine&&v&&v!==mine.nick)writeMine(Object.assign({},mine,{nick:v}))});
 (async()=>{
-  if(!window.claude||!claude.use){bmsg.textContent='Leaderboards are coming soon to GameDough.';return}
+  if(!window.claude||!claude.use){bmsg.textContent='The leaderboard works when the game is opened from Claude.';return}
   try{db=await claude.use('db');const u=await claude.use('user');uid=u?await u.id():null}catch(e){db=null}
   if(!db){bmsg.textContent='Sign in to see the leaderboard.';return}
   const to=setTimeout(()=>{bmsg.textContent="The leaderboard can't be reached yet."},10000);

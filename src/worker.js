@@ -4,6 +4,9 @@
 //   ND_CODES           comma-separated pilot access codes
 // Storage: the ND KV namespace.
 
+import { GameHub, GAMES } from './hub.js';
+export { GameHub };
+
 const MODEL = 'claude-sonnet-5-5';
 const API = 'https://api.anthropic.com/v1/messages';
 const LIMITS = { builds: 3, tweaks: 15, msgs: 80 }; // per family, per calendar month
@@ -504,6 +507,20 @@ export default {
     if (p.startsWith('/nd/play/')) return play(p.slice(9).replace(/\/$/, ''), env);
     if (p.startsWith('/g/')) return play(p.slice(3).replace(/\/$/, ''), env);
     if (p === '/api/gallery') return galleryList(env);
+    // Scoreboards and multiplayer rooms for the games on gamedough.ca
+    let mm;
+    if ((mm = p.match(/^\/api\/db\/([a-z-]+)$/))) {
+      if (!GAMES.includes(mm[1]) || !env.HUB) return json({ error: 'Not found.' }, 404);
+      if (req.method === 'POST' && (req.headers.get('content-type') || '').indexOf('application/json') < 0) return json({ error: 'Bad request.' }, 400);
+      const stub = env.HUB.get(env.HUB.idFromName('board:' + mm[1]));
+      return stub.fetch(new Request('https://hub/board', { method: req.method, headers: { 'content-type': 'application/json' }, body: req.method === 'POST' ? await req.text() : undefined }));
+    }
+    if ((mm = p.match(/^\/api\/room\/([a-z-]+)\/([a-z0-9_][a-z0-9_.-]{0,47})$/))) {
+      if (!GAMES.includes(mm[1]) || !env.HUB) return json({ error: 'Not found.' }, 404);
+      if (req.headers.get('Upgrade') !== 'websocket') return json({ error: 'Use a WebSocket.' }, 426);
+      const stub = env.HUB.get(env.HUB.idFromName('room:' + mm[1] + ':' + mm[2]));
+      return stub.fetch(req);
+    }
     if (p.startsWith('/api/build/') || p.startsWith('/api/admin/')) {
       if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
       try { return p.startsWith('/api/build/') ? await bapi(p.slice(11), req, env, ctx) : await adminApi(p.slice(11), req, env); }

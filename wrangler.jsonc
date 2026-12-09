@@ -12,6 +12,13 @@
     "run_worker_first": ["/nd/*", "/g/*", "/api/*"]
   },
   // Storage for NeuroDough families and games. Cloudflare creates it on the first deploy.
+  // Scoreboards and multiplayer rooms (one GameHub per game board or room).
+  "durable_objects": {
+    "bindings": [{ "name": "HUB", "class_name": "GameHub" }]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["GameHub"] }
+  ],
   "kv_namespaces": [
     { "binding": "ND" }
   ]
