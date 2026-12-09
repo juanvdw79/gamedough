@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bubble Garden | NeuroDough</title>
+<meta name="description" content="Bubble Garden: a free calm game on NeuroDough.">
+<link rel="icon" href="/nd-site/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#DCF0FF;font-family:Nunito,system-ui,sans-serif;color:#1E1B3A;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
+.bar{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;z-index:5;pointer-events:none}
+.bar a,.bar button,.opt button{pointer-events:auto;font:800 16px Nunito,system-ui,sans-serif;background:rgba(255,255,255,.9);color:#1E1B3A;border:2px solid rgba(30,27,58,.15);border-radius:999px;padding:10px 16px;height:48px;line-height:1;box-sizing:border-box;text-decoration:none;cursor:pointer;display:inline-flex;align-items:center}
+.opt{position:fixed;left:0;right:0;bottom:12px;display:flex;justify-content:center;flex-wrap:wrap;gap:8px;z-index:5;pointer-events:none}
+.opt button[aria-pressed="true"]{background:#19B3A6;color:#fff;border-color:#19B3A6}
+a:focus-visible,button:focus-visible{outline:3px solid #19B3A6;outline-offset:2px}
+#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:6;background:rgba(234,246,244,.94)}
+#start .card{background:#fff;border-radius:28px;padding:28px 28px 32px;max-width:440px;margin:16px;text-align:center;box-shadow:0 8px 0 rgba(30,27,58,.12)}
+#start h1{font:700 40px Fredoka,Nunito,sans-serif;margin:0 0 10px}
+#start p{font-size:18px;line-height:1.5;margin:0 0 22px}
+#play{font:700 26px Fredoka,Nunito,sans-serif;background:#19B3A6;color:#fff;border:0;border-radius:999px;padding:16px 48px;min-height:64px;cursor:pointer}
+#start .back{display:inline-block;margin-top:16px;font-weight:800;color:#0E6E66}
+</style>
+</head>
+<body>
+<div class="bar"><a href="/play/">&larr; NeuroDough</a><button id="snd" type="button" aria-pressed="true">Sound on</button></div>
+<canvas id="c" aria-label="Bubble Garden game"></canvas>
+<div id="start" role="dialog" aria-labelledby="st"><div class="card"><h1 id="st">Bubble Garden</h1><p>Tap the bubbles to grow a flower garden. There is no rush and no wrong way to play.</p><button id="play" type="button">Play</button><br><a class="back" href="/play/">Back to games</a></div></div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');let W=0,H=0,S=1;
+function fit(){const d=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);S=Math.max(.75,Math.min(1.4,Math.min(W,H)/620));if(window.onFit)onFit()}
+addEventListener('resize',fit);
+let AC=null,sound=true;try{sound=localStorage.getItem('ndg-sound')!=='0'}catch(e){}
+const sndBtn=document.getElementById('snd');function syncS(){sndBtn.textContent=sound?'Sound on':'Sound off';sndBtn.setAttribute('aria-pressed',sound?'true':'false')}syncS();
+sndBtn.addEventListener('click',()=>{sound=!sound;syncS();audio();try{localStorage.setItem('ndg-sound',sound?'1':'0')}catch(e){}});
+function audio(){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}}
+function note(f,d,type,vol,f2){if(!sound||!AC)return;try{const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();d=d||.4;o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.linearRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol||.07,t+Math.min(.05,d/4));g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.05)}catch(e){}}
+let started=false;
+document.getElementById('play').addEventListener('click',()=>{audio();started=true;document.getElementById('start').style.display='none';if(window.onStart)onStart()});
+const RM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+const font=(px,w)=>(w||700)+' '+Math.round(px*S)+'px Fredoka,Nunito,sans-serif';
+function rr(x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+</script>
+<script>
+// Bubble Garden: tap drifting bubbles; each pop plays a soft note and grows a flower.
+const PAL=[['#FFB3BA',261.63],['#FFD8A8',293.66],['#B5EAD7',329.63],['#B8D8FF',392.0],['#D9C2FA',440.0],['#FFF1A8',523.25]];
+let bubbles=[],flowers=[],parts=[],flies=[],count=0,spawnT=0,last=performance.now(),msg='',msgT=0;
+const spd=RM?.6:1;
+function addBubble(){const r=(34+Math.random()*24)*S,p=PAL[(Math.random()*PAL.length)|0];bubbles.push({x:r+Math.random()*Math.max(1,W-2*r),y:H+r,r,c:p[0],f:p[1],vy:(20+Math.random()*16)*S*spd,ph:Math.random()*6})}
+function pop(b){
+  note(b.f,.6,'sine',.08);note(b.f*2,.35,'triangle',.025);
+  if(!RM)for(let i=0;i<10;i++){const a=Math.random()*Math.PI*2,s=(40+Math.random()*50)*S;parts.push({x:b.x,y:b.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:.7,c:b.c})}
+  flowers.push({x:Math.max(12,Math.min(W-12,b.x)),g:0,c:b.c,h:(50+Math.random()*70)*S,sw:Math.random()*6});
+  if(flowers.length>45)flowers.shift();
+  count++;
+  if(count%10===0){flies.push({x:-30,y:H*.25+Math.random()*H*.3,t:0,c:PAL[(Math.random()*6)|0][0]});[523.25,659.25,783.99].forEach((f,i)=>setTimeout(()=>note(f,.6,'sine',.05),i*200));msg=['Lovely garden!','A butterfly came to visit!','So many flowers!','Beautiful!'][(count/10-1)%4];msgT=3}
+}
+cv.addEventListener('pointerdown',e=>{
+  if(!started)return;audio();
+  const x=e.clientX,y=e.clientY;let best=-1,bd=1e9;
+  for(let i=0;i<bubbles.length;i++){const b=bubbles[i],d=Math.hypot(x-b.x,y-b.y);if(d<b.r+16*S&&d<bd){bd=d;best=i}}
+  if(best>=0){const b=bubbles.splice(best,1)[0];pop(b)}
+});
+function onStart(){spawnT=0;for(let i=0;i<4;i++){addBubble();bubbles[bubbles.length-1].y=H*(.45+i*.15)}}
+function loop(now){
+  const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;
+  if(started){spawnT-=dt;if(spawnT<=0&&bubbles.length<9){addBubble();spawnT=1+Math.random()*.9}}
+  for(const b of bubbles){b.y-=b.vy*dt;b.ph+=dt;b.x+=Math.sin(b.ph*1.2)*8*S*dt*spd}
+  bubbles=bubbles.filter(b=>b.y>-b.r-4);
+  for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.l-=dt}parts=parts.filter(p=>p.l>0);
+  for(const f of flowers)f.g=Math.min(1,f.g+dt*1.1);
+  for(const fl of flies){fl.t+=dt;fl.x+=55*S*dt;fl.y+=Math.sin(fl.t*2)*18*dt}flies=flies.filter(f=>f.x<W+40);
+  if(msgT>0)msgT-=dt;
+  draw();requestAnimationFrame(loop);
+}
+function draw(){
+  const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#DCF0FF');g.addColorStop(1,'#F2FBF4');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  const gh=Math.max(60,H*.13),gy=H-gh;
+  ctx.fillStyle='#C3E8C7';ctx.beginPath();ctx.moveTo(0,gy+10);for(let x=0;x<=W;x+=40)ctx.lineTo(x,gy+Math.sin(x/90)*6);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
+  for(const f of flowers){
+    const top=gy+8-f.h*f.g;ctx.strokeStyle='#6DBA72';ctx.lineWidth=Math.max(2,4*S);ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(f.x,gy+8);ctx.quadraticCurveTo(f.x+Math.sin(f.sw)*10,(top+gy)/2,f.x,top);ctx.stroke();
+    if(f.g>.6){const k=(f.g-.6)/.4,r=Math.max(0,11*k*S);ctx.fillStyle=f.c;for(let i=0;i<5;i++){const a=i/5*Math.PI*2+f.sw;ctx.beginPath();ctx.arc(f.x+Math.cos(a)*r,top+Math.sin(a)*r,Math.max(0,r*.85),0,7);ctx.fill()}ctx.fillStyle='#FFD966';ctx.beginPath();ctx.arc(f.x,top,Math.max(0,r*.6),0,7);ctx.fill()}
+  }
+  for(const b of bubbles){
+    ctx.globalAlpha=.8;ctx.fillStyle=b.c;ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,7);ctx.fill();
+    ctx.globalAlpha=.7;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(b.x-b.r*.35,b.y-b.r*.35,b.r*.22,0,7);ctx.fill();
+    ctx.globalAlpha=1;ctx.strokeStyle='rgba(255,255,255,.95)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,7);ctx.stroke();
+  }
+  for(const p of parts){ctx.globalAlpha=Math.max(0,p.l/.7);ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,4*S,0,7);ctx.fill()}ctx.globalAlpha=1;
+  for(const fl of flies){const w=(RM?10:Math.abs(Math.sin(fl.t*5))*12+4)*S;ctx.fillStyle=fl.c;ctx.beginPath();ctx.ellipse(fl.x-6*S,fl.y,Math.max(1,w*.7),12*S,0,0,7);ctx.ellipse(fl.x+6*S,fl.y,Math.max(1,w*.7),12*S,0,0,7);ctx.fill();ctx.fillStyle='#5A4A7A';ctx.fillRect(fl.x-1.5,fl.y-10*S,3,20*S)}
+  if(started){
+    const y=W<560?96:44;ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.font=font(24);ctx.fillStyle='rgba(30,27,58,.8)';ctx.fillText(count+(count===1?' flower':' flowers'),W/2,y);
+    if(msgT>0){ctx.globalAlpha=Math.min(1,msgT);ctx.font=font(30);ctx.fillStyle='#0E6E66';ctx.fillText(msg,W/2,y+42*S);ctx.globalAlpha=1}
+  }
+}
+requestAnimationFrame(loop);
+
+fit();
+</script>
+</body>
+</html>

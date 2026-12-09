@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Train Sort | NeuroDough</title>
+<meta name="description" content="Train Sort: a free calm game on NeuroDough.">
+<link rel="icon" href="/nd-site/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#EEF6F1;font-family:Nunito,system-ui,sans-serif;color:#1E1B3A;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
+.bar{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;z-index:5;pointer-events:none}
+.bar a,.bar button,.opt button{pointer-events:auto;font:800 16px Nunito,system-ui,sans-serif;background:rgba(255,255,255,.9);color:#1E1B3A;border:2px solid rgba(30,27,58,.15);border-radius:999px;padding:10px 16px;height:48px;line-height:1;box-sizing:border-box;text-decoration:none;cursor:pointer;display:inline-flex;align-items:center}
+.opt{position:fixed;left:0;right:0;bottom:12px;display:flex;justify-content:center;flex-wrap:wrap;gap:8px;z-index:5;pointer-events:none}
+.opt button[aria-pressed="true"]{background:#19B3A6;color:#fff;border-color:#19B3A6}
+a:focus-visible,button:focus-visible{outline:3px solid #19B3A6;outline-offset:2px}
+#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:6;background:rgba(234,246,244,.94)}
+#start .card{background:#fff;border-radius:28px;padding:28px 28px 32px;max-width:440px;margin:16px;text-align:center;box-shadow:0 8px 0 rgba(30,27,58,.12)}
+#start h1{font:700 40px Fredoka,Nunito,sans-serif;margin:0 0 10px}
+#start p{font-size:18px;line-height:1.5;margin:0 0 22px}
+#play{font:700 26px Fredoka,Nunito,sans-serif;background:#19B3A6;color:#fff;border:0;border-radius:999px;padding:16px 48px;min-height:64px;cursor:pointer}
+#start .back{display:inline-block;margin-top:16px;font-weight:800;color:#0E6E66}
+</style>
+</head>
+<body>
+<div class="bar"><a href="/play/">&larr; NeuroDough</a><button id="snd" type="button" aria-pressed="true">Sound on</button></div>
+<canvas id="c" aria-label="Train Sort game"></canvas>
+<div id="start" role="dialog" aria-labelledby="st"><div class="card"><h1 id="st">Train Sort</h1><p>Drag each carriage to the train with the same colour and shape, or tap a carriage and then tap a train.</p><button id="play" type="button">Play</button><br><a class="back" href="/play/">Back to games</a></div></div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');let W=0,H=0,S=1;
+function fit(){const d=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);S=Math.max(.75,Math.min(1.4,Math.min(W,H)/620));if(window.onFit)onFit()}
+addEventListener('resize',fit);
+let AC=null,sound=true;try{sound=localStorage.getItem('ndg-sound')!=='0'}catch(e){}
+const sndBtn=document.getElementById('snd');function syncS(){sndBtn.textContent=sound?'Sound on':'Sound off';sndBtn.setAttribute('aria-pressed',sound?'true':'false')}syncS();
+sndBtn.addEventListener('click',()=>{sound=!sound;syncS();audio();try{localStorage.setItem('ndg-sound',sound?'1':'0')}catch(e){}});
+function audio(){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}}
+function note(f,d,type,vol,f2){if(!sound||!AC)return;try{const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();d=d||.4;o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.linearRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol||.07,t+Math.min(.05,d/4));g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.05)}catch(e){}}
+let started=false;
+document.getElementById('play').addEventListener('click',()=>{audio();started=true;document.getElementById('start').style.display='none';if(window.onStart)onStart()});
+const RM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+const font=(px,w)=>(w||700)+' '+Math.round(px*S)+'px Fredoka,Nunito,sans-serif';
+function rr(x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+</script>
+<script>
+// Train Sort: move each carriage to the train with the same colour and shape. Drag it, or tap it then tap a train.
+const KINDS=[{c:'#E86A5C',d:'#B8473B',name:'red',shape:'circle',f:392.0},{c:'#3D8BD9',d:'#2A66A8',name:'blue',shape:'square',f:440.0},{c:'#F2C14E',d:'#C99A26',name:'yellow',shape:'triangle',f:523.25},{c:'#2A9D6A',d:'#1D7550',name:'green',shape:'star',f:587.33}];
+let ntr=3,tracks=[],counts=[0,0,0,0],dep=[null,null,null,null],yard={x:0,y:0,w:0,h:0},car=null,drag=null,selected=false,stars=0,trains=0,glow=-1,glowT=0,last=performance.now(),msg='Drag each carriage to the train with the same colour and shape.',msgT=6,downAt=null,pops=[];
+const CAP=4;
+function onFit(){layout()}
+function layout(){
+  tracks=[];const land=W>=H*1.1,top=W<560?124:72;
+  if(land){const x0=W*.36,h=(H-top-24)/ntr;for(let i=0;i<ntr;i++)tracks.push({x:x0,y:top+i*h,w:W-x0-16,h});yard={x:16,y:top,w:W*.36-32,h:H-top-24}}
+  else{const y1=H*.64,h=(y1-top)/ntr;for(let i=0;i<ntr;i++)tracks.push({x:12,y:top+i*h,w:W-24,h});yard={x:12,y:y1+8,w:W-24,h:H-y1-20}}
+  if(car&&!car.fly){car.hx=yard.x+yard.w/2;car.hy=yard.y+yard.h/2;if(!drag){car.x=car.hx;car.y=car.hy}}
+}
+function carSize(){const t=tracks[0];if(!t)return{cw:87,ch:60};const fitW=((t.w-24)/(CAP+1.15)-8*S)/1.45;const ch=Math.max(22,Math.min(t.h*.5,84*S,fitW));return{cw:ch*1.45,ch}}
+function newCar(){const k=(Math.random()*ntr)|0;car={k,x:yard.x+yard.w/2,y:yard.y+yard.h+80,hx:yard.x+yard.w/2,hy:yard.y+yard.h/2,fly:false};selected=false}
+function shape(kind,x,y,r,col){ctx.fillStyle=col||'#fff';ctx.beginPath();
+  if(kind==='circle')ctx.arc(x,y,r,0,7);
+  else if(kind==='square')ctx.rect(x-r*.85,y-r*.85,r*1.7,r*1.7);
+  else if(kind==='triangle'){ctx.moveTo(x,y-r);ctx.lineTo(x+r,y+r*.8);ctx.lineTo(x-r,y+r*.8);ctx.closePath()}
+  else{for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr2=i%2?r*.45:r;ctx.lineTo(x+Math.cos(a)*rr2,y+Math.sin(a)*rr2)}ctx.closePath()}
+  ctx.fill()}
+function drawCarriage(kind,x,y,cw,ch,sel){
+  const K=KINDS[kind];ctx.fillStyle=K.c;rr(x-cw/2,y-ch/2,cw,ch*.82,10*S);ctx.fill();
+  if(sel){ctx.strokeStyle='#1E1B3A';ctx.lineWidth=4;rr(x-cw/2-4,y-ch/2-4,cw+8,ch*.82+8,12*S);ctx.stroke()}
+  shape(K.shape,x,y-ch*.1,ch*.22,'#fff');
+  ctx.fillStyle='#3B3756';for(const dx of[-cw*.28,cw*.28]){ctx.beginPath();ctx.arc(x+dx,y+ch*.36,Math.max(2,ch*.13),0,7);ctx.fill()}
+}
+function drawEngine(kind,x,y,cw,ch){
+  const K=KINDS[kind];ctx.fillStyle=K.d;rr(x-cw/2,y-ch/2,cw,ch*.82,10*S);ctx.fill();
+  ctx.fillStyle=K.c;rr(x-cw/2,y-ch*.95,cw*.5,ch*.5,8*S);ctx.fill();
+  ctx.fillStyle='#3B3756';ctx.fillRect(x+cw*.15,y-ch*.95,cw*.16,ch*.45);
+  shape(K.shape,x+cw*.05,y-ch*.08,ch*.22,'#fff');
+  ctx.fillStyle='#3B3756';for(const dx of[-cw*.28,cw*.28]){ctx.beginPath();ctx.arc(x+dx,y+ch*.36,Math.max(2,ch*.15),0,7);ctx.fill()}
+}
+function trainAt(px,py){for(let i=0;i<tracks.length;i++){const t=tracks[i];if(px>=t.x&&px<=t.x+t.w&&py>=t.y&&py<=t.y+t.h)return i}return -1}
+function onCar(px,py){if(!car||car.fly)return false;const{cw,ch}=carSize();return Math.abs(px-car.x)<cw*.6+10&&Math.abs(py-car.y)<ch*.6+10}
+function place(i){
+  if(!car||dep[i]!==null)return;
+  if(i===car.k){
+    counts[i]++;note(KINDS[i].f,.35,'triangle',.06);setTimeout(()=>note(KINDS[i].f*1.5,.4,'sine',.05),120);
+    const t=tracks[i];pops.push({x:t.x+t.w*.5,y:t.y+t.h*.5,t:0});
+    car=null;selected=false;
+    if(counts[i]>=CAP){dep[i]=0;stars++;trains++;[523.25,659.25,783.99,1046.5].forEach((f,j)=>setTimeout(()=>note(f,.45,'sine',.05),j*160));msg=['Choo choo! Off it goes!','Great sorting!','All aboard!','Brilliant!'][trains%4];msgT=3;
+      if(trains===3&&ntr===3){setTimeout(()=>{ntr=4;layout();msg='A new green train has arrived!';msgT=4},2200)}}
+    setTimeout(newCar,450);
+  }else{
+    car.fly=true;selected=false;glow=car.k;glowT=1.8;note(330,.25,'sine',.04,294);
+    msg='Nearly! Find the '+KINDS[car.k].name+' '+KINDS[car.k].shape+' train.';msgT=3;
+  }
+}
+cv.addEventListener('pointerdown',e=>{
+  if(!started)return;audio();const x=e.clientX,y=e.clientY;
+  if(onCar(x,y)){drag={dx:car.x-x,dy:car.y-y,moved:false};downAt={x,y};try{cv.setPointerCapture(e.pointerId)}catch(err){}return}
+  if(selected){const i=trainAt(x,y);if(i>=0)place(i)}
+});
+cv.addEventListener('pointermove',e=>{if(!drag||!car)return;const x=e.clientX,y=e.clientY;if(Math.hypot(x-downAt.x,y-downAt.y)>8)drag.moved=true;if(drag.moved){car.x=x+drag.dx;car.y=y+drag.dy}});
+const endDrag=e=>{
+  if(!drag||!car){drag=null;return}
+  if(!drag.moved){selected=!selected;if(selected){msg='Now tap the matching train.';msgT=3}}
+  else{const i=trainAt(car.x,car.y);if(i>=0)place(i);else car.fly=true}
+  drag=null;
+};
+cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
+function onStart(){layout();newCar()}
+function loop(now){
+  const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;
+  if(car&&!drag){const sp=car.fly?8:6;car.x+=(car.hx-car.x)*Math.min(1,dt*sp);car.y+=(car.hy-car.y)*Math.min(1,dt*sp);if(car.fly&&Math.hypot(car.x-car.hx,car.y-car.hy)<2)car.fly=false}
+  for(let i=0;i<4;i++)if(dep[i]!==null){dep[i]+=dt;if(dep[i]>2.4){dep[i]=null;counts[i]=0}}
+  if(glowT>0)glowT-=dt;if(msgT>0)msgT-=dt;
+  for(const p of pops)p.t+=dt;pops=pops.filter(p=>p.t<.8);
+  draw();requestAnimationFrame(loop);
+}
+function draw(){
+  ctx.fillStyle='#EEF6F1';ctx.fillRect(0,0,W,H);
+  const{cw,ch}=carSize();
+  tracks.forEach((t,i)=>{
+    const K=KINDS[i],ry=t.y+t.h*.5+ch*.42;
+    ctx.fillStyle=glow===i&&glowT>0?'rgba(255,214,90,'+(.35+.25*Math.sin(glowT*8))+')':'rgba(255,255,255,.55)';rr(t.x,t.y+6,t.w,t.h-12,16*S);ctx.fill();
+    ctx.fillStyle='#B9AFA0';ctx.fillRect(t.x+8,ry,t.w-16,4);ctx.fillRect(t.x+8,ry+8,t.w-16,3);
+    const off=dep[i]!==null?(RM?0:Math.pow(dep[i],2)*W*.35):0,alpha=dep[i]!==null&&RM?Math.max(0,1-dep[i]/2):1;
+    ctx.globalAlpha=alpha;
+    const ex=t.x+t.w-cw*.7+off,cy=t.y+t.h*.5;
+    drawEngine(i,ex,cy,cw*1.05,ch);
+    for(let k=0;k<counts[i];k++)drawCarriage(i,ex-(k+1)*(cw+8*S),cy,cw,ch,false);
+    for(let k=counts[i];k<CAP&&dep[i]===null;k++){const x=ex-(k+1)*(cw+8*S);ctx.strokeStyle='rgba(30,27,58,.18)';ctx.setLineDash([6,6]);ctx.lineWidth=2;rr(x-cw/2,cy-ch/2,cw,ch*.82,10*S);ctx.stroke();ctx.setLineDash([])}
+    ctx.globalAlpha=1;
+  });
+  for(const p of pops){ctx.globalAlpha=1-p.t/.8;ctx.fillStyle='#FFD23F';for(let j=0;j<6;j++){const a=j/6*Math.PI*2,r=(20+p.t*60)*S;shape('star',p.x+Math.cos(a)*r,p.y+Math.sin(a)*r,7*S,'#FFD23F')}}ctx.globalAlpha=1;
+  ctx.fillStyle='rgba(255,255,255,.65)';rr(yard.x,yard.y,yard.w,yard.h,18*S);ctx.fill();
+  if(car)drawCarriage(car.k,car.x,car.y,cw*1.15,ch*1.15,selected);
+  if(started){ctx.textAlign='center';ctx.textBaseline='middle';
+    const y=W<560?96:40;ctx.font=font(22);ctx.fillStyle='rgba(30,27,58,.85)';ctx.fillText(stars+(stars===1?' train sent':' trains sent'),W/2,y);
+    if(msgT>0){ctx.globalAlpha=Math.min(1,msgT);ctx.font=font(18,800);ctx.fillStyle='#0E6E66';const my=yard.y+yard.h-22*S;wrap(msg,yard.x+yard.w/2,my,yard.w-24);ctx.globalAlpha=1}}
+}
+function wrap(t,x,y,mw){const words=t.split(' ');let line='',lines=[];for(const w of words){const test=line?line+' '+w:w;if(ctx.measureText(test).width>mw&&line){lines.push(line);line=w}else line=test}lines.push(line);const lh=24*S;lines.forEach((l,i)=>ctx.fillText(l,x,y-(lines.length-1-i)*lh))}
+requestAnimationFrame(loop);
+
+fit();
+</script>
+</body>
+</html>

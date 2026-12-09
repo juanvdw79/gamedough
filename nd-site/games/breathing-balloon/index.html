@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Breathing Balloon | NeuroDough</title>
+<meta name="description" content="Breathing Balloon: a free calm game on NeuroDough.">
+<link rel="icon" href="/nd-site/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#E4F1FB;font-family:Nunito,system-ui,sans-serif;color:#1E1B3A;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
+.bar{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;z-index:5;pointer-events:none}
+.bar a,.bar button,.opt button{pointer-events:auto;font:800 16px Nunito,system-ui,sans-serif;background:rgba(255,255,255,.9);color:#1E1B3A;border:2px solid rgba(30,27,58,.15);border-radius:999px;padding:10px 16px;height:48px;line-height:1;box-sizing:border-box;text-decoration:none;cursor:pointer;display:inline-flex;align-items:center}
+.opt{position:fixed;left:0;right:0;bottom:12px;display:flex;justify-content:center;flex-wrap:wrap;gap:8px;z-index:5;pointer-events:none}
+.opt button[aria-pressed="true"]{background:#19B3A6;color:#fff;border-color:#19B3A6}
+a:focus-visible,button:focus-visible{outline:3px solid #19B3A6;outline-offset:2px}
+#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:6;background:rgba(234,246,244,.94)}
+#start .card{background:#fff;border-radius:28px;padding:28px 28px 32px;max-width:440px;margin:16px;text-align:center;box-shadow:0 8px 0 rgba(30,27,58,.12)}
+#start h1{font:700 40px Fredoka,Nunito,sans-serif;margin:0 0 10px}
+#start p{font-size:18px;line-height:1.5;margin:0 0 22px}
+#play{font:700 26px Fredoka,Nunito,sans-serif;background:#19B3A6;color:#fff;border:0;border-radius:999px;padding:16px 48px;min-height:64px;cursor:pointer}
+#start .back{display:inline-block;margin-top:16px;font-weight:800;color:#0E6E66}
+</style>
+</head>
+<body>
+<div class="bar"><a href="/play/">&larr; NeuroDough</a><button id="snd" type="button" aria-pressed="true">Sound on</button></div>
+<canvas id="c" aria-label="Breathing Balloon game"></canvas>
+<div id="start" role="dialog" aria-labelledby="st"><div class="card"><h1 id="st">Breathing Balloon</h1><p>Breathe in as the balloon grows and out as it shrinks. Choose Follow me, or My pace to hold the screen as you breathe in.</p><button id="play" type="button">Play</button><br><a class="back" href="/play/">Back to games</a></div></div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');let W=0,H=0,S=1;
+function fit(){const d=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);S=Math.max(.75,Math.min(1.4,Math.min(W,H)/620));if(window.onFit)onFit()}
+addEventListener('resize',fit);
+let AC=null,sound=true;try{sound=localStorage.getItem('ndg-sound')!=='0'}catch(e){}
+const sndBtn=document.getElementById('snd');function syncS(){sndBtn.textContent=sound?'Sound on':'Sound off';sndBtn.setAttribute('aria-pressed',sound?'true':'false')}syncS();
+sndBtn.addEventListener('click',()=>{sound=!sound;syncS();audio();try{localStorage.setItem('ndg-sound',sound?'1':'0')}catch(e){}});
+function audio(){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}}
+function note(f,d,type,vol,f2){if(!sound||!AC)return;try{const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();d=d||.4;o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.linearRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol||.07,t+Math.min(.05,d/4));g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.05)}catch(e){}}
+let started=false;
+document.getElementById('play').addEventListener('click',()=>{audio();started=true;document.getElementById('start').style.display='none';if(window.onStart)onStart()});
+const RM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+const font=(px,w)=>(w||700)+' '+Math.round(px*S)+'px Fredoka,Nunito,sans-serif';
+function rr(x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+</script>
+<script>
+// Breathing Balloon: a calm-down tool. The balloon grows as you breathe in and shrinks as you breathe out.
+let mode='guide',pat=[4,4],phase='in',t=0,size=0,breaths=0,holding=false,peak=false,cel=0,last=performance.now(),twinkles=[];
+const opt=document.createElement('div');opt.className='opt';
+opt.innerHTML='<button type="button" data-m="guide" aria-pressed="true">Follow me</button><button type="button" data-m="own" aria-pressed="false">My pace</button><button type="button" data-p="4,4" aria-pressed="true">In 4 · Out 4</button><button type="button" data-p="4,6" aria-pressed="false">In 4 · Out 6</button>';
+document.body.appendChild(opt);
+opt.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;audio();
+  if(b.dataset.m){mode=b.dataset.m;phase='in';t=0;holding=false;opt.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));opt.querySelectorAll('[data-p]').forEach(x=>x.style.display=mode==='guide'?'':'none')}
+  if(b.dataset.p){pat=b.dataset.p.split(',').map(Number);t=0;phase='in';opt.querySelectorAll('[data-p]').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'))}});
+opt.style.display='none';
+function onStart(){opt.style.display='flex';phase='in';t=0;tone('in')}
+const ease=x=>.5-Math.cos(Math.PI*Math.max(0,Math.min(1,x)))/2;
+function tone(p){if(p==='in')note(196,pat[0]*.9,'sine',.04,294);else note(294,(mode==='guide'?pat[1]:3)*.9,'sine',.04,196)}
+function breathDone(){breaths++;if(breaths%5===0){cel=3.5;[523.25,659.25,783.99].forEach((f,i)=>setTimeout(()=>note(f,.7,'sine',.05),i*220));for(let i=0;i<14;i++)twinkles.push({x:Math.random(),y:Math.random()*.6,t:Math.random()*2})}}
+cv.addEventListener('pointerdown',e=>{if(!started||mode!=='own')return;audio();holding=true;tone('in')});
+const up=()=>{if(holding){holding=false;tone('out')}};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+addEventListener('keydown',e=>{if(e.key===' '&&started&&mode==='own'&&!e.repeat){e.preventDefault();holding=true;audio();tone('in')}});
+addEventListener('keyup',e=>{if(e.key===' ')up()});
+function loop(now){
+  const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;
+  if(started){
+    if(mode==='guide'){t+=dt;if(phase==='in'){size=ease(t/pat[0]);if(t>=pat[0]){phase='out';t=0;tone('out')}}else{size=1-ease(t/pat[1]);if(t>=pat[1]){phase='in';t=0;breathDone();tone('in')}}}
+    else{if(holding){size=Math.min(1,size+dt/4);phase='in'}else{size=Math.max(0,size-dt/5);phase='out'}if(size>.8)peak=true;if(peak&&size<.08){peak=false;breathDone()}}
+  }
+  if(cel>0)cel-=dt;for(const w of twinkles)w.t+=dt;twinkles=twinkles.filter(w=>w.t<4);
+  draw();requestAnimationFrame(loop);
+}
+function draw(){
+  const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#E4F1FB');g.addColorStop(1,'#F6EFFA');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  for(const w of twinkles){const a=Math.max(0,Math.sin(w.t*2))*Math.min(1,(4-w.t));ctx.globalAlpha=a;ctx.fillStyle='#FFD23F';ctx.beginPath();ctx.arc(w.x*W,w.y*H+60,4*S,0,7);ctx.fill()}ctx.globalAlpha=1;
+  const cx=W/2,cy=H*.44,minR=Math.min(W,H)*.1,maxR=Math.min(W*.36,H*.27),r=minR+(maxR-minR)*size;
+  ctx.strokeStyle='rgba(14,110,102,.25)';ctx.lineWidth=3;ctx.setLineDash([8,10]);ctx.beginPath();ctx.arc(cx,cy,maxR,0,7);ctx.stroke();ctx.setLineDash([]);
+  ctx.strokeStyle='#8A93A0';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(cx,cy+r);ctx.quadraticCurveTo(cx-12*S,cy+r+22*S,cx,cy+r+44*S);ctx.stroke();
+  const bg=ctx.createRadialGradient(cx-r*.3,cy-r*.3,Math.max(1,r*.1),cx,cy,Math.max(2,r));bg.addColorStop(0,'#9EE6DD');bg.addColorStop(1,'#19B3A6');
+  ctx.fillStyle=bg;ctx.beginPath();ctx.ellipse(cx,cy,Math.max(1,r*.92),Math.max(1,r),0,0,7);ctx.fill();
+  ctx.fillStyle='#19B3A6';ctx.beginPath();ctx.moveTo(cx-8*S,cy+r+2);ctx.lineTo(cx+8*S,cy+r+2);ctx.lineTo(cx,cy+r-8*S);ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.55)';ctx.beginPath();ctx.ellipse(cx-r*.35,cy-r*.4,Math.max(1,r*.14),Math.max(1,r*.24),-.5,0,7);ctx.fill();
+  if(started){
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    let label=mode==='guide'?(phase==='in'?'Breathe in...':'Breathe out...'):(holding?'Breathe in...':(size>0.02?'Breathe out...':'Hold the screen and breathe in'));
+    const ly=Math.min(H-130,cy+maxR+78*S);
+    ctx.font=font(34);ctx.fillStyle='#1E1B3A';ctx.fillText(label,cx,ly);
+    if(mode==='guide'){const left=Math.ceil((phase==='in'?pat[0]:pat[1])-t);ctx.font=font(22,800);ctx.fillStyle='#0E6E66';ctx.fillText(String(Math.max(1,left)),cx,ly+38*S)}
+    ctx.font=font(20,800);ctx.fillStyle='rgba(30,27,58,.75)';ctx.fillText(breaths+(breaths===1?' breath':' breaths'),cx,W<560?96:40);
+    if(cel>0){ctx.globalAlpha=Math.min(1,cel);ctx.font=font(28);ctx.fillStyle='#0E6E66';ctx.fillText('Lovely calm breathing!',cx,(W<560?96:40)+40*S);ctx.globalAlpha=1}
+  }
+}
+requestAnimationFrame(loop);
+
+fit();
+</script>
+</body>
+</html>

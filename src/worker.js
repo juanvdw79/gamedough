@@ -510,8 +510,20 @@ export default {
       if (p === '/robots.txt' || p.startsWith('/studio/')) return env.ASSETS.fetch(req);
       return Response.redirect(url.origin + '/', 302);
     }
-    // neurodough.ca: its home page is the NeuroDough page.
-    if (/(^|\.)neurodough\.(ca|com)$/.test(url.hostname) && p === '/') return env.ASSETS.fetch(new Request(url.origin + '/neurodough/', req));
+    // neurodough.ca / .com: the NeuroDough site (its own pages under /nd-site/). The API and game player still work there.
+    const ndHost = /(^|\.)neurodough\.(ca|com)$/.test(url.hostname);
+    if (ndHost && !p.startsWith('/api/') && !p.startsWith('/nd/play/') && !p.startsWith('/g/')) {
+      let map = null, mm2;
+      if (p === '/') map = '/nd-site/';
+      else if (p === '/play' || p === '/play/') map = '/nd-site/play/';
+      else if (p === '/privacy' || p === '/privacy/') map = '/nd-site/privacy/';
+      else if ((mm2 = p.match(/^\/games\/(bubble-garden|train-sort|breathing-balloon)\/?$/))) map = '/nd-site/games/' + mm2[1] + '/';
+      else if (p === '/robots.txt' || p.startsWith('/nd-site/')) return env.ASSETS.fetch(req);
+      if (map) return env.ASSETS.fetch(new Request(url.origin + map, req));
+      return Response.redirect(url.origin + '/', 302);
+    }
+    // The old address for NeuroDough on gamedough.ca now lives at neurodough.ca.
+    if (!ndHost && (p === '/neurodough' || p === '/neurodough/') && /gamedough\.ca$/.test(url.hostname)) return Response.redirect('https://neurodough.ca/', 301);
     if (p.startsWith('/nd/play/')) return play(p.slice(9).replace(/\/$/, ''), env);
     if (p.startsWith('/g/')) return play(p.slice(3).replace(/\/$/, ''), env);
     if (p === '/api/gallery') return galleryList(env);
