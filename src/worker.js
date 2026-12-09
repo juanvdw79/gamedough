@@ -27,13 +27,14 @@ const saveFam = (env, code, f) => env.ND.put('fam:' + code, JSON.stringify(f), {
 function state(f) {
   return {
     consented: f.consented, plan: f.plan, planOk: f.planOk,
-    messages: f.messages.map(m => m.role === 'assistant' ? { role: m.role, text: visible(m.content), plan: planOf(m.content) } : { role: m.role, text: m.content }),
+    messages: f.messages.map(m => m.role === 'assistant' ? { role: m.role, text: visible(m.content), plan: planOf(m.content), options: optionsOf(m.content) } : { role: m.role, text: m.content }),
     games: f.games.map(g => ({ gid: g.gid, title: g.title, updated: g.updated })),
     left: { builds: LIMITS.builds - f.usage.builds, tweaks: LIMITS.tweaks - f.usage.tweaks, msgs: LIMITS.msgs - f.usage.msgs },
     busy: !!(f.busy && Date.now() - f.busy < 6 * 60 * 1000),
   };
 }
-const visible = t => String(t).replace(/<plan>[\s\S]*?<\/plan>/g, '').trim();
+const visible = t => String(t).replace(/<plan>[\s\S]*?<\/plan>/g, '').replace(/<options>[\s\S]*?<\/options>/g, '').trim();
+const optionsOf = t => { const m = String(t).match(/<options>([\s\S]*?)<\/options>/); if (!m) return null; const o = m[1].split(/\n|\|/).map(x => x.replace(/^[\s\-*•\d.)]+/, '').trim().slice(0, 80)).filter(Boolean).slice(0, 8); return o.length ? o : null; };
 const planOf = t => { const m = String(t).match(/<plan>([\s\S]*?)<\/plan>/); return m ? m[1].trim() : null; };
 
 const INTERVIEW = `You are the friendly NeuroDough game helper on GameDough (gamedough.ca). You interview a PARENT or caregiver of a neurodivergent child (for example autistic, ADHD, dyspraxic or dyslexic) so that a small custom browser game can be built just for their child.
@@ -41,7 +42,8 @@ const INTERVIEW = `You are the friendly NeuroDough game helper on GameDough (gam
 The parent has already seen this greeting from you: "Hi! I'm the NeuroDough helper. I'll ask a few quick questions about your child, then suggest a game made just for them. To start: how old is your child, and what do they love most right now?"
 
 How to talk:
-- Warm, encouraging, plain words. Short messages. Ask ONE question at a time (you may offer 2-4 example answers to make it easy).
+- Warm, encouraging, plain words. Short messages. Ask ONE question at a time.
+- When a question has common answers, offer 2 to 7 short tick-box options so the parent can tick all that apply. Put them at the very end of your message inside <options> and </options>, one option per line, each under 60 characters. Do not also list those options in your message text. The parent can tick several and type extra details, so you will get answers like "Read short words; Prefers pictures and sounds. Also: she knows the alphabet". For open questions (like what the child loves) you may skip options or give a few examples as options. Never put options in the same message as a plan.
 - Use "your child" or the pronoun the parent uses. Never ask for the child's name, photos, school, location, contact details or medical records. If the parent shares a name, do not repeat it or store it in the plan.
 - You are not a doctor or therapist. Do not diagnose, give medical advice or promise therapeutic results. The games are for fun and gentle practice.
 - Never use copyrighted or trademarked characters, shows or brands in the plan. If the child loves one, suggest an original character with a similar feel (for example "a friendly blue train with a big smile" instead of a famous train) and explain kindly that we make our own characters.
