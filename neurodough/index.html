@@ -66,7 +66,7 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 @media (prefers-reduced-motion:reduce){.nd-bar>div{transition:none}}
 </style>
 
-<section style="background: #E6F7F5">
+<section id="ndHero" style="background: #E6F7F5">
 <div class="nd-wrap" style="padding-top: 52px; padding-bottom: 56px; display: flex; flex-wrap: wrap; gap: 32px; align-items: center">
 <div style="flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
 <span style="align-self: flex-start; font-weight: 800; font-size: 14px; background: #FFFFFF; border: 2px solid #BDE9E4; border-radius: 999px; padding: 6px 14px; color: #0E6E66">Pilot · invite only</span>
@@ -108,7 +108,7 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 </div>
 
 <div id="ndApp" hidden style="display: flex; flex-direction: column; gap: 18px">
-<div class="nd-row" style="justify-content: space-between"><h2 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 30px">Your NeuroDough</h2><span id="ndLeft" class="nd-small"></span></div>
+<div class="nd-row" style="justify-content: space-between"><h2 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 30px">Your NeuroDough</h2><span class="nd-row"><span id="ndLeft" class="nd-small"></span><button id="ndHow" type="button" hidden style="font: 800 14px Nunito, sans-serif; background: none; border: 0; color: #0E6E66; text-decoration: underline; cursor: pointer; padding: 6px 0">How NeuroDough works</button></span></div>
 
 <div id="ndGames" hidden style="display: flex; flex-direction: column; gap: 14px"></div>
 
@@ -188,8 +188,10 @@ function showForm(){
   $('ndText').placeholder=plan&&changeMode?'For example: no voice, and use farm animals instead of zoo animals':opts?'Anything to add or explain...':'Type your answer...';
   $('ndSend').textContent=plan&&changeMode?'Send changes':'Send';
 }
+function intro(show){$('ndHero').hidden=!show;$('how').hidden=!show;$('ndHow').hidden=show}
 function render(){
   $('ndGate').hidden=true;$('ndApp').hidden=false;
+  intro(!st.games.length);
   $('ndLeft').textContent='This month: '+st.left.builds+' new games · '+st.left.tweaks+' changes left';
   $('ndChat').textContent='';msg('assistant',GREETING);
   let last=-1,ver=0;st.messages.forEach((m,i)=>{if(m.plan)last=i});
@@ -264,7 +266,8 @@ async function build(kind,body){
   else{if(st)render();$('ndErr').textContent=error}
 }
 $('ndNew').onclick=async()=>{if(busy)return;changeMode=false;const d=await post('restart');if(d.error){$('ndErr').textContent=d.error;return}st=d;render();$('ndText').focus()};
-$('ndOut').onclick=()=>{try{localStorage.removeItem('nd-code')}catch(e){}code='';st=null;$('ndApp').hidden=true;$('ndGate').hidden=false;$('ndCode').value='';$('ndConsent').checked=false};
+$('ndHow').onclick=()=>{intro(true);$('how').scrollIntoView({behavior:'smooth',block:'start'})};
+$('ndOut').onclick=()=>{intro(true);try{localStorage.removeItem('nd-code')}catch(e){}code='';st=null;$('ndApp').hidden=true;$('ndGate').hidden=false;$('ndCode').value='';$('ndConsent').checked=false};
 $('ndDel').onclick=()=>{$('ndDelYes').hidden=false;$('ndDel').hidden=true;setTimeout(()=>{$('ndDelYes').hidden=true;$('ndDel').hidden=false},8000)};
 $('ndDelYes').onclick=async()=>{const d=await post('delete');if(d.error){$('ndErr').textContent=d.error;return}$('ndOut').click();$('ndGateErr').textContent='Everything has been deleted.'};
 addEventListener('message',e=>{
