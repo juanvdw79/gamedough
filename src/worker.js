@@ -10,6 +10,7 @@ export { GameHub };
 const MODEL = 'claude-sonnet-5-5';
 const API = 'https://api.anthropic.com/v1/messages';
 const LIMITS = { builds: 1, tweaks: 5, msgs: 40 }; // per family, per calendar month
+const TRADE = { tweaks: 2, games: 1 }; // a family may swap 2 changes for 1 extra game a month
 const TTL = 60 * 60 * 24 * 365; // data is deleted after a year without use
 const MAX_HTML = 400000;
 
@@ -23,7 +24,8 @@ async function loadFam(env, code) {
   const raw = await env.ND.get('fam:' + code);
   const f = raw ? JSON.parse(raw) : { v: 1, created: Date.now(), consented: false, messages: [], plan: null, planOk: false, games: [], usage: {} };
   const m = monthKey();
-  if (f.usage.m !== m) f.usage = { m, builds: 0, tweaks: 0, msgs: 0 };
+  if (f.usage.m !== m) f.usage = { m, builds: 0, tweaks: 0, msgs: 0, traded: 0 };
+  if (!f.usage.traded) f.usage.traded = 0;
   return f;
 }
 const saveFam = (env, code, f) => env.ND.put('fam:' + code, JSON.stringify(f), { expirationTtl: TTL });
@@ -32,10 +34,12 @@ function state(f) {
     consented: f.consented, plan: f.plan, planOk: f.planOk,
     messages: f.messages.map(m => m.role === 'assistant' ? { role: m.role, text: visible(m.content), plan: planOf(m.content), options: optionsOf(m.content) } : { role: m.role, text: m.content }),
     games: f.games.map(g => ({ gid: g.gid, title: g.title, updated: g.updated })),
-    left: { builds: LIMITS.builds - f.usage.builds, tweaks: LIMITS.tweaks - f.usage.tweaks, msgs: LIMITS.msgs - f.usage.msgs },
+    left: { builds: Math.max(0, LIMITS.builds - f.usage.builds), tweaks: Math.max(0, LIMITS.tweaks - f.usage.tweaks), msgs: Math.max(0, LIMITS.msgs - f.usage.msgs) },
+    canTrade: canTrade(f), trade: TRADE.tweaks,
     busy: !!(f.busy && Date.now() - f.busy < 6 * 60 * 1000),
   };
 }
+const canTrade = f => f.usage.builds >= LIMITS.builds && f.usage.traded < TRADE.games && LIMITS.tweaks - f.usage.tweaks >= TRADE.tweaks;
 const visible = t => String(t).replace(/<plan>[\s\S]*?<\/plan>/g, '').replace(/<options>[\s\S]*?<\/options>/g, '').trim();
 const optionsOf = t => { const m = String(t).match(/<options>([\s\S]*?)<\/options>/); if (!m) return null; const o = m[1].split(/\n|\|/).map(x => x.replace(/^[\s\-*•\d.)]+/, '').trim().slice(0, 80)).filter(Boolean).slice(0, 8); return o.length ? o : null; };
 const planOf = t => { const m = String(t).match(/<plan>([\s\S]*?)<\/plan>/); return m ? m[1].trim() : null; };
@@ -98,6 +102,51 @@ const TWEAK = BUILDER + `
 
 You are now CHANGING an existing game. You get the current HTML and the parent's change request. Apply the change carefully, keep everything else working the same, and still follow every rule above. If a request conflicts with the rules (for example a copyrighted character or something scary), make the closest safe change instead. Output the COMPLETE updated HTML document only.`;
 
+// Cheaper changes: Claude sends back only the parts to change, not the whole game.
+const TWEAK_EDIT = BUILDER + `
+
+You are now CHANGING an existing game. You get the current HTML and the parent's change request. Apply the change carefully, keep everything else working the same, and still follow every rule above. If a request conflicts with the rules (for example a copyrighted character or something scary), make the closest safe change instead.
+
+Do NOT send the whole game back. Send only edit blocks, in this exact format, one after another:
+
+<<<<<<< FIND
+(exact lines copied from the current HTML)
+=======
+(the new lines that replace them)
+>>>>>>> END
+
+Rules for edit blocks:
+- The FIND text must be copied character for character from the current HTML, including spaces, and must appear only once in it. Include a few lines of surrounding code if needed to make it unique, but keep each block short.
+- Blocks must not overlap. List them in the order they appear in the file.
+- To add new code, FIND a nearby line and replace it with that line plus the new code.
+- Check that the edited game still runs: every name you use must exist, and every bracket must close.
+- Output nothing except the edit blocks: no explanation, no code fences.
+- Only if the change truly rewrites most of the game, output the COMPLETE updated HTML document instead of edit blocks.`;
+
+function applyEdits(orig, text) {
+  const t = text.replace(/^```[a-z]*\s*/i, '').replace(/```\s*$/, '');
+  if (/<html[\s>]/i.test(t) && /<\/html>/i.test(t) && !t.includes('<<<<<<< FIND')) { const h = extractHtml(t); return h ? { html: h } : { why: 'edit_full_bad' }; }
+  const re = /<<<<<<< FIND\r?\n([\s\S]*?)\r?\n=======\r?\n([\s\S]*?)\r?\n?>>>>>>> END/g;
+  let doc = orig, m, n = 0;
+  while ((m = re.exec(t))) {
+    const find = m[1], rep = m[2];
+    if (!find.trim()) return { why: 'edit_empty' };
+    let a = doc.indexOf(find), len = find.length;
+    if (a >= 0 && doc.indexOf(find, a + 1) >= 0) return { why: 'edit_ambiguous' };
+    if (a < 0) { // forgive differences in indentation and trailing spaces
+      const lines = find.split('\n').map(l => l.trim()).filter(Boolean);
+      const rx = new RegExp(lines.map(l => l.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[ \\t]*\\r?\\n[ \\t]*'), 'g');
+      const hits = [...doc.matchAll(rx)];
+      if (hits.length !== 1) return { why: hits.length ? 'edit_ambiguous' : 'edit_nomatch' };
+      a = hits[0].index; len = hits[0][0].length;
+    }
+    doc = doc.slice(0, a) + rep + doc.slice(a + len); n++;
+  }
+  if (!n) return { why: 'edit_none' };
+  const h = extractHtml(doc);
+  return h ? { html: h, edits: n } : { why: 'edit_broke_html' };
+}
+
 async function claude(env, body) {
   return fetch(API, { method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify(body) });
 }
@@ -136,8 +185,14 @@ async function readClaude(r, onText) {
   return { text, stop, error };
 }
 
+const fullHtml = (text, stop) => {
+  const html = extractHtml(text.replace(/^```[a-z]*\s*/i, '').replace(/```\s*$/, ''));
+  if (html) return { html };
+  return { why: stop === 'max_tokens' ? 'too_long' : (text.length < 500 ? 'too_short' : (/<\/html>/i.test(text) ? 'bad_html' : 'no_end')) };
+};
+
 // Streams progress lines (NDJSON) to the browser while Claude writes the game.
-function streamGame(env, ctx, system, messages, onDone, onFail) {
+function streamGame(env, ctx, attempts, onDone, onFail) {
   const { readable, writable } = new TransformStream();
   const w = writable.getWriter(), enc = new TextEncoder();
   const send = o => w.write(enc.encode(JSON.stringify(o) + '\n')).catch(() => {});
@@ -146,9 +201,13 @@ function streamGame(env, ctx, system, messages, onDone, onFail) {
     const progress = async n => { total = base + n; if (total - last > 1500) { last = total; await send({ p: total }); } };
     try {
       await send({ p: 0 });
+      let html = null, mode = '';
+      for (let at = 0; at < attempts.length && !html; at++) {
+      const { system, messages, max_tokens, finish, name } = attempts[at];
+      base = 0; last = 0;
       let msgs = messages, text = '', stop = null;
       for (let part = 0; part < 2; part++) {
-        const r = await claude(env, { model: MODEL, max_tokens: 64000, system, messages: msgs, stream: true });
+        const r = await claude(env, { model: MODEL, max_tokens: max_tokens || 64000, system, messages: msgs, stream: true });
         if (!r.ok) {
           why = 'http_' + r.status; console.log(JSON.stringify({ nd: 'build', why, body: (await r.text()).slice(0, 300) }));
           await send({ error: r.status === 429 || r.status === 529 ? 'The game builder is very busy. Please try again in a minute. This try was not counted.' : 'The game builder could not start. Please try again. This try was not counted.', why });
@@ -159,18 +218,21 @@ function streamGame(env, ctx, system, messages, onDone, onFail) {
         text += res.text; stop = res.stop; base = text.length;
         if (stop !== 'max_tokens') break;
         // Ran out of room: ask Claude to carry on from exactly where it stopped.
-        msgs = messages.concat([{ role: 'assistant', content: text }, { role: 'user', content: 'You ran out of space. Continue the HTML exactly from the character where you stopped. Output only the remaining HTML, with no repetition and no explanation.' }]);
+        msgs = messages.concat([{ role: 'assistant', content: text }, { role: 'user', content: 'You ran out of space. Continue exactly from the character where you stopped. Output only the rest, with no repetition and no explanation.' }]);
       }
-      const html = extractHtml(text.replace(/^```[a-z]*\s*/i, '').replace(/```\s*$/, ''));
+      const out = finish(text, stop);
+      if (out.html) { html = out.html; mode = name; break; }
+      why = out.why;
+      console.log(JSON.stringify({ nd: 'build', attempt: name, why, stop, len: text.length, head: text.slice(0, 120), tail: text.slice(-120) }));
+      if (at + 1 < attempts.length) await send({ p: 0, retry: true });
+      }
       if (!html) {
-        why = stop === 'max_tokens' ? 'too_long' : (text.length < 500 ? 'too_short' : (/<\/html>/i.test(text) ? 'bad_html' : 'no_end'));
-        console.log(JSON.stringify({ nd: 'build', why, stop, len: text.length, head: text.slice(0, 120), tail: text.slice(-120) }));
         await send({ error: "The game didn't come out right. Please try again. This try was not counted.", why });
         return;
       }
       const result = await onDone(html);
       ok = true;
-      console.log(JSON.stringify({ nd: 'build', why: 'ok', len: html.length }));
+      console.log(JSON.stringify({ nd: 'build', why: 'ok', mode, len: html.length }));
       await send(Object.assign({ done: true }, result));
     } catch (e) {
       console.log(JSON.stringify({ nd: 'build', why: 'exception', msg: String(e && e.message || e).slice(0, 300) }));
@@ -225,12 +287,15 @@ async function api(path, req, env, ctx) {
 
   if (path === 'build' || path === 'tweak') {
     if (f.busy && Date.now() - f.busy < 6 * 60 * 1000) return json({ error: 'A game is already being built. Please wait for it to finish.' }, 409);
-    let system, messages, game = null;
+    let attempts, game = null, isTrade = false;
     if (path === 'build') {
       if (!f.plan || !f.planOk) return json({ error: 'Approve a game plan first.' }, 400);
-      if (f.usage.builds >= LIMITS.builds) return json({ error: "You've used this month's new game. You can still make changes to your games." }, 429);
-      system = BUILDER;
-      messages = [{ role: 'user', content: 'Here is the approved game plan. Build the game.\n\n' + f.plan }];
+      if (f.usage.builds >= LIMITS.builds) {
+        if (body.trade === true && canTrade(f)) isTrade = true;
+        else if (canTrade(f)) return json({ error: "You've used this month's new game. You can swap " + TRADE.tweaks + " changes for a 2nd game." }, 429);
+        else return json({ error: "You've used this month's new games. You can still make changes to your games." }, 429);
+      }
+      attempts = [{ name: 'build', system: BUILDER, messages: [{ role: 'user', content: 'Here is the approved game plan. Build the game.\n\n' + f.plan }], finish: fullHtml }];
     } else {
       const change = String(body.text || '').trim().slice(0, 1000);
       game = f.games.find(g => g.gid === body.gid);
@@ -239,15 +304,18 @@ async function api(path, req, env, ctx) {
       if (f.usage.tweaks >= LIMITS.tweaks) return json({ error: "You've used this month's changes. They reset next month." }, 429);
       const html = await env.ND.get('html:' + game.gid);
       if (!html) return json({ error: "That game wasn't found." }, 404);
-      system = TWEAK;
-      messages = [{ role: 'user', content: 'The approved plan this game was built from:\n' + (game.plan || f.plan || '') + '\n\nThe current game HTML:\n' + html + '\n\nThe parent asks for this change:\n' + change }];
+      const content = 'The approved plan this game was built from:\n' + (game.plan || f.plan || '') + '\n\nThe current game HTML:\n' + html + '\n\nThe parent asks for this change:\n' + change;
+      attempts = [
+        { name: 'edit', system: TWEAK_EDIT, messages: [{ role: 'user', content }], max_tokens: 24000, finish: text => applyEdits(html, text) },
+        { name: 'rewrite', system: TWEAK, messages: [{ role: 'user', content }], finish: fullHtml }, // backup if the edits don't fit
+      ];
     }
     f.busy = Date.now(); await saveFam(env, code, f);
     const isBuild = path === 'build';
-    return streamGame(env, ctx, system, messages, async html => {
+    return streamGame(env, ctx, attempts, async html => {
       const g = await loadFam(env, code);
       let gid;
-      if (isBuild) { gid = rid(); g.games.unshift({ gid, title: titleOf(html, 'My game'), plan: f.plan, created: Date.now(), updated: Date.now() }); g.usage.builds++; }
+      if (isBuild) { gid = rid(); g.games.unshift({ gid, title: titleOf(html, 'My game'), plan: f.plan, created: Date.now(), updated: Date.now() }); if (isTrade) { g.usage.tweaks += TRADE.tweaks; g.usage.traded++; } else g.usage.builds++; }
       else { gid = game.gid; const it = g.games.find(x => x.gid === gid); if (it) { it.updated = Date.now(); it.title = titleOf(html, it.title); } g.usage.tweaks++; }
       await env.ND.put('html:' + gid, html, { expirationTtl: TTL });
       g.busy = 0; await saveFam(env, code, g);
@@ -422,7 +490,7 @@ async function bapi(path, req, env, ctx) {
       messages = [{ role: 'user', content: 'The original idea:\n' + (game.idea || '') + '\n\nThe current game HTML:\n' + html + '\n\nThe child asks for this change:\n' + sc.text }];
     }
     f.busy = Date.now(); await saveB(env, code, f);
-    return streamGame(env, ctx, system, messages, async html => {
+    return streamGame(env, ctx, [{ name: isBuild ? 'kids_build' : 'kids_rewrite', system, messages, finish: fullHtml }], async html => {
       const g = await loadB(env, code);
       let gid;
       if (isBuild) { gid = rid(); g.games.unshift({ gid, title: titleOf(html, 'My game'), idea: sc.text, created: Date.now(), updated: Date.now(), gallery: 'none' }); g.usage.builds++; }
