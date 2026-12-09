@@ -9,11 +9,11 @@
     "binding": "ASSETS",
     "not_found_handling": "404-page",
     // Send NeuroDough game pages and the API straight to src/worker.js.
-    "run_worker_first": ["/nd/*", "/api/*"]
+    "run_worker_first": ["/nd/*", "/g/*", "/api/*"]
   },
   // Storage for NeuroDough families and games. Cloudflare creates it on the first deploy.
   "kv_namespaces": [
     { "binding": "ND" }
   ]
-  // Secrets are set in the Cloudflare dashboard, never here: ANTHROPIC_API_KEY and ND_CODES.
+  // Secrets are set in the Cloudflare dashboard, never here: ANTHROPIC_API_KEY, ND_CODES, BUILD_CODES and ADMIN_KEY.
 }

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Game builder (coming soon) | GameDough</title>
-<meta name="description" content="The GameDough game builder is coming soon.">
+<title>Game builder | GameDough</title>
+<meta name="description" content="Describe a game, then squish and shape it into a real game.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
@@ -33,8 +33,199 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 </nav>
 </header>
 <main style="flex: 1 1 auto">
-<section style="background: #FFE9DF"><div style="max-width: 1200px; margin: 0 auto; padding: 48px 24px; display: flex; flex-direction: column; gap: 12px"><h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 52px; line-height: 1.05">The game builder is coming soon</h1><p style="margin: 0; font-size: 18px; max-width: 40em; line-height: 1.5">Soon you will be able to describe a game idea and squish and shape it into a real game in 10 prompts or less. We are building it carefully so it is safe and fun for kids.</p></div></section>
-<section style="max-width: 900px; margin: 0 auto; padding: 40px 24px 56px; display: flex; flex-direction: column; gap: 18px"><div style="background: #FFFFFF; border: 2px solid #F1E9DD; border-radius: 22px; padding: 24px; display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 26px">What it will do</h2><p style="margin: 0; font-size: 17px; line-height: 1.55">Type an idea like "a cat who bounces on clouds to catch falling fish" and the builder turns it into a playable game. Keep shaping it with more prompts, then share it with friends by private link.</p></div><div style="background: #FFFFFF; border: 2px solid #F1E9DD; border-radius: 22px; padding: 24px; display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 26px">Built for kids, with parents in charge</h2><p style="margin: 0; font-size: 17px; line-height: 1.55">Every idea and every finished game will be checked for unsafe content, and every built game will be labelled Made with AI. Kids under 13 will need a parent's OK to make an account.</p></div><div style="background: #FFFFFF; border: 2px solid #F1E9DD; border-radius: 22px; padding: 24px; display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 26px">In the meantime</h2><p style="margin: 0; font-size: 17px; line-height: 1.55">All our games are free to play right now, no sign-up needed. <a href="/games/" style="font-weight: 800">Play a game</a></p></div></section>
+<style>
+.nd-wrap{max-width:1100px;margin:0 auto;padding:0 24px}
+.nd-card{background:#FFFFFF;border:2px solid #F1E9DD;border-radius:22px;padding:24px}
+.nd-btn{font:800 16px Nunito,system-ui,sans-serif;min-height:48px;padding:10px 22px;border-radius:999px;border:2px solid #1E1B3A;background:#1E1B3A;color:#FFFDF8;cursor:pointer}
+.nd-btn.alt{background:#FFFFFF;color:#1E1B3A}
+.nd-btn.warm{background:#FF7A59;border-color:#FF7A59;color:#1E1B3A}
+.nd-btn:disabled{opacity:.5;cursor:default}
+.nd-in{font:600 17px Nunito,system-ui,sans-serif;border:2px solid #E2D6C5;border-radius:14px;padding:12px 14px;background:#FFFDF8;color:#1E1B3A;width:100%}
+.nd-in:focus-visible{outline:3px solid #19B3A6;outline-offset:1px}
+.nd-chat{display:flex;flex-direction:column;gap:10px;padding:4px}
+.nd-pcard{display:flex;flex-direction:column;gap:10px;margin:6px 0}
+.nd-pcard.old{opacity:.6}
+.nd-pcard h3{margin:0;font-family:Fredoka,sans-serif;font-size:22px}
+.nd-opts{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 6px;padding:0;border:0}
+.nd-opt{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 16px 8px 12px;border:2px solid #BDE9E4;border-radius:999px;background:#FFFFFF;font-weight:700;font-size:16px;cursor:pointer}
+.nd-opt input{width:22px;height:22px;accent-color:#19B3A6;margin:0}
+.nd-opt:has(input:checked){background:#E6F7F5;border-color:#19B3A6}
+.nd-oldopts{font-size:14px;color:#5A5670;margin:-4px 0 4px 6px}
+.nd-tag{font-size:13px;font-weight:800;border-radius:999px;padding:3px 10px;background:#F1E9DD;color:#5A5670;margin-left:8px;vertical-align:middle}
+.nd-msg{max-width:80%;padding:12px 16px;border-radius:18px;font-size:16px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.nd-msg.ai{background:#E6F7F5;align-self:flex-start;border-bottom-left-radius:6px}
+.nd-msg.me{background:#FFE9DF;align-self:flex-end;border-bottom-right-radius:6px}
+.nd-plan{background:#FFF6D6;border:2px solid #F4D57A;border-radius:18px;padding:18px 20px;white-space:pre-wrap;font-size:16px;line-height:1.55}
+.nd-err{color:#B3261E;font-weight:800;margin:0}
+.nd-bar{height:16px;background:#F1E9DD;border-radius:999px;overflow:hidden}
+.nd-bar>div{height:100%;width:0;background:#19B3A6;border-radius:999px;transition:width .6s}
+.nd-frame{width:100%;aspect-ratio:16/10;border:0;border-radius:16px;background:#1E1B3A;display:block}
+.nd-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.nd-small{font-size:14px;color:#5A5670;margin:0}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){.nd-bar>div{transition:none}}
+</style><section id="bHero" style="background: #FFE9DF">
+<div class="nd-wrap" style="padding-top: 48px; padding-bottom: 44px; display: flex; flex-direction: column; gap: 14px">
+<span style="align-self: flex-start; font-weight: 800; font-size: 14px; background: #FFFFFF; border: 2px solid #F6C9B8; border-radius: 999px; padding: 6px 14px; color: #B2452A">Pilot · invite only</span>
+<h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 56px; line-height: 1.02">Game builder</h1>
+<p style="margin: 0; font-size: 19px; line-height: 1.5; max-width: 38em">Describe a game, then squish and shape it until it's just right. Each month you can make 3 new games and ask for 15 changes. Send your favourites to the <a href="/gallery/" style="font-weight: 800">gallery</a> for everyone to play.</p>
+</div>
+</section>
+
+<section class="nd-wrap" style="padding-top: 32px; padding-bottom: 24px">
+<div class="nd-card" style="border-width: 3px; border-color: #1E1B3A; box-shadow: 0 6px 0 #1E1B3A; display: flex; flex-direction: column; gap: 16px">
+
+<div id="bGate" style="display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 30px">Grown-ups: start here</h2>
+<label for="bCode" style="font-weight: 800">Access code</label>
+<input id="bCode" class="nd-in" autocomplete="off" spellcheck="false" placeholder="GD00-0000-00" style="max-width: 320px; text-transform: uppercase; letter-spacing: .08em">
+<label style="display: flex; gap: 12px; align-items: flex-start; font-size: 16px; line-height: 1.5; max-width: 48em"><input type="checkbox" id="bConsent" style="width: 24px; height: 24px; flex: none; accent-color: #19B3A6; margin-top: 2px"><span>I am the parent or guardian, and my child may use the game builder. I understand that what my child types is checked for safety and sent to our AI provider, Anthropic, to make games; that games stay private unless my child sends one to the gallery, where GameDough checks it before anyone else can see it; and that I can delete everything at any time. See the <a href="/privacy/">privacy notice</a>.</span></label>
+<div class="nd-row"><button id="bStart" class="nd-btn" type="button">Start building</button><p id="bGateErr" class="nd-err" role="alert"></p></div>
+<p class="nd-small">No code yet? The game builder is in a small pilot. Email <a href="mailto:hello@gamedough.ca">hello@gamedough.ca</a> to ask about joining.</p>
+</div>
+
+<div id="bApp" hidden style="display: flex; flex-direction: column; gap: 18px">
+<div class="nd-row" style="justify-content: space-between"><h2 id="bHi" style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 30px">Hi!</h2><span id="bLeft" class="nd-small"></span></div>
+
+<form id="bIdea" style="display: flex; flex-direction: column; gap: 12px; background: #FFFDF8; border: 2px solid #F1E9DD; border-radius: 20px; padding: 18px">
+<label for="bText" style="font-weight: 800; font-size: 18px">What game do you want to make?</label>
+<textarea id="bText" class="nd-in" rows="3" maxlength="600" placeholder="A cat who bounces on clouds to catch falling fish"></textarea>
+<div class="nd-row" id="bChips"></div>
+<div class="nd-row"><button id="bGo" class="nd-btn warm" type="submit" style="font-family: Fredoka, sans-serif; font-weight: 600; font-size: 20px">Shape it!</button><span class="nd-small">Please don't type your name or anything about where you live.</span></div>
+</form>
+<p id="bNoBuilds" class="nd-small" hidden>You've made all 3 games for this month. You can still change your games below!</p>
+
+<p id="bReply" hidden style="margin: 0; padding: 14px 18px; border-radius: 18px; font-size: 17px; line-height: 1.5"></p>
+<div id="ndBuild" hidden style="display: flex; flex-direction: column; gap: 8px">
+<p id="ndBuildMsg" style="margin: 0; font-weight: 800">Mixing the dough...</p>
+<div class="nd-bar"><div id="ndBarFill"></div></div>
+<p class="nd-small">This usually takes 2 to 4 minutes. Please keep this page open.</p>
+</div>
+<p id="bErr" class="nd-err" role="alert"></p>
+<div id="bGames" style="display: flex; flex-direction: column; gap: 14px"></div>
+
+<div class="nd-row" style="border-top: 2px solid #F6EFE5; padding-top: 14px; justify-content: space-between">
+<button id="bOut" class="nd-btn alt" type="button">Sign out on this device</button>
+<div class="nd-row"><button id="bDel" class="nd-btn alt" type="button" style="border-color: #B3261E; color: #B3261E">Delete everything</button><button id="bDelYes" class="nd-btn" type="button" hidden style="background: #B3261E; border-color: #B3261E">Yes, delete all games</button></div>
+</div>
+</div>
+
+</div>
+</section>
+
+<section class="nd-wrap" style="padding-top: 16px; padding-bottom: 56px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px">
+<div class="nd-card" style="background: #FFF6EE"><h3 style="margin: 0 0 6px; font-family: Fredoka, sans-serif; font-size: 22px">Safe by design</h3><p style="margin: 0; line-height: 1.5">Every idea and change is checked before a game is made. Unsuitable ideas get a friendly "let's try something else", and famous characters become our own.</p></div>
+<div class="nd-card" style="background: #FFF6EE"><h3 style="margin: 0 0 6px; font-family: Fredoka, sans-serif; font-size: 22px">Private until you share</h3><p style="margin: 0; line-height: 1.5">Games stay private. Share one with a friend by link, or send it to the gallery, where a grown-up at GameDough checks it first.</p></div>
+<div class="nd-card" style="background: #FFF6EE"><h3 style="margin: 0 0 6px; font-family: Fredoka, sans-serif; font-size: 22px">Made with AI</h3><p style="margin: 0; line-height: 1.5">Games are built by an AI system, so sometimes they come out a bit wonky. Use "Change it" or "Fix it for me" to shape them up.</p></div>
+</section>
+
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+let code='',st=null,busy=false;
+try{code=localStorage.getItem('gd-build-code')||''}catch(e){}
+const CHIPS=['Space race','Haunted maze','Pizza delivery','Dino dash','Underwater treasure hunt','Robot pet care'];
+CHIPS.forEach(c=>{const b=document.createElement('button');b.type='button';b.className='nd-btn alt';b.style.cssText='min-height:44px;padding:8px 14px;font-size:14px;border-color:#F1E9DD';b.textContent=c;b.onclick=()=>{$('bText').value=c;$('bText').focus()};$('bChips').appendChild(b)});
+async function post(path,body){
+  const r=await fetch('/api/build/'+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({code},body||{}))});
+  let d={};try{d=await r.json()}catch(e){d={error:'Something went wrong. Please try again.'}}
+  if(!r.ok&&!d.error)d.error='Something went wrong. Please try again.';return d;
+}
+function say(text,bad){const p=$('bReply');p.hidden=!text;p.textContent=text||'';p.style.background=bad?'#FFF0EE':'#E6F7F5';p.style.border='2px solid '+(bad?'#F3B4AC':'#BDE9E4')}
+const STATUS={none:'',pending:'Waiting for a grown-up at GameDough to check it for the gallery.',approved:'In the gallery! Everyone can play it.',rejected:'Not accepted for the gallery this time. Try changing it and sending it again.'};
+function render(){
+  $('bGate').hidden=true;$('bApp').hidden=false;
+  $('bHi').textContent='Hi, '+st.maker+'!';
+  $('bLeft').textContent='This month: '+st.left.builds+' new games · '+st.left.tweaks+' changes left';
+  $('bIdea').hidden=st.left.builds<=0;$('bNoBuilds').hidden=st.left.builds>0;$('bGo').disabled=busy;
+  const box=$('bGames');box.textContent='';
+  if(st.games.length){const h=document.createElement('h3');h.style.cssText='margin:0;font-family:Fredoka,sans-serif;font-size:24px';h.textContent='Your games';box.appendChild(h)}
+  st.games.forEach((g,i)=>{
+    const c=document.createElement('div');c.className='nd-card';c.style.cssText='display:flex;flex-direction:column;gap:12px;background:#FFFDF8';c.dataset.gid=g.gid;
+    const t=document.createElement('div');t.className='nd-row';t.style.justifyContent='space-between';
+    const n=document.createElement('strong');n.style.cssText='font-family:Fredoka,sans-serif;font-size:22px;font-weight:600';n.textContent=g.title;
+    const a=document.createElement('a');a.href='/g/'+g.gid;a.target='_blank';a.rel='noopener';a.className='nd-btn warm';a.style.textDecoration='none';a.textContent='Play full screen';
+    t.append(n,a);c.appendChild(t);
+    const mkFrame=()=>{const f=document.createElement('iframe');f.className='nd-frame';f.title='Preview of '+g.title;f.setAttribute('sandbox','allow-scripts allow-pointer-lock');f.src='/g/'+g.gid+'?v='+g.updated;return f};
+    if(i===0)c.appendChild(mkFrame());else{const b=document.createElement('button');b.className='nd-btn alt';b.type='button';b.textContent='Show preview';b.onclick=()=>b.replaceWith(mkFrame());c.appendChild(b)}
+    const eb=document.createElement('div');eb.className='nd-bug';eb.hidden=true;eb.style.cssText='background:#FFF0EE;border:2px solid #F3B4AC;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:10px';c.appendChild(eb);
+    const row=document.createElement('div');row.className='nd-row';
+    const share=document.createElement('button');share.type='button';share.className='nd-btn alt';share.textContent='Copy share link';
+    share.onclick=async()=>{const u=location.origin+'/g/'+g.gid;try{await navigator.clipboard.writeText(u);share.textContent='Link copied!'}catch(e){prompt0(u)}setTimeout(()=>share.textContent='Copy share link',2500)};
+    row.appendChild(share);
+    const gs=g.gallery||'none';
+    const gb=document.createElement('button');gb.type='button';gb.className='nd-btn alt';
+    if(gs==='none'||gs==='rejected'){gb.textContent=gs==='rejected'?'Send to the gallery again':'Send to the gallery';gb.onclick=()=>act('submit',g.gid)}
+    else{gb.textContent=gs==='approved'?'Take it out of the gallery':'Take it back';gb.onclick=()=>act('unsubmit',g.gid)}
+    row.appendChild(gb);
+    const rm=document.createElement('button');rm.type='button';rm.className='nd-btn alt';rm.style.cssText='border-color:#B3261E;color:#B3261E';rm.textContent='Remove';
+    rm.onclick=()=>{if(rm.dataset.sure){act('remove',g.gid)}else{rm.dataset.sure='1';rm.textContent='Tap again to remove';setTimeout(()=>{rm.dataset.sure='';rm.textContent='Remove'},5000)}};
+    row.appendChild(rm);c.appendChild(row);
+    if(STATUS[gs]){const s=document.createElement('p');s.className='nd-small';s.style.fontWeight='800';s.textContent=STATUS[gs];if(gs==='approved'){const l=document.createElement('a');l.href='/gallery/';l.textContent=' See the gallery';s.appendChild(l)}c.appendChild(s)}
+    const fm=document.createElement('form');fm.className='nd-row';fm.style.alignItems='flex-end';
+    const lab=document.createElement('label');lab.style.cssText='flex:1 1 320px;display:flex;flex-direction:column;gap:6px;font-weight:800';lab.textContent='Change it';
+    const ta=document.createElement('textarea');ta.className='nd-in';ta.rows=2;ta.maxLength=600;ta.placeholder='For example: make the cat jump higher and add rainbow fish';lab.appendChild(ta);
+    const sb=document.createElement('button');sb.className='nd-btn';sb.type='submit';sb.textContent='Change it';sb.disabled=busy||st.left.tweaks<=0;
+    fm.append(lab,sb);fm.onsubmit=e=>{e.preventDefault();const v=ta.value.trim();if(v)make('tweak',{gid:g.gid,text:v})};
+    c.appendChild(fm);box.appendChild(c);
+  });
+}
+function prompt0(u){const i=document.createElement('input');i.value=u;i.className='nd-in';document.body.appendChild(i);i.select();try{document.execCommand('copy')}catch(e){}i.remove()}
+async function act(path,gid){if(busy)return;$('bErr').textContent='';const d=await post(path,{gid});if(d.error){$('bErr').textContent=d.error;return}st=d;render()}
+async function start(withConsent){
+  $('bGateErr').textContent='';$('bStart').disabled=true;
+  const d=await post('start',withConsent?{consent:true}:{});
+  $('bStart').disabled=false;
+  if(d.error){$('bGateErr').textContent=d.error;$('bGate').hidden=false;$('bApp').hidden=true;return}
+  st=d;try{localStorage.setItem('gd-build-code',code)}catch(e){}render();if(st.busy)$('bErr').textContent='A game is still being made. Refresh this page in a minute or two.';
+}
+$('bStart').onclick=()=>{code=$('bCode').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(!code){$('bGateErr').textContent='Enter the access code.';return}
+  if(!$('bConsent').checked){$('bGateErr').textContent='Please tick the box to continue.';return}start(true)};
+$('bCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('bStart').click()}});
+$('bIdea').onsubmit=e=>{e.preventDefault();const v=$('bText').value.trim();if(v.length<3){$('bErr').textContent='Tell us your game idea first.';return}make('build',{text:v})};
+const FUN=['Mixing the dough...','Rolling out the levels...','Shaping the characters...','Adding the sprinkles...','Tuning the sounds...','Testing the bounce...','Almost out of the oven...'];
+async function make(kind,body){
+  if(busy)return;busy=true;$('bErr').textContent='';say('');$('ndBuild').hidden=false;$('ndBuild').scrollIntoView({behavior:'smooth',block:'center'});
+  document.querySelectorAll('#bApp button,#bApp textarea').forEach(b=>b.disabled=true);
+  let fi=0;$('ndBuildMsg').textContent='Checking your idea...';$('ndBarFill').style.width='2%';
+  const tick=setInterval(()=>{fi=(fi+1)%FUN.length;$('ndBuildMsg').textContent=kind==='tweak'?'Reshaping your game...':FUN[fi]},4000);
+  let result=null,error='',blocked='';
+  try{
+    const r=await fetch('/api/build/'+kind,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({code},body))});
+    const ct=r.headers.get('content-type')||'';
+    if(ct.includes('application/json')){const d=await r.json().catch(()=>({}));if(d.blocked)blocked=d.reply||"Let's try a different idea!";else error=d.error||'Something went wrong. Please try again.'}
+    else{const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+      for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
+        while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);if(!line.trim())continue;let o;try{o=JSON.parse(line)}catch(e){continue}
+          if(typeof o.p==='number')$('ndBarFill').style.width=Math.min(95,4+o.p/260)+'%';
+          if(o.error)error=o.error+(o.why?' (Reason: '+String(o.why).slice(0,30)+')':'');if(o.done)result=o}}
+      if(!result&&!error)error='The connection dropped. Refresh the page to check if your game finished.'}
+  }catch(e){error='The connection dropped. Refresh the page to check if your game finished.'}
+  clearInterval(tick);busy=false;$('ndBuild').hidden=true;
+  document.querySelectorAll('#bApp button,#bApp textarea').forEach(b=>b.disabled=false);
+  if(result){st=result;if(kind==='build')$('bText').value='';render();say(result.reply||'Your game is ready!');$('bGames').scrollIntoView({behavior:'smooth',block:'start'})}
+  else{if(st)render();if(blocked)say(blocked,true);else $('bErr').textContent=error}
+}
+$('bOut').onclick=()=>{try{localStorage.removeItem('gd-build-code')}catch(e){}code='';st=null;$('bApp').hidden=true;$('bGate').hidden=false;$('bCode').value='';$('bConsent').checked=false;say('')};
+$('bDel').onclick=()=>{$('bDelYes').hidden=false;$('bDel').hidden=true;setTimeout(()=>{$('bDelYes').hidden=true;$('bDel').hidden=false},8000)};
+$('bDelYes').onclick=async()=>{const d=await post('delete');if(d.error){$('bErr').textContent=d.error;return}$('bOut').click();$('bGateErr').textContent='Everything has been deleted.'};
+addEventListener('message',e=>{
+  const d=e.data;if(!d||d.nd!=='error'||busy||!st)return;
+  const fr=[...document.querySelectorAll('iframe.nd-frame')].find(f=>f.contentWindow===e.source);if(!fr)return;
+  const card=fr.closest('.nd-card');const eb=card&&card.querySelector('.nd-bug');if(!eb||eb.dataset.dismissed)return;if(!eb.hidden&&!(d.detailed&&eb.dataset.detailed!=='1'))return;eb.dataset.detailed=d.detailed?'1':'0';
+  const m=String(d.msg||'Unknown problem').slice(0,300);
+  const ua=navigator.userAgent,dev=/iPhone|iPod/.test(ua)?'an iPhone (Safari)':/iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)?'an iPad (Safari)':/Android/.test(ua)?'an Android phone or tablet':'a computer browser';
+  eb.textContent='';const p=document.createElement('p');p.style.cssText='margin:0;font-weight:700';p.textContent='Oops, something in this game went wonky.';
+  const det=document.createElement('p');det.className='nd-small';det.textContent='Details: '+m;
+  const b=document.createElement('button');b.type='button';b.className='nd-btn';b.textContent='Fix it for me (uses 1 change)';b.disabled=st.left.tweaks<=0;
+  b.onclick=()=>make('tweak',{gid:card.dataset.gid,fix:true,err:m,dev,text:'fix'});
+  const x=document.createElement('button');x.type='button';x.className='nd-btn alt';x.textContent='Hide (it works fine)';x.onclick=()=>{eb.hidden=true;eb.dataset.dismissed='1'};
+  const r=document.createElement('div');r.className='nd-row';r.append(b,x);eb.append(p,det,r);eb.hidden=false;
+});
+if(code)start(false);
+})();
+</script>
+
 </main>
 <footer style="font-family: Nunito, system-ui, sans-serif; background: #1E1B3A; color: #FFFDF8">
 <div style="max-width: 1200px; margin: 0 auto; padding: 36px 24px; display: flex; flex-direction: column; gap: 14px">

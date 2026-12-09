@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gallery review | GameDough</title>
+<meta name="description" content="Private review page.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#FFFDF8}
+a{color:#1E1B3A}a:hover{color:#E2553A}
+textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #19B3A6;outline-offset:2px}
+@media (max-width:640px){h1{font-size:40px!important}h2{font-size:30px!important}}
+</style>
+</head>
+<body>
+<div style="font-family: Nunito, system-ui, sans-serif; color: #1E1B3A; background: #FFFDF8; min-height: 100vh; display: flex; flex-direction: column">
+<header style="font-family: Nunito, system-ui, sans-serif; color: #1E1B3A; background: #FFFDF8; border-bottom: 2px solid #F1E9DD">
+<nav style="max-width: 1200px; margin: 0 auto; padding: 16px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px">
+<a href="/" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #1E1B3A">
+<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3c9 0 17 6 17 15 0 10-7 19-17 19S3 30 3 20C3 10 11 3 20 3z" fill="#FF7A59"/><circle cx="14" cy="17" r="3" fill="#1E1B3A"/><circle cx="26" cy="17" r="3" fill="#1E1B3A"/><path d="M13 25c4 4 10 4 14 0" stroke="#1E1B3A" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+<span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 28px">GameDough</span>
+</a>
+<div style="display: flex; flex-wrap: wrap; gap: 4px 22px; font-weight: 700; font-size: 16px; flex: 1 1 auto">
+<a href="/games/" style="text-decoration: none; color: #1E1B3A; padding: 10px 0">Play</a>
+<a href="/build/" style="text-decoration: none; color: #1E1B3A; padding: 10px 0">Build</a>
+<a href="/neurodough/" style="text-decoration: none; color: #0E6E66; padding: 10px 0">NeuroDough</a>
+<a href="/parents/" style="text-decoration: none; color: #1E1B3A; padding: 10px 0">For parents</a>
+</div>
+</nav>
+</header>
+<main style="flex: 1 1 auto">
+<style>
+.nd-wrap{max-width:1100px;margin:0 auto;padding:0 24px}
+.nd-card{background:#FFFFFF;border:2px solid #F1E9DD;border-radius:22px;padding:24px}
+.nd-btn{font:800 16px Nunito,system-ui,sans-serif;min-height:48px;padding:10px 22px;border-radius:999px;border:2px solid #1E1B3A;background:#1E1B3A;color:#FFFDF8;cursor:pointer}
+.nd-btn.alt{background:#FFFFFF;color:#1E1B3A}
+.nd-btn.warm{background:#FF7A59;border-color:#FF7A59;color:#1E1B3A}
+.nd-btn:disabled{opacity:.5;cursor:default}
+.nd-in{font:600 17px Nunito,system-ui,sans-serif;border:2px solid #E2D6C5;border-radius:14px;padding:12px 14px;background:#FFFDF8;color:#1E1B3A;width:100%}
+.nd-in:focus-visible{outline:3px solid #19B3A6;outline-offset:1px}
+.nd-chat{display:flex;flex-direction:column;gap:10px;padding:4px}
+.nd-pcard{display:flex;flex-direction:column;gap:10px;margin:6px 0}
+.nd-pcard.old{opacity:.6}
+.nd-pcard h3{margin:0;font-family:Fredoka,sans-serif;font-size:22px}
+.nd-opts{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 6px;padding:0;border:0}
+.nd-opt{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 16px 8px 12px;border:2px solid #BDE9E4;border-radius:999px;background:#FFFFFF;font-weight:700;font-size:16px;cursor:pointer}
+.nd-opt input{width:22px;height:22px;accent-color:#19B3A6;margin:0}
+.nd-opt:has(input:checked){background:#E6F7F5;border-color:#19B3A6}
+.nd-oldopts{font-size:14px;color:#5A5670;margin:-4px 0 4px 6px}
+.nd-tag{font-size:13px;font-weight:800;border-radius:999px;padding:3px 10px;background:#F1E9DD;color:#5A5670;margin-left:8px;vertical-align:middle}
+.nd-msg{max-width:80%;padding:12px 16px;border-radius:18px;font-size:16px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.nd-msg.ai{background:#E6F7F5;align-self:flex-start;border-bottom-left-radius:6px}
+.nd-msg.me{background:#FFE9DF;align-self:flex-end;border-bottom-right-radius:6px}
+.nd-plan{background:#FFF6D6;border:2px solid #F4D57A;border-radius:18px;padding:18px 20px;white-space:pre-wrap;font-size:16px;line-height:1.55}
+.nd-err{color:#B3261E;font-weight:800;margin:0}
+.nd-bar{height:16px;background:#F1E9DD;border-radius:999px;overflow:hidden}
+.nd-bar>div{height:100%;width:0;background:#19B3A6;border-radius:999px;transition:width .6s}
+.nd-frame{width:100%;aspect-ratio:16/10;border:0;border-radius:16px;background:#1E1B3A;display:block}
+.nd-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.nd-small{font-size:14px;color:#5A5670;margin:0}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){.nd-bar>div{transition:none}}
+</style><section class="nd-wrap" style="padding-top: 40px; padding-bottom: 56px; display: flex; flex-direction: column; gap: 18px">
+<h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 44px">Gallery review</h1>
+<div id="aGate" class="nd-row"><label for="aKey" style="font-weight: 800">Review key</label><input id="aKey" type="password" class="nd-in" style="max-width: 320px" autocomplete="off"><button id="aGo" class="nd-btn" type="button">Open</button><p id="aErr" class="nd-err" role="alert"></p></div>
+<div id="aApp" hidden style="display: flex; flex-direction: column; gap: 18px">
+<p class="nd-small" style="font-size: 16px">Play each game before approving it. Check it's fun, works, has nothing unsuitable for young kids, no real names or personal details, and no famous characters or brands.</p>
+<h2 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 28px">Waiting for review</h2><div id="aPend" style="display: flex; flex-direction: column; gap: 16px"></div>
+<h2 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 28px">In the gallery</h2><div id="aLive" style="display: flex; flex-direction: column; gap: 10px"></div>
+<button id="aOut" class="nd-btn alt" type="button" style="align-self: flex-start">Forget the key on this device</button>
+</div>
+</section>
+<script>
+(function(){
+const $=id=>document.getElementById(id);let key='';try{key=localStorage.getItem('gd-admin')||''}catch(e){}
+async function call(path,body){const r=await fetch('/api/admin/'+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({key},body||{}))});let d={};try{d=await r.json()}catch(e){d={error:'Something went wrong.'}}return d}
+function show(d){
+  $('aGate').hidden=true;$('aApp').hidden=false;
+  const P=$('aPend');P.textContent='';if(!d.pending.length){P.textContent='Nothing waiting. Nice!'}
+  d.pending.forEach(g=>{const c=document.createElement('div');c.className='nd-card';c.style.cssText='display:flex;flex-direction:column;gap:10px';
+    const h=document.createElement('strong');h.style.cssText='font:600 22px Fredoka,sans-serif';h.textContent=g.title+' (by '+g.maker+', sent '+new Date(g.submitted).toLocaleString()+')';
+    const f=document.createElement('iframe');f.className='nd-frame';f.setAttribute('sandbox','allow-scripts allow-pointer-lock');f.src='/g/'+g.gid;f.title='Preview of '+g.title;
+    const r=document.createElement('div');r.className='nd-row';
+    const ok=document.createElement('button');ok.className='nd-btn warm';ok.type='button';ok.textContent='Approve for the gallery';ok.onclick=()=>run('approve',g.gid);
+    const no=document.createElement('button');no.className='nd-btn alt';no.type='button';no.textContent='Not accepted';no.onclick=()=>run('reject',g.gid);
+    const op=document.createElement('a');op.href='/g/'+g.gid;op.target='_blank';op.rel='noopener';op.textContent='Open full screen';op.style.fontWeight='800';
+    r.append(ok,no,op);c.append(h,f,r);P.appendChild(c)});
+  const L=$('aLive');L.textContent='';if(!d.live.length){L.textContent='No games in the gallery yet.'}
+  d.live.forEach(g=>{const r=document.createElement('div');r.className='nd-row';const a=document.createElement('a');a.href='/g/'+g.gid;a.target='_blank';a.rel='noopener';a.textContent=g.title+' (by '+g.maker+')';a.style.fontWeight='800';
+    const t=document.createElement('button');t.className='nd-btn alt';t.type='button';t.textContent='Take down';t.onclick=()=>run('takedown',g.gid);r.append(a,t);L.appendChild(r)});
+}
+async function run(path,gid){const d=await call(path,{gid});if(d.error){alert0(d.error);return}show(d)}
+function alert0(m){$('aErr').textContent=m;$('aGate').hidden=false}
+async function open(){$('aErr').textContent='';const d=await call('list');if(d.error){$('aErr').textContent=d.error;$('aGate').hidden=false;$('aApp').hidden=true;return}try{localStorage.setItem('gd-admin',key)}catch(e){}show(d)}
+$('aGo').onclick=()=>{key=$('aKey').value.trim();if(key)open()};
+$('aKey').addEventListener('keydown',e=>{if(e.key==='Enter')$('aGo').click()});
+$('aOut').onclick=()=>{try{localStorage.removeItem('gd-admin')}catch(e){}key='';$('aApp').hidden=true;$('aGate').hidden=false;$('aKey').value=''};
+if(key)open();
+})();
+</script>
+
+</main>
+<footer style="font-family: Nunito, system-ui, sans-serif; background: #1E1B3A; color: #FFFDF8">
+<div style="max-width: 1200px; margin: 0 auto; padding: 36px 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: center; justify-content: space-between">
+<span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 24px">GameDough</span>
+<div style="display: flex; flex-wrap: wrap; gap: 8px 22px; font-weight: 700; font-size: 15px">
+<a href="/games/" style="color: #FFFDF8; text-decoration: none; padding: 8px 0">Games</a>
+<a href="/parents/" style="color: #FFFDF8; text-decoration: none; padding: 8px 0">For parents</a>
+<a href="/privacy/" style="color: #FFFDF8; text-decoration: none; padding: 8px 0">Privacy</a>
+<a href="mailto:hello@gamedough.ca" style="color: #FFFDF8; text-decoration: none; padding: 8px 0">Contact</a>
+</div>
+</div>
+<p style="margin: 0; font-size: 14px; color: #D8D4EA">Every game on GameDough was made with help from an AI system. &copy; 2026 GameDough</p>
+</div>
+</footer>
+</div>
+</body>
+</html>

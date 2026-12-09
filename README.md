@@ -6,7 +6,8 @@ It is a plain static site: every page is a single HTML file, with no build step.
 
 - `index.html`: home page
 - `games/`: the games list, and one folder per game
-- `build/`, `parents/`, `privacy/`: information pages
+- `build/`: the game builder (invite-only pilot); `gallery/`: approved player games; `admin/`: private gallery review
+- `parents/`, `privacy/`: information pages
 - `404.html`: shown for pages that do not exist
 
 ## Publishing
