@@ -362,16 +362,18 @@ async function api(path, req, env, ctx) {
     }
     f.busy = Date.now(); await saveFam(env, code, f);
     const isBuild = path === 'build';
+    const factsP = (!isBuild && game.facts && game.facts.length) ? Promise.resolve(game.facts)
+      : factsFor(env, isBuild ? f.plan : (game.plan || f.plan)).catch(() => null);
     return streamGame(env, ctx, attempts, async html => {
       const g = await loadFam(env, code);
       let gid;
-      if (isBuild) { gid = rid(); g.games.unshift({ gid, title: titleOf(html, 'My game'), plan: f.plan, created: Date.now(), updated: Date.now() }); if (g.usage.builds < buildCap(g)) g.usage.builds++; else cred(g).games = Math.max(0, cred(g).games - 1); }
-      else { gid = game.gid; const it = g.games.find(x => x.gid === gid); if (it) { it.updated = Date.now(); it.title = titleOf(html, it.title); } if (g.usage.tweaks < LIM(g).tweaks) g.usage.tweaks++; else cred(g).tweaks = Math.max(0, cred(g).tweaks - 1); }
+      if (isBuild) { gid = rid(); g.games.unshift({ gid, title: titleOf(html, 'My game'), plan: f.plan, created: Date.now(), updated: Date.now() }); const fx0 = await Promise.race([factsP, new Promise(r => setTimeout(() => r(null), 5000))]); if (fx0) g.games[0].facts = fx0; if (g.usage.builds < buildCap(g)) g.usage.builds++; else cred(g).games = Math.max(0, cred(g).games - 1); }
+      else { gid = game.gid; const it = g.games.find(x => x.gid === gid); if (it) { it.updated = Date.now(); it.title = titleOf(html, it.title); if (!it.facts) { const fx1 = await Promise.race([factsP, new Promise(r => setTimeout(() => r(null), 5000))]); if (fx1) it.facts = fx1; } } if (g.usage.tweaks < LIM(g).tweaks) g.usage.tweaks++; else cred(g).tweaks = Math.max(0, cred(g).tweaks - 1); }
       await env.ND.put('html:' + gid, html, { expirationTtl: TTL });
       g.busy = 0; await saveFam(env, code, g);
       return Object.assign({ gid }, state(g));
     }, async () => { const g = await loadFam(env, code); g.busy = 0; await saveFam(env, code, g); },
-    factsFor(env, isBuild ? f.plan : ((game && game.plan) || f.plan)).catch(() => null));
+    factsP);
   }
 
   if (path === 'trade') { // swap changes for one more new game this month
