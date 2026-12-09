@@ -603,6 +603,14 @@ const orgOf = async (env, code) => { const r = await env.ND.get('org:' + code); 
 function randomCode() { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', a = new Uint8Array(8); crypto.getRandomValues(a); let s = 'ND'; for (const b of a) s += A[b % A.length]; return s; }
 const clean = (v, n) => String(v || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
 
+// Email alerts to you (needs the MAIL email binding; does nothing without it)
+async function notify(env, subject, text, replyTo) {
+  if (!env.MAIL) return;
+  try {
+    await env.MAIL.send({ from: { email: 'alerts@gamedough.ca', name: 'NeuroDough' }, to: env.ALERT_TO || 'hello@gamedough.ca', subject: subject.slice(0, 200), text, ...(replyTo ? { replyTo } : {}) });
+  } catch (e) { console.log(JSON.stringify({ nd: 'alert_failed', code: e && (e.code || e.name), msg: String(e && e.message || e).slice(0, 200) })); }
+}
+
 async function bulkRequest(req, env) {
   if (!env.ND) return json({ error: 'Not available.' }, 503);
   let b; try { b = await req.json(); } catch (e) { return json({ error: 'Bad request.' }, 400); }
@@ -614,6 +622,10 @@ async function bulkRequest(req, env) {
   await env.ND.put(rl, String(n + 1), { expirationTtl: 3600 });
   const list = await listGet(env, 'bulk:list'); list.unshift(r); await listPut(env, 'bulk:list', list.slice(0, 500));
   console.log(JSON.stringify({ nd: 'bulk_request', children: r.children }));
+  await notify(env, 'New NeuroDough request: ' + r.org + ' (' + (r.children || '?') + ' children)',
+    'A new schools and clinics request came in on neurodough.ca.\n\n' +
+    'Organisation: ' + r.org + '\nName: ' + r.name + '\nEmail: ' + r.email + '\nType: ' + r.type + '\nChildren: ' + (r.children || 'not given') +
+    (r.message ? '\n\nMessage:\n' + r.message : '') + '\n\nReply to this email to answer them. Make their codes at https://gamedough.ca/admin/', r.email);
   return json({ ok: true });
 }
 
