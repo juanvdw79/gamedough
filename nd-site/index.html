@@ -142,7 +142,7 @@ a:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{
 <div id="ndBuild" hidden style="display: flex; flex-direction: column; gap: 8px">
 <p id="ndBuildMsg" style="margin: 0; font-weight: 800">Mixing the dough...</p>
 <div class="nd-bar"><div id="ndBarFill"></div></div>
-<p class="nd-small">This usually takes 2 to 4 minutes. Please keep this page open.</p>
+<div class="nd-row" style="justify-content: space-between"><p class="nd-small">This usually takes 2 to 4 minutes. Please keep this page open.</p><button id="ndMusic" type="button" aria-pressed="true" style="font: 800 14px Nunito, sans-serif; background: #FFFFFF; border: 2px solid #BDE9E4; border-radius: 999px; padding: 6px 14px; color: #0E6E66; cursor: pointer; min-height: 36px">Music: on</button></div>
 <div id="ndFact" hidden style="margin-top: 14px; background: #FFF6D6; border: 2px solid #F4D57A; border-radius: 18px; padding: 16px 20px"><p style="margin: 0 0 6px; font-weight: 800; font-size: 14px; color: #8A6A00">Did you know?</p><p id="ndFactText" aria-live="polite" style="margin: 0; font-size: 18px; line-height: 1.5; transition: opacity .4s"></p><div class="nd-row" style="margin-top: 10px; justify-content: space-between"><span id="ndFactCount" class="nd-small"></span><button id="ndFactNext" type="button" style="font: 800 14px Nunito, sans-serif; background: none; border: 0; color: #0E6E66; text-decoration: underline; cursor: pointer; min-height: 32px">Next fact</button></div></div>
 </div>
 <p id="ndErr" class="nd-err" role="alert"></p>
@@ -181,6 +181,32 @@ a:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{
 const $=id=>document.getElementById(id);
 let code='',st=null,busy=false,changeMode=false,chatOpen=false;
 const RMf=matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Gentle build music: a soft, cheerful loop made in the browser (no files). Quiet, no sudden sounds, easy to switch off.
+const Music=(()=>{
+  let ac=null,master=null,timer=null,step=0,next=0,on=true;
+  try{on=localStorage.getItem('nd-music')!=='off'}catch(e){}
+  const BPM=96,S=60/BPM/2; // eighth notes
+  const hz=n=>440*Math.pow(2,(n-69)/12);
+  const CH=[[48,55,64],[43,50,59],[45,52,60],[41,48,57]]; // C, G, Am, F
+  const MEL=[72,74,76,79,81,79,76,74, 74,76,79,76,74,72,71,72, 69,72,74,76,74,72,69,67, 65,69,72,74,72,69,67,0];
+  function note(f,t,d,type,vol){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;
+    g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(vol,t+0.03);g.gain.exponentialRampToValueAtTime(0.0001,t+d);
+    o.connect(g);g.connect(master);o.start(t);o.stop(t+d+0.05)}
+  function tick(){while(next<ac.currentTime+0.3){const bar=Math.floor(step/8)%4,ch=CH[bar],i=step%8;
+      if(i===0)note(hz(ch[0]-12),next,S*7.5,'sine',0.22);           // soft bass
+      note(hz(ch[[0,1,2,1][i%4]]),next,S*1.6,'triangle',0.07);        // gentle arpeggio
+      const m=MEL[step%32];if(m&&i%2===0)note(hz(m),next,S*1.8,'sine',0.10); // light melody
+      step++;next+=S}}
+  function start(){if(!on)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();
+      master=ac.createGain();master.gain.setValueAtTime(0.0001,ac.currentTime);master.gain.linearRampToValueAtTime(0.5,ac.currentTime+2.5);master.connect(ac.destination);
+      step=0;next=ac.currentTime+0.1;clearInterval(timer);timer=setInterval(tick,100);tick()}catch(e){}}
+  function stop(){clearInterval(timer);timer=null;if(ac&&master){const m=master;try{m.gain.cancelScheduledValues(ac.currentTime);m.gain.setValueAtTime(m.gain.value,ac.currentTime);m.gain.linearRampToValueAtTime(0.0001,ac.currentTime+1.2);setTimeout(()=>{try{m.disconnect()}catch(e){}},1400)}catch(e){}}master=null}
+  function label(){const b=$('ndMusic');if(b){b.textContent=on?'Music: on':'Music: off';b.setAttribute('aria-pressed',on?'true':'false')}}
+  function toggle(){on=!on;try{localStorage.setItem('nd-music',on?'on':'off')}catch(e){}label();if(on&&busy)start();else stop()}
+  document.addEventListener('visibilitychange',()=>{if(!ac)return;if(document.hidden)ac.suspend();else if(timer)ac.resume()});
+  return {start,stop,toggle,label};
+})();
+
 try{code=localStorage.getItem('nd-code')||''}catch(e){}
 const GREETING="Hi! I'm the NeuroDough helper. I'll ask a few quick questions about your child, then suggest a game made just for them. To start: how old is your child, and what do they love most right now?";
 async function post(path,body){
@@ -281,10 +307,11 @@ async function build(kind,body){
   // While building: fold the chat and earlier games so only the progress (and fun facts) show
   chatOpen=false;$('ndChatBox').hidden=true;$('ndChatToggle').hidden=true;if(kind==='build')$('ndGames').hidden=true;intro(false);
   $('ndFact').hidden=true;let facts=[],fx=0,ftick=null;
+  $('ndMusic').hidden=kind!=='build';Music.label();if(kind==='build')Music.start();
   const showFact=()=>{if(!facts.length)return;const el=$('ndFactText');el.style.opacity=0;setTimeout(()=>{el.textContent=facts[fx%facts.length];$('ndFactCount').textContent=(fx%facts.length+1)+' of '+facts.length;el.style.opacity=1;fx++},RMf?0:300)};
   $('ndFactNext').onclick=()=>{clearInterval(ftick);showFact();ftick=setInterval(showFact,12000)};
   window.scrollTo({top:$('ndApp').getBoundingClientRect().top+scrollY-20,behavior:RMf?'auto':'smooth'});
-  document.querySelectorAll('#ndApp button,#ndApp textarea').forEach(b=>b.disabled=true);$('ndFactNext').disabled=false;
+  document.querySelectorAll('#ndApp button,#ndApp textarea').forEach(b=>b.disabled=true);$('ndFactNext').disabled=false;$('ndMusic').disabled=false;
   let fi=0;$('ndBuildMsg').textContent=kind==='tweak'?'Reshaping your game...':FUN[0];$('ndBarFill').style.width='3%';
   const tick=setInterval(()=>{fi=(fi+1)%FUN.length;if(kind!=='tweak')$('ndBuildMsg').textContent=FUN[fi]},4000);
   let result=null,error='';
@@ -299,13 +326,14 @@ async function build(kind,body){
           if(o.error)error=o.error+(o.why?' (Reason: '+String(o.why).slice(0,30)+')':'');if(o.done)result=o}}
       if(!result&&!error)error='The connection dropped. Refresh the page to check if your game finished.'}
   }catch(e){error='The connection dropped. Refresh the page to check if your game finished.'}
-  clearInterval(tick);clearInterval(ftick);$('ndFact').hidden=true;busy=false;$('ndBuild').hidden=true;
+  clearInterval(tick);clearInterval(ftick);Music.stop();$('ndFact').hidden=true;busy=false;$('ndBuild').hidden=true;
   document.querySelectorAll('#ndApp button,#ndApp textarea').forEach(b=>b.disabled=false);
   if(result){st=result;render();$('ndGames').scrollIntoView({behavior:'smooth',block:'start'})}
   else{if(st)render();$('ndErr').textContent=error}
 }
 $('ndNew').onclick=async()=>{if(busy)return;changeMode=false;chatOpen=true;const d=await post('restart');if(d.error){$('ndErr').textContent=d.error;return}st=d;render();$('ndText').focus()};
 $('ndBill').onclick=async()=>{$('ndBill').disabled=true;const d=await post('portal');$('ndBill').disabled=false;if(d.url)location.href=d.url;else $('ndErr').textContent=d.error};
+$('ndMusic').onclick=()=>Music.toggle();
 $('ndChatToggle').onclick=()=>{chatOpen=!chatOpen;render();if(chatOpen)$('ndChatBox').scrollIntoView({behavior:'smooth',block:'start'})};
 $('ndHow').onclick=()=>{intro(true);$('how').scrollIntoView({behavior:'smooth',block:'start'})};
 $('ndOut').onclick=()=>{intro(true);chatOpen=false;try{localStorage.removeItem('nd-code')}catch(e){}code='';st=null;$('ndApp').hidden=true;$('ndGate').hidden=false;$('ndCode').value='';$('ndConsent').checked=false};
