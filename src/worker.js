@@ -504,6 +504,8 @@ export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const p = url.pathname;
+    // neurodough.ca: its home page is the NeuroDough page.
+    if (/(^|\.)neurodough\.(ca|com)$/.test(url.hostname) && p === '/') return env.ASSETS.fetch(new Request(url.origin + '/neurodough/', req));
     if (p.startsWith('/nd/play/')) return play(p.slice(9).replace(/\/$/, ''), env);
     if (p.startsWith('/g/')) return play(p.slice(3).replace(/\/$/, ''), env);
     if (p === '/api/gallery') return galleryList(env);
