@@ -310,17 +310,23 @@ function render(){
   showForm();
   renderGames();
 }
-function renderGames(){
-  const box=$('ndGames');box.textContent='';box.hidden=!st.games.length;if(!st.games.length)return;
-  const h=document.createElement('h3');h.style.cssText='margin:0;font-family:Fredoka,sans-serif;font-size:22px';h.textContent=st.games.length>1?'Your games':'Your game';box.appendChild(h);
-  st.games.forEach((g,i)=>{
+// Returning families see a grid of their games; one game opens in the big view.
+let selGid=null;
+function thumb(g){
+  const w=document.createElement('div');w.style.cssText='position:relative;width:100%;aspect-ratio:16/10;overflow:hidden;border-radius:14px;background:#1E1B3A';
+  const f=document.createElement('iframe');f.className='nd-thumb';f.title='Small preview of '+g.title;f.tabIndex=-1;f.setAttribute('aria-hidden','true');
+  f.setAttribute('sandbox','allow-scripts');f.loading='lazy';f.src='/nd/play/'+g.gid+'?v='+g.updated;
+  f.style.cssText='position:absolute;left:0;top:0;width:1280px;height:800px;border:0;transform-origin:0 0;pointer-events:none';
+  const fit=()=>{const k=w.clientWidth/1280;if(k>0)f.style.transform='scale('+k+')'};
+  if(window.ResizeObserver)new ResizeObserver(fit).observe(w);setTimeout(fit,0);
+  w.appendChild(f);return w}
+function gameCard(g){
     const c=document.createElement('div');c.className='nd-card';c.style.cssText='display:flex;flex-direction:column;gap:12px;background:#FFFDF8';c.dataset.gid=g.gid;
     const t=document.createElement('div');t.className='nd-row';t.style.justifyContent='space-between';
     const n=document.createElement('strong');n.style.cssText='font-family:Fredoka,sans-serif;font-size:22px;font-weight:600';n.textContent=g.title;
     const a=document.createElement('a');a.href='/nd/play/'+g.gid;a.target='_blank';a.rel='noopener';a.className='nd-btn warm';a.style.textDecoration='none';a.textContent='Open full screen for my child';
     t.append(n,a);c.appendChild(t);
-    if(i===0){const f=document.createElement('iframe');f.className='nd-frame';f.title='Parent preview of '+g.title;f.setAttribute('sandbox','allow-scripts allow-pointer-lock');f.src='/nd/play/'+g.gid+'?v='+g.updated;c.appendChild(f);}
-    else{const b=document.createElement('button');b.className='nd-btn alt';b.type='button';b.textContent='Show parent preview';b.onclick=()=>{const f=document.createElement('iframe');f.className='nd-frame';f.title='Parent preview of '+g.title;f.setAttribute('sandbox','allow-scripts allow-pointer-lock');f.src='/nd/play/'+g.gid+'?v='+g.updated;b.replaceWith(f)};c.appendChild(b)}
+    {const f=document.createElement('iframe');f.className='nd-frame';f.title='Parent preview of '+g.title;f.setAttribute('sandbox','allow-scripts allow-pointer-lock');f.src='/nd/play/'+g.gid+'?v='+g.updated;c.appendChild(f);}
     const eb=document.createElement('div');eb.className='nd-bug';eb.hidden=true;eb.style.cssText='background:#FFF0EE;border:2px solid #F3B4AC;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:10px';c.appendChild(eb);
     const fm=document.createElement('form');fm.className='nd-row';fm.style.alignItems='flex-end';
     const lab=document.createElement('label');lab.style.cssText='flex:1 1 320px;display:flex;flex-direction:column;gap:6px;font-weight:800';lab.textContent='Ask for a change';
@@ -333,8 +339,31 @@ function renderGames(){
       const bb=document.createElement('button');bb.type='button';bb.className='nd-btn';bb.textContent='Buy 5 changes \u2013 C$2.99';bb.onclick=()=>buy('changes',bb);o.append(t,bb);
       if(st.tier!=='plus'){const ub=document.createElement('button');ub.type='button';ub.className='nd-btn alt';ub.textContent='Get Plus: 15 a month';ub.onclick=()=>upgrade();o.appendChild(ub)}
       c.appendChild(o)}
-    box.appendChild(c);
-  });
+    return c}
+function renderGames(){
+  const box=$('ndGames');box.textContent='';box.hidden=!st.games.length;if(!st.games.length)return;
+  if(selGid&&!st.games.some(g=>g.gid===selGid))selGid=null;
+  if(selGid){ // one game, big
+    const back=document.createElement('button');back.type='button';back.className='nd-btn alt';back.style.alignSelf='flex-start';back.textContent='\u2190 All my games';
+    back.onclick=()=>{selGid=null;renderGames();$('ndApp').scrollIntoView({behavior:RMf?'auto':'smooth',block:'start'})};
+    box.append(back,gameCard(st.games.find(g=>g.gid===selGid)));return}
+  const h=document.createElement('h3');h.style.cssText='margin:0;font-family:Fredoka,sans-serif;font-size:22px';h.textContent=st.games.length>1?'Your games':'Your game';box.appendChild(h);
+  const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:16px';
+  st.games.forEach(g=>{
+    const c=document.createElement('div');c.className='nd-card';c.style.cssText='padding:12px;display:flex;flex-direction:column;gap:10px;background:#FFFDF8';
+    const open=document.createElement('button');open.type='button';open.style.cssText='all:unset;cursor:pointer;display:flex;flex-direction:column;gap:8px;border-radius:14px';open.setAttribute('aria-label','Open '+g.title);
+    const n=document.createElement('strong');n.style.cssText='font-family:Fredoka,sans-serif;font-size:19px;font-weight:600;line-height:1.2';n.textContent=g.title;
+    const d=document.createElement('span');d.className='nd-small';d.textContent='Updated '+new Date(g.updated).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+    open.append(thumb(g),n,d);open.onclick=()=>{selGid=g.gid;renderGames();$('ndGames').scrollIntoView({behavior:RMf?'auto':'smooth',block:'start'})};
+    open.onfocus=()=>{open.style.outline='3px solid #19B3A6';open.style.outlineOffset='3px'};open.onblur=()=>{open.style.outline='none'};
+    const row=document.createElement('div');row.className='nd-row';
+    const play=document.createElement('a');play.href='/nd/play/'+g.gid;play.target='_blank';play.rel='noopener';play.className='nd-btn warm';play.style.cssText='text-decoration:none;min-height:40px;padding:8px 16px;font-size:15px';play.textContent='Play';
+    const more=document.createElement('button');more.type='button';more.className='nd-btn alt';more.style.cssText='min-height:40px;padding:8px 16px;font-size:15px';more.textContent='Open';more.onclick=open.onclick;
+    row.append(play,more);c.append(open,row);grid.appendChild(c)});
+  const nw=document.createElement('button');nw.type='button';nw.className='nd-card';
+  nw.style.cssText='cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:200px;border:3px dashed #BDE9E4;background:#F3FBFA;font:800 18px Nunito,sans-serif;color:#0E6E66';
+  nw.innerHTML='<span style="font-size:44px;line-height:1">+</span><span>New game</span>';nw.onclick=()=>$('ndNew').click();
+  grid.appendChild(nw);box.appendChild(grid);
 }
 async function start(withConsent){
   $('ndGateErr').textContent='';$('ndStart').disabled=true;
@@ -385,7 +414,7 @@ async function build(kind,body){
   }catch(e){error='The connection dropped. Refresh the page to check if your game finished.'}
   clearInterval(tick);clearInterval(ftick);Music.stop();$('ndFact').hidden=true;busy=false;$('ndBuild').hidden=true;
   document.querySelectorAll('#ndApp button,#ndApp textarea').forEach(b=>b.disabled=false);
-  if(result){st=result;render();$('ndGames').scrollIntoView({behavior:'smooth',block:'start'})}
+  if(result){st=result;selGid=result.gid||null;render();$('ndGames').scrollIntoView({behavior:'smooth',block:'start'})}
   else{if(st)render();$('ndErr').textContent=error}
 }
 async function newPlan(){changeMode=false;chatOpen=true;$('ndSwap').hidden=true;const d=await post('restart');if(d.error){$('ndErr').textContent=d.error;return}st=d;render();$('ndText').focus()}
@@ -412,7 +441,7 @@ $('ndBill').onclick=async()=>{$('ndBill').disabled=true;const d=await post('port
 $('ndMusic').onclick=()=>Music.toggle();
 $('ndChatToggle').onclick=()=>{chatOpen=!chatOpen;render();if(chatOpen)$('ndChatBox').scrollIntoView({behavior:'smooth',block:'start'})};
 $('ndHow').onclick=()=>{intro(true);$('how').scrollIntoView({behavior:'smooth',block:'start'})};
-$('ndOut').onclick=()=>{intro(true);chatOpen=false;try{localStorage.removeItem('nd-code')}catch(e){}code='';st=null;$('ndApp').hidden=true;$('ndGate').hidden=false;$('ndCode').value='';$('ndConsent').checked=false};
+$('ndOut').onclick=()=>{selGid=null;intro(true);chatOpen=false;try{localStorage.removeItem('nd-code')}catch(e){}code='';st=null;$('ndApp').hidden=true;$('ndGate').hidden=false;$('ndCode').value='';$('ndConsent').checked=false};
 $('ndDel').onclick=()=>{$('ndDelYes').hidden=false;$('ndDel').hidden=true;setTimeout(()=>{$('ndDelYes').hidden=true;$('ndDel').hidden=false},8000)};
 $('ndDelYes').onclick=async()=>{const d=await post('delete');if(d.error){$('ndErr').textContent=d.error;return}$('ndOut').click();$('ndGateErr').textContent='Everything has been deleted.'};
 addEventListener('message',e=>{
