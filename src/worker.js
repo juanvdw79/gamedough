@@ -9,7 +9,7 @@ export { GameHub };
 
 const MODEL = 'claude-sonnet-5-5';
 const API = 'https://api.anthropic.com/v1/messages';
-const LIMITS = { builds: 3, tweaks: 15, msgs: 80 }; // per family, per calendar month
+const LIMITS = { builds: 1, tweaks: 5, msgs: 40 }; // per family, per calendar month
 const TTL = 60 * 60 * 24 * 365; // data is deleted after a year without use
 const MAX_HTML = 400000;
 
@@ -228,7 +228,7 @@ async function api(path, req, env, ctx) {
     let system, messages, game = null;
     if (path === 'build') {
       if (!f.plan || !f.planOk) return json({ error: 'Approve a game plan first.' }, 400);
-      if (f.usage.builds >= LIMITS.builds) return json({ error: "You've used this month's new games. You can still make changes to your games." }, 429);
+      if (f.usage.builds >= LIMITS.builds) return json({ error: "You've used this month's new game. You can still make changes to your games." }, 429);
       system = BUILDER;
       messages = [{ role: 'user', content: 'Here is the approved game plan. Build the game.\n\n' + f.plan }];
     } else {

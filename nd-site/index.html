@@ -88,7 +88,7 @@ a:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{
 <div class="nd-card"><h3 style="margin: 0 0 6px; font-family: Fredoka, sans-serif; font-size: 22px">1. Chat</h3><p style="margin: 0; line-height: 1.5">The NeuroDough helper asks you a few friendly questions: what your child loves, how they like to play, and what upsets them.</p></div>
 <div class="nd-card"><h3 style="margin: 0 0 6px; font-family: Fredoka, sans-serif; font-size: 22px">2. Approve the plan</h3><p style="margin: 0; line-height: 1.5">It suggests a game in plain words. Change anything you like, then press Approve.</p></div>
 <div class="nd-card"><h3 style="margin: 0 0 6px; font-family: Fredoka, sans-serif; font-size: 22px">3. Try it first</h3><p style="margin: 0; line-height: 1.5">The game is built in a few minutes. Play it yourself in the parent preview before handing it over.</p></div>
-<div class="nd-card"><h3 style="margin: 0 0 6px; font-family: Fredoka, sans-serif; font-size: 22px">4. Keep shaping</h3><p style="margin: 0; line-height: 1.5">Ask for changes like "make it slower" or "add a purple cat". Each month you get 3 new games and 15 changes.</p></div>
+<div class="nd-card"><h3 style="margin: 0 0 6px; font-family: Fredoka, sans-serif; font-size: 22px">4. Keep shaping</h3><p style="margin: 0; line-height: 1.5">Ask for changes like "make it slower" or "add a purple cat". Each month you get 1 new game and 5 changes.</p></div>
 </div>
 </section>
 
@@ -191,7 +191,7 @@ function render(){
   $('ndGate').hidden=true;$('ndApp').hidden=false;
   intro(!st.games.length);
   const fold=st.games.length>0&&!chatOpen;$('ndChatBox').hidden=fold;$('ndChatToggle').hidden=!st.games.length;$('ndChatToggle').textContent=fold?'Show chat and game plans':'Hide chat and game plans';
-  $('ndLeft').textContent='This month: '+st.left.builds+' new games · '+st.left.tweaks+' changes left';
+  $('ndLeft').textContent='This month: '+st.left.builds+(st.left.builds==1?' new game':' new games')+' · '+st.left.tweaks+(st.left.tweaks==1?' change':' changes')+' left';
   $('ndChat').textContent='';msg('assistant',GREETING);
   let last=-1,ver=0;st.messages.forEach((m,i)=>{if(m.plan)last=i});
   const lastIdx=st.messages.length-1;
