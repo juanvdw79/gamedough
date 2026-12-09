@@ -220,7 +220,7 @@ function showForm(){
 function intro(show){$('ndHero').hidden=!show;$('how').hidden=!show;$('pricing').hidden=!show;$('ndHow').hidden=show}
 function render(){
   $('ndGate').hidden=true;$('ndApp').hidden=false;
-  intro(!st.games.length);
+  intro(['#how','#pricing'].includes(location.hash)); // signed in: hide the intro, How it works and Pricing
   const fold=st.games.length>0&&!chatOpen;$('ndChatBox').hidden=fold;$('ndChatToggle').hidden=!st.games.length;$('ndChatToggle').textContent=fold?'Show chat and game plans':'Hide chat and game plans';
   $('ndLeft').textContent='This month: '+st.left.builds+(st.left.builds==1?' new game':' new games')+' · '+st.left.tweaks+(st.left.tweaks==1?' change':' changes')+' left'+(st.left.builds<=0&&st.canTrade?' · swap '+st.trade+' changes for a 2nd game':'');
   $('ndChat').textContent='';msg('assistant',GREETING);
@@ -316,6 +316,9 @@ addEventListener('message',e=>{
   const r=document.createElement('div');r.className='nd-row';r.append(b,x);
   eb.append(p,det,r);eb.hidden=false;
 });
+// Header links to How it works / Pricing still work when signed in
+addEventListener('hashchange',()=>{if(st&&['#how','#pricing'].includes(location.hash)){intro(true);const t=document.querySelector(location.hash);if(t)t.scrollIntoView({behavior:'smooth',block:'start'})}});
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href$="#how"],a[href$="#pricing"]');if(!a||!st)return;const h=a.getAttribute('href').replace(/^.*#/,'#');if(location.hash===h){e.preventDefault();intro(true);const t=document.querySelector(h);if(t)t.scrollIntoView({behavior:'smooth',block:'start'})}});
 if(code)start(false);
 })();
 </script>
