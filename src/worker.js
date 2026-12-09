@@ -2,7 +2,7 @@
 // Secrets (set in Cloudflare, never in this repository):
 //   ANTHROPIC_API_KEY  the Claude API key
 //   ND_CODES           comma-separated pilot access codes
-//   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_MONTHLY, STRIPE_PRICE_YEARLY
+//   STRIPE_SECRET_KEY (a restricted rk_ key is best), STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_MONTHLY, STRIPE_PRICE_YEARLY
 //                      NeuroDough subscriptions (a payment creates an access code)
 // Storage: the ND KV namespace.
 
@@ -578,12 +578,19 @@ async function galleryList(env) {
 // KV: sub:<code> = { customer, subscription, status, plan }, sess:<checkout id> = code, subid:<subscription id> = code
 const SUB_OK = ['active', 'trialing', 'past_due'];
 const subOf = async (env, code) => { const r = await env.ND.get('sub:' + code); return r ? JSON.parse(r) : null; };
-function newCode() { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', a = new Uint8Array(8); crypto.getRandomValues(a); let s = 'ND'; for (const b of a) s += A[b % A.length]; return s; }
+async function codeFrom(env, sessionId, n) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.STRIPE_WEBHOOK_SECRET || env.STRIPE_SECRET_KEY || 'nd'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const h = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode('ndcode:' + sessionId + ':' + n)));
+  const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let s = 'ND'; for (let i = 0; i < 8; i++) s += A[h[i] % A.length]; return s;
+}
 const showCode = c => c.slice(0, 4) + '-' + c.slice(4, 8) + '-' + c.slice(8);
 
-async function stripe(env, method, path, params) {
+const STRIPE_VERSION = '2026-11-18.endive';
+async function stripe(env, method, path, params, idem) {
+  const headers = { authorization: 'Bearer ' + env.STRIPE_SECRET_KEY, 'content-type': 'application/x-www-form-urlencoded', 'stripe-version': STRIPE_VERSION };
+  if (idem) headers['idempotency-key'] = idem;
   const r = await fetch('https://api.stripe.com/v1/' + path, {
-    method, headers: { authorization: 'Bearer ' + env.STRIPE_SECRET_KEY, 'content-type': 'application/x-www-form-urlencoded' },
+    method, headers,
     body: params ? new URLSearchParams(params).toString() : undefined,
   });
   const d = await r.json().catch(() => ({}));
@@ -597,12 +604,20 @@ async function codeForSession(env, se) {
   if (se.payment_status !== 'paid' && se.payment_status !== 'no_payment_required') return null;
   const had = await env.ND.get('sess:' + se.id);
   if (had) return had;
-  let code; do { code = newCode(); } while (codes(env).includes(code) || await env.ND.get('sub:' + code));
   const subId = typeof se.subscription === 'string' ? se.subscription : se.subscription && se.subscription.id;
   const cust = typeof se.customer === 'string' ? se.customer : se.customer && se.customer.id;
-  await env.ND.put('sub:' + code, JSON.stringify({ customer: cust, subscription: subId, status: 'active', plan: (se.metadata && se.metadata.plan) || '', created: Date.now() }));
+  let code;
+  for (let n = 0; ; n++) { // same checkout -> same code; skip codes that belong to someone else
+    code = await codeFrom(env, se.id, n);
+    if (codes(env).includes(code)) continue;
+    const other = await subOf(env, code);
+    if (!other || other.session === se.id) break;
+  }
+  await env.ND.put('sub:' + code, JSON.stringify({ customer: cust, subscription: subId, session: se.id, status: 'active', plan: (se.metadata && se.metadata.plan) || '', created: Date.now() }));
   await env.ND.put('sess:' + se.id, code, { expirationTtl: 60 * 60 * 24 * 90 });
   if (subId) await env.ND.put('subid:' + subId, code);
+  if (cust) await env.ND.put('cust:' + cust, code);
+  if (subId) await syncSub(env, subId); // take the real status from Stripe
   console.log(JSON.stringify({ stripe: 'new_code', plan: se.metadata && se.metadata.plan }));
   return code;
 }
@@ -619,16 +634,44 @@ async function checkStripeSig(env, raw, header) {
   return v1.some(v => { if (v.length !== hex.length) return false; let d = 0; for (let i = 0; i < v.length; i++) d |= v.charCodeAt(i) ^ hex.charCodeAt(i); return d === 0; });
 }
 
+// Reads a subscription from Stripe and stores its current status on the family's code.
+async function syncSub(env, subId) {
+  const code = await env.ND.get('subid:' + subId);
+  if (!code) return;
+  const sub = await stripe(env, 'GET', 'subscriptions/' + subId);
+  if (!sub) throw new Error('subscription read failed'); // Stripe will retry the webhook
+  const s = await subOf(env, code);
+  if (!s) return;
+  s.status = sub.status; s.cancelAt = sub.cancel_at || null; s.updated = Date.now();
+  await env.ND.put('sub:' + code, JSON.stringify(s));
+}
+
 async function stripeWebhook(req, env) {
   const raw = await req.text();
   if (!(await checkStripeSig(env, raw, req.headers.get('stripe-signature')))) return json({ error: 'Bad signature.' }, 400);
   let ev; try { ev = JSON.parse(raw); } catch (e) { return json({ error: 'Bad request.' }, 400); }
-  const o = ev.data && ev.data.object;
-  if (ev.type === 'checkout.session.completed' || ev.type === 'checkout.session.async_payment_succeeded') await codeForSession(env, o);
-  else if (ev.type === 'customer.subscription.updated' || ev.type === 'customer.subscription.deleted') {
-    const code = await env.ND.get('subid:' + o.id);
-    if (code) { const s = await subOf(env, code); if (s) { s.status = ev.type === 'customer.subscription.deleted' ? 'canceled' : o.status; s.updated = Date.now(); await env.ND.put('sub:' + code, JSON.stringify(s)); } }
+  const o = (ev.data && ev.data.object) || {};
+  const id = x => (typeof x === 'string' ? x : x && x.id) || null;
+  if (await env.ND.get('evt:' + ev.id)) return json({ received: true, duplicate: true });
+  if (ev.type === 'checkout.session.completed' || ev.type === 'checkout.session.async_payment_succeeded') {
+    const se = await stripe(env, 'GET', 'checkout/sessions/' + o.id); // fresh copy, not the event's snapshot
+    if (!se) return json({ error: 'Could not read the checkout session.' }, 500);
+    await codeForSession(env, se);
+  } else if (ev.type === 'customer.subscription.updated' || ev.type === 'customer.subscription.deleted') {
+    await syncSub(env, o.id);
+  } else if (ev.type === 'invoice.paid' || ev.type === 'invoice.payment_failed') {
+    const subId = id(o.subscription) || id(o.parent && o.parent.subscription_details && o.parent.subscription_details.subscription);
+    if (subId) await syncSub(env, subId);
+    if (ev.type === 'invoice.payment_failed') console.log(JSON.stringify({ stripe: 'payment_failed', invoice: o.id }));
+  } else if (ev.type === 'charge.dispute.created' || ev.type === 'charge.refunded' || ev.type === 'radar.early_fraud_warning.created') {
+    // Flag the family's code for you to review in Stripe; access is not changed automatically.
+    let cust = id(o.customer);
+    if (!cust && o.charge) { const ch = await stripe(env, 'GET', 'charges/' + id(o.charge)); cust = ch && id(ch.customer); }
+    const code = cust && await env.ND.get('cust:' + cust);
+    if (code) { const s = await subOf(env, code); if (s) { (s.flags = s.flags || []).push({ type: ev.type, at: Date.now() }); s.flags = s.flags.slice(-10); await env.ND.put('sub:' + code, JSON.stringify(s)); } }
+    console.log(JSON.stringify({ stripe: 'flag', type: ev.type, matched: !!code }));
   }
+  await env.ND.put('evt:' + ev.id, '1', { expirationTtl: 60 * 60 * 24 * 7 });
   return json({ received: true });
 }
 
@@ -642,18 +685,19 @@ async function billing(path, req, env, origin) {
     const params = {
       mode: 'subscription', 'line_items[0][price]': price, 'line_items[0][quantity]': '1',
       success_url: origin + '/welcome/?session_id={CHECKOUT_SESSION_ID}', cancel_url: origin + '/#pricing',
-      allow_promotion_codes: 'true', billing_address_collection: 'auto',
+      allow_promotion_codes: 'true', 'automatic_tax[enabled]': 'true', integration_identifier: 'hosted_web_0001',
       'metadata[plan]': plan, 'subscription_data[metadata][product]': 'neurodough', 'subscription_data[metadata][plan]': plan,
     };
-    if (env.STRIPE_TAX === 'on') params['automatic_tax[enabled]'] = 'true';
-    const se = await stripe(env, 'POST', 'checkout/sessions', params);
+    // One checkout per button press: a retried request gets the same session back.
+    const rid = /^[A-Za-z0-9-]{16,64}$/.test(String(body.rid || '')) ? body.rid : null;
+    const se = await stripe(env, 'POST', 'checkout/sessions', params, rid ? 'nd-checkout-' + plan + '-' + rid : undefined);
     return se && se.url ? json({ url: se.url }) : json({ error: 'Checkout could not start. Please try again in a moment.' }, 502);
   }
   if (path === 'session') {
     const id = String(body.id || '');
     if (!/^cs_[A-Za-z0-9_]{10,200}$/.test(id)) return json({ error: 'That link is not complete.' }, 400);
     let code = await env.ND.get('sess:' + id);
-    if (!code && env.STRIPE_SECRET_KEY) code = await codeForSession(env, await stripe(env, 'GET', 'checkout/sessions/' + id));
+    if (!code && env.STRIPE_SECRET_KEY) { const se = await stripe(env, 'GET', 'checkout/sessions/' + id); if (se && se.id === id) code = await codeForSession(env, se); }
     return code ? json({ code: showCode(code) }) : json({ pending: true });
   }
   if (path === 'portal') {
