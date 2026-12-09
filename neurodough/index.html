@@ -276,13 +276,16 @@ $('ndDelYes').onclick=async()=>{const d=await post('delete');if(d.error){$('ndEr
 addEventListener('message',e=>{
   const d=e.data;if(!d||d.nd!=='error'||busy||!st)return;
   const fr=[...document.querySelectorAll('iframe.nd-frame')].find(f=>f.contentWindow===e.source);if(!fr)return;
-  const card=fr.closest('.nd-card');const eb=card&&card.querySelector('.nd-bug');if(!eb||!eb.hidden)return;
+  const card=fr.closest('.nd-card');const eb=card&&card.querySelector('.nd-bug');if(!eb||eb.dataset.dismissed)return;if(!eb.hidden&&!(d.detailed&&eb.dataset.detailed!=='1'))return;eb.dataset.detailed=d.detailed?'1':'0';
   const m=String(d.msg||'Unknown problem').slice(0,300);
+  const ua=navigator.userAgent,dev=/iPhone|iPod/.test(ua)?'an iPhone (Safari)':/iPad|Macintosh.*Mobile/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)?'an iPad (Safari)':/Android/.test(ua)?'an Android phone or tablet':/Safari/.test(ua)&&!/Chrome|Chromium|Edg/.test(ua)?'Safari on a Mac':'a computer browser';
   eb.textContent='';const p=document.createElement('p');p.style.cssText='margin:0;font-weight:700';p.textContent='Something in this game didn\'t work properly.';
-  const det=document.createElement('p');det.className='nd-small';det.textContent='Details: '+m;
+  const det=document.createElement('p');det.className='nd-small';det.textContent='Details: '+m+(d.detailed?'':' (this device did not share more detail)');
   const b=document.createElement('button');b.type='button';b.className='nd-btn';b.textContent='Fix it for me (uses 1 change)';b.disabled=st.left.tweaks<=0;
-  b.onclick=()=>build('tweak',{gid:card.dataset.gid,text:'The game shows this error in the browser and does not work properly: "'+m+'". Find and fix the cause, check the rest of the code for similar problems, and make sure the game starts from the title screen and plays correctly.'});
-  eb.append(p,det,b);eb.hidden=false;
+  b.onclick=()=>build('tweak',{gid:card.dataset.gid,text:'On '+dev+', the game reports this error: "'+m+'".'+(d.detailed?'':' The browser hid the details, so check the whole game for anything that could fail on this device (sound setup, speech, storage, newer JavaScript features, event handling).')+' Find and fix the cause, check the rest of the code for similar problems, and make sure the game starts from the title screen and plays correctly on '+dev+'.'});
+  const x=document.createElement('button');x.type='button';x.className='nd-btn alt';x.textContent='Dismiss (the game works fine)';x.onclick=()=>{eb.hidden=true;eb.dataset.dismissed='1'};
+  const r=document.createElement('div');r.className='nd-row';r.append(b,x);
+  eb.append(p,det,r);eb.hidden=false;
 });
 if(code)start(false);
 })();

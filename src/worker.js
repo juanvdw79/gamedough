@@ -78,6 +78,7 @@ Hard technical rules:
 - Do not use localStorage, sessionStorage, cookies, alert, confirm, prompt or window.open (the game runs in a strict sandbox). Keep all state in variables.
 - Fill the whole window and stay responsive: resize the canvas on window resize and work in both landscape and portrait.
 - Controls must work with touch (pointer events), mouse and keyboard. Buttons and targets at least 64px.
+- It must work on iPhone and iPad Safari: create or resume the AudioContext inside a pointerup or touchend handler, use touch-action: none on the play area, avoid features Safari lacks, and never let a missing feature (sound, voice, vibration, fullscreen) stop the game; wrap them in try/catch.
 - Start with a calm title screen and a big Play button; audio may only start after that first tap. Include a clearly visible Sound on/off button and a Pause button.
 - Must be bug-free and playable for at least 5 minutes.
 - Keep the code compact: aim for under 35 KB. Use data arrays and loops instead of repeating similar code, keep comments short, and do not include long word lists (around 20 to 40 items is plenty).
@@ -267,11 +268,18 @@ async function play(gid, env) {
   if (!/^[a-z2-9]{10,40}$/.test(gid) || !env.ND) return new Response('Game not found', { status: 404 });
   const html = await env.ND.get('html:' + gid);
   if (!html) return new Response('Game not found', { status: 404, headers: { 'content-type': 'text/plain' } });
-  const shim = '<script>(function(){function M(){var d={};return{getItem:function(k){return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},setItem:function(k,v){d[k]=String(v)},removeItem:function(k){delete d[k]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}}' +
+  const shim = '<script>(function(){' +
+    "function M(){var d={};return{getItem:function(k){return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},setItem:function(k,v){d[k]=String(v)},removeItem:function(k){delete d[k]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}}" +
     "['localStorage','sessionStorage'].forEach(function(n){try{window[n].length}catch(e){try{Object.defineProperty(window,n,{value:M(),configurable:true})}catch(e2){}}});" +
-    "var sent=0;function rep(m){if(sent++>2)return;try{parent.postMessage({nd:'error',msg:String(m).slice(0,300)},'*')}catch(e){}}" +
-    "addEventListener('error',function(e){rep((e.message||'Script error')+(e.lineno?' (line '+e.lineno+')':''))});" +
-    "addEventListener('unhandledrejection',function(e){var r=e.reason;rep('Promise: '+(r&&r.message?r.message:r))});})();</script>";
+    "var sent=0,detailed=0;function rep(m,d){if(sent>2)return;if(!d&&detailed)return;sent++;if(d)detailed=1;try{parent.postMessage({nd:'error',msg:String(m).slice(0,300),detailed:!!d},'*')}catch(e){}}" +
+    "function desc(err){if(!err)return 'Unknown error';var s=err.message?String(err.message):String(err);var st=err.stack?String(err.stack).split('\\n').filter(function(l){return /\\d+:\\d+/.test(l)})[0]:'';var lm=st&&st.match(/:(\\d+):(\\d+)\\)?\\s*$/);return s+(lm?' (line '+lm[1]+')':'');}" +
+    "var wm=new WeakMap();function wrap(f){if(typeof f!=='function')return f;var w=wm.get(f);if(w)return w;w=function(){try{return f.apply(this,arguments)}catch(err){rep(desc(err),1);throw err}};wm.set(f,w);return w}" +
+    "var rAF=window.requestAnimationFrame;if(rAF)window.requestAnimationFrame=function(f){return rAF.call(window,wrap(f))};" +
+    "var sT=window.setTimeout,sI=window.setInterval;window.setTimeout=function(f){var a=[].slice.call(arguments);a[0]=wrap(f);return sT.apply(window,a)};window.setInterval=function(f){var a=[].slice.call(arguments);a[0]=wrap(f);return sI.apply(window,a)};" +
+    "var P=EventTarget.prototype,aE=P.addEventListener,rE=P.removeEventListener;P.addEventListener=function(t,f,o){return aE.call(this,t,wrap(f),o)};P.removeEventListener=function(t,f,o){return rE.call(this,t,(f&&wm.get(f))||f,o)};" +
+    "aE.call(window,'error',function(e){if(e.error&&e.error.message)rep(desc(e.error),1);else rep((e.message||'Script error')+(e.lineno?' (line '+e.lineno+')':''),!!e.lineno)});" +
+    "aE.call(window,'unhandledrejection',function(e){rep('Promise: '+desc(e.reason),1)});" +
+    "})();</script>";
   const m = html.match(/<head[^>]*>/i);
   const out = m ? html.replace(m[0], m[0] + shim) : shim + html;
   return new Response(out, {
