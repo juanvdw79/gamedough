@@ -11,5 +11,5 @@ It is a plain static site: every page is a single HTML file, with no build step.
 
 ## Publishing
 
-Cloudflare Pages deploys this repository automatically. Every push to `main` goes live within about a minute.
-In Cloudflare: Workers & Pages, Create, Pages, Connect to Git, pick this repository, leave the build command empty and the output directory as `/`.
+Cloudflare Workers deploys this repository automatically. Every push to `main` goes live within about a minute.
+`wrangler.jsonc` tells Cloudflare to serve this folder as a static site (with `404.html` for missing pages), and `.assetsignore` lists the files that are not part of the website.
