@@ -37,12 +37,13 @@ function state(f) {
     messages: f.messages.map(m => m.role === 'assistant' ? { role: m.role, text: visible(m.content), plan: planOf(m.content), options: optionsOf(m.content) } : { role: m.role, text: m.content }),
     games: f.games.map(g => ({ gid: g.gid, title: g.title, updated: g.updated })),
     returning: f.games.length > 0,
-    left: { builds: Math.max(0, LIMITS.builds - f.usage.builds), tweaks: Math.max(0, LIMITS.tweaks - f.usage.tweaks), msgs: Math.max(0, LIMITS.msgs - f.usage.msgs) },
+    left: { builds: Math.max(0, buildCap(f) - f.usage.builds), tweaks: Math.max(0, LIMITS.tweaks - f.usage.tweaks), msgs: Math.max(0, LIMITS.msgs - f.usage.msgs) },
     canTrade: canTrade(f), trade: TRADE.tweaks,
     busy: !!(f.busy && Date.now() - f.busy < 6 * 60 * 1000),
   };
 }
-const canTrade = f => f.usage.builds >= LIMITS.builds && f.usage.traded < TRADE.games && LIMITS.tweaks - f.usage.tweaks >= TRADE.tweaks;
+const buildCap = f => LIMITS.builds + (f.usage.extra || 0);
+const canTrade = f => f.usage.builds >= buildCap(f) && f.usage.traded < TRADE.games && LIMITS.tweaks - f.usage.tweaks >= TRADE.tweaks;
 // A family planning another game: the helper first learns if it's for the same child or someone new.
 const RETURN_Q = 'Welcome back! Is this new game for the same child as before, or for someone new?';
 function returningNote(f) {
@@ -333,10 +334,9 @@ async function api(path, req, env, ctx) {
     let attempts, game = null, isTrade = false;
     if (path === 'build') {
       if (!f.plan || !f.planOk) return json({ error: 'Approve a game plan first.' }, 400);
-      if (f.usage.builds >= LIMITS.builds) {
-        if (body.trade === true && canTrade(f)) isTrade = true;
-        else if (canTrade(f)) return json({ error: "You've used this month's new game. You can swap " + TRADE.tweaks + " changes for a 2nd game." }, 429);
-        else return json({ error: "You've used this month's new games. You can still make changes to your games." }, 429);
+      if (f.usage.builds >= buildCap(f)) {
+        if (canTrade(f)) return json({ error: "You've used this month's new game. Press Plan a new game to swap " + TRADE.tweaks + " changes for a 2nd game." }, 429);
+        return json({ error: "You've used this month's new games. You can still make changes to your games." }, 429);
       }
       attempts = [{ name: 'build', system: BUILDER, messages: [{ role: 'user', content: 'Here is the approved game plan. Build the game.\n\n' + f.plan }], finish: fullHtml }];
     } else {
@@ -358,13 +358,20 @@ async function api(path, req, env, ctx) {
     return streamGame(env, ctx, attempts, async html => {
       const g = await loadFam(env, code);
       let gid;
-      if (isBuild) { gid = rid(); g.games.unshift({ gid, title: titleOf(html, 'My game'), plan: f.plan, created: Date.now(), updated: Date.now() }); if (isTrade) { g.usage.tweaks += TRADE.tweaks; g.usage.traded++; } else g.usage.builds++; }
+      if (isBuild) { gid = rid(); g.games.unshift({ gid, title: titleOf(html, 'My game'), plan: f.plan, created: Date.now(), updated: Date.now() }); g.usage.builds++; }
       else { gid = game.gid; const it = g.games.find(x => x.gid === gid); if (it) { it.updated = Date.now(); it.title = titleOf(html, it.title); } g.usage.tweaks++; }
       await env.ND.put('html:' + gid, html, { expirationTtl: TTL });
       g.busy = 0; await saveFam(env, code, g);
       return Object.assign({ gid }, state(g));
     }, async () => { const g = await loadFam(env, code); g.busy = 0; await saveFam(env, code, g); },
     factsFor(env, isBuild ? f.plan : ((game && game.plan) || f.plan)).catch(() => null));
+  }
+
+  if (path === 'trade') { // swap changes for one more new game this month
+    if (!canTrade(f)) return json({ error: "A swap isn't available right now." }, 400);
+    f.usage.tweaks += TRADE.tweaks; f.usage.traded++; f.usage.extra = (f.usage.extra || 0) + 1;
+    await saveFam(env, code, f);
+    return json(state(f));
   }
 
   if (path === 'restart') {
