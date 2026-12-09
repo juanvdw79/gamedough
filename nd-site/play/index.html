@@ -86,7 +86,10 @@ a:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{
     box.textContent='';
     d.games.forEach((g,i)=>{const a=document.createElement('a');a.href='/nd/play/'+g.gid;a.target='_blank';a.rel='noopener';
       a.style.cssText='text-decoration:none;color:#1E1B3A;background:#fff;border:2px solid #E3EFEC;border-radius:22px;overflow:hidden;display:flex;flex-direction:column';
-      const top=document.createElement('div');top.style.cssText='height:120px;display:flex;align-items:center;justify-content:center;padding:14px;text-align:center;font:700 24px Fredoka,sans-serif;background:'+['#B5EAD7','#FFD8A8','#B8D8FF','#D9C2FA','#FFF1A8'][i%5];top.textContent=g.title;
+      const top=document.createElement('div');top.style.cssText='position:relative;width:100%;aspect-ratio:16/10;overflow:hidden;background:'+['#B5EAD7','#FFD8A8','#B8D8FF','#D9C2FA','#FFF1A8'][i%5];
+      const f=document.createElement('iframe');f.title='Small preview of '+g.title;f.tabIndex=-1;f.setAttribute('aria-hidden','true');f.setAttribute('sandbox','allow-scripts');f.loading='lazy';f.src='/nd/play/'+g.gid+'?v='+g.updated;
+      f.style.cssText='position:absolute;left:0;top:0;width:1280px;height:800px;border:0;transform-origin:0 0;pointer-events:none';
+      const fit=()=>{const k=top.clientWidth/1280;if(k>0)f.style.transform='scale('+k+')'};if(window.ResizeObserver)new ResizeObserver(fit).observe(top);setTimeout(fit,0);top.appendChild(f);
       const b=document.createElement('div');b.style.cssText='padding:14px 18px;display:flex;flex-direction:column;gap:4px';const n=document.createElement('span');n.style.cssText='font:600 20px Fredoka,sans-serif';n.textContent=g.title;const m=document.createElement('span');m.style.cssText='font-size:14px;color:#5A5670';m.textContent='Made for your child · Opens full screen';b.append(n,m);a.append(top,b);box.appendChild(a)});
     const more=document.createElement('a');more.href='/#start';more.className='nd-btn alt';more.style.cssText='text-decoration:none;align-self:center;justify-self:start;display:inline-flex;align-items:center';more.textContent='Change a game or make a new one';box.appendChild(more);
   }).catch(()=>empty('We could not reach NeuroDough right now. Please try again in a moment.','Go to NeuroDough'));
