@@ -43,12 +43,14 @@ function state(f) {
     returning: f.games.length > 0,
     left: { builds: Math.max(0, buildCap(f) - f.usage.builds) + cred(f).games, tweaks: Math.max(0, LIM(f).tweaks - f.usage.tweaks) + cred(f).tweaks, msgs: Math.max(0, LIM(f).msgs - f.usage.msgs) },
     tier: f.tier || 'standard', credits: cred(f), billing: !!f.billing, topups: { game: 399, changes: 299 },
-    canTrade: canTrade(f), trade: TRADE.tweaks,
+    canTrade: canTrade(f), tradeWhy: tradeWhy(f), trade: TRADE.tweaks,
     busy: !!(f.busy && Date.now() - f.busy < 6 * 60 * 1000),
   };
 }
 const buildCap = f => LIM(f).builds + (f.usage.extra || 0);
-const canTrade = f => f.usage.builds >= buildCap(f) && !cred(f).games && f.usage.traded < TRADE.games && LIM(f).tweaks - f.usage.tweaks >= TRADE.tweaks;
+const tweaksLeft = f => Math.max(0, LIM(f).tweaks - f.usage.tweaks) + cred(f).tweaks;
+const tradeWhy = f => f.usage.traded >= TRADE.games ? 'used' : tweaksLeft(f) < TRADE.tweaks ? 'changes' : null;
+const canTrade = f => f.usage.builds >= buildCap(f) && !cred(f).games && !tradeWhy(f);
 // A family planning another game: the helper first learns if it's for the same child or someone new.
 const RETURN_Q = 'Welcome back! Is this new game for the same child as before, or for someone new?';
 function returningNote(f) {
@@ -380,7 +382,8 @@ async function api(path, req, env, ctx) {
 
   if (path === 'trade') { // swap changes for one more new game this month
     if (!canTrade(f)) return json({ error: "A swap isn't available right now." }, 400);
-    f.usage.tweaks += TRADE.tweaks; f.usage.traded++; f.usage.extra = (f.usage.extra || 0) + 1;
+    const fromMonth = Math.min(TRADE.tweaks, Math.max(0, LIM(f).tweaks - f.usage.tweaks)); // this month's changes first, then top-ups
+    f.usage.tweaks += fromMonth; cred(f).tweaks -= TRADE.tweaks - fromMonth; f.usage.traded++; f.usage.extra = (f.usage.extra || 0) + 1;
     await saveFam(env, code, f);
     return json(state(f));
   }
