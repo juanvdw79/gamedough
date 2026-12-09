@@ -78,6 +78,7 @@ Hard technical rules:
 - Do not use localStorage, sessionStorage, cookies, alert, confirm, prompt or window.open (the game runs in a strict sandbox). Keep all state in variables.
 - Fill the whole window and stay responsive: resize the canvas on window resize and work in both landscape and portrait.
 - Controls must work with touch (pointer events), mouse and keyboard. Buttons and targets at least 64px.
+- Never pass negative, zero or NaN sizes to canvas drawing (arc, ellipse, roundRect, gradients, drawImage, getImageData): clamp radii and sizes with Math.max(0, ...), and keep layouts working on very small screens such as a phone preview.
 - It must work on iPhone and iPad Safari: create or resume the AudioContext inside a pointerup or touchend handler, use touch-action: none on the play area, avoid features Safari lacks, and never let a missing feature (sound, voice, vibration, fullscreen) stop the game; wrap them in try/catch.
 - Start with a calm title screen and a big Play button; audio may only start after that first tap. Include a clearly visible Sound on/off button and a Pause button.
 - Must be bug-free and playable for at least 5 minutes.
@@ -277,6 +278,13 @@ async function play(gid, env) {
     "var rAF=window.requestAnimationFrame;if(rAF)window.requestAnimationFrame=function(f){return rAF.call(window,wrap(f))};" +
     "var sT=window.setTimeout,sI=window.setInterval;window.setTimeout=function(f){var a=[].slice.call(arguments);a[0]=wrap(f);return sT.apply(window,a)};window.setInterval=function(f){var a=[].slice.call(arguments);a[0]=wrap(f);return sI.apply(window,a)};" +
     "var P=EventTarget.prototype,aE=P.addEventListener,rE=P.removeEventListener;P.addEventListener=function(t,f,o){return aE.call(this,t,wrap(f),o)};P.removeEventListener=function(t,f,o){return rE.call(this,t,(f&&wm.get(f))||f,o)};" +
+    "var C=window.CanvasRenderingContext2D&&CanvasRenderingContext2D.prototype;if(C){var nz=function(v){return v>0?v:0};" +
+    "var A=C.arc;C.arc=function(x,y,r,a,b,c){return A.call(this,x,y,nz(r),a,b,c)};" +
+    "var E=C.ellipse;if(E)C.ellipse=function(x,y,rx,ry,ro,a,b,c){return E.call(this,x,y,nz(rx),nz(ry),ro,a,b,c)};" +
+    "var G=C.createRadialGradient;C.createRadialGradient=function(x0,y0,r0,x1,y1,r1){return G.call(this,x0,y0,nz(r0),x1,y1,nz(r1))};" +
+    "var R=C.roundRect;if(R)C.roundRect=function(x,y,w,h,r){try{return R.apply(this,arguments)}catch(e){return R.call(this,x,y,w,h,0)}};" +
+    "var D=C.drawImage;C.drawImage=function(){try{return D.apply(this,arguments)}catch(e){if(!e||e.name!=='IndexSizeError'&&e.name!=='InvalidStateError')throw e}};" +
+    "var GI=C.getImageData;C.getImageData=function(x,y,w,h){try{return GI.apply(this,arguments)}catch(e){if(e&&e.name==='IndexSizeError')return new ImageData(1,1);throw e}};}" +
     "aE.call(window,'error',function(e){if(e.error&&e.error.message)rep(desc(e.error),1);else rep((e.message||'Script error')+(e.lineno?' (line '+e.lineno+')':''),!!e.lineno)});" +
     "aE.call(window,'unhandledrejection',function(e){rep('Promise: '+desc(e.reason),1)});" +
     "})();</script>";
