@@ -783,7 +783,7 @@ async function billing(path, req, env, origin) {
     if (!(await env.ND.get('fam:' + code))) return json({ error: 'Start NeuroDough with your code first.' }, 400);
     const params = {
       mode: 'payment', 'line_items[0][price]': price, 'line_items[0][quantity]': '1',
-      success_url: origin + '/?topup=done#start', cancel_url: origin + '/#start',
+      success_url: origin + '/?topup={CHECKOUT_SESSION_ID}#start', cancel_url: origin + '/#start',
       'automatic_tax[enabled]': 'true', integration_identifier: 'hosted_web_0001', 'invoice_creation[enabled]': 'true',
       'metadata[code]': code, 'metadata[topup]': item, 'payment_intent_data[metadata][topup]': item,
     };
@@ -791,6 +791,14 @@ async function billing(path, req, env, origin) {
     const rid = /^[A-Za-z0-9-]{16,64}$/.test(String(body.rid || '')) ? body.rid : null;
     const se = await stripe(env, 'POST', 'checkout/sessions', params, rid ? 'nd-topup-' + item + '-' + rid : undefined);
     return se && se.url ? json({ url: se.url }) : json({ error: 'Checkout could not start. Please try again in a moment.' }, 502);
+  }
+  if (path === 'topupdone') { // the family is back from paying: confirm with Stripe and add the credit now
+    const id = String(body.id || ''), code = normCode(body.code);
+    if (!/^cs_[A-Za-z0-9_]{10,200}$/.test(id) || !code || !env.STRIPE_SECRET_KEY) return json({ error: 'Bad request.' }, 400);
+    if (await env.ND.get('topup:' + id)) return json({ credited: true });
+    const se = await stripe(env, 'GET', 'checkout/sessions/' + id);
+    if (!se || se.id !== id || normCode(se.metadata && se.metadata.code) !== code) return json({ credited: false });
+    return json({ credited: await creditTopup(env, se) });
   }
   if (path === 'portal') {
     const sub = await subOf(env, normCode(body.code));
@@ -853,7 +861,7 @@ export default {
       if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
       try { return await stripeWebhook(req, env); } catch (e) { return json({ error: 'Webhook failed.' }, 500); }
     }
-    if (p === '/api/nd/checkout' || p === '/api/nd/session' || p === '/api/nd/portal' || p === '/api/nd/topup') {
+    if (p === '/api/nd/checkout' || p === '/api/nd/session' || p === '/api/nd/portal' || p === '/api/nd/topup' || p === '/api/nd/topupdone') {
       if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
       try { return await billing(p.slice(8), req, env, ndHost ? url.origin : 'https://neurodough.ca'); }
       catch (e) { return json({ error: 'Something went wrong. Please try again.' }, 500); }

@@ -396,12 +396,14 @@ addEventListener('message',e=>{
 // Header links to How it works / Pricing still work when signed in
 addEventListener('hashchange',()=>{if(st&&['#how','#pricing'].includes(location.hash)){intro(true);const t=document.querySelector(location.hash);if(t)t.scrollIntoView({behavior:'smooth',block:'start'})}});
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href$="#how"],a[href$="#pricing"]');if(!a||!st)return;const h=a.getAttribute('href').replace(/^.*#/,'#');if(location.hash===h){e.preventDefault();intro(true);const t=document.querySelector(h);if(t)t.scrollIntoView({behavior:'smooth',block:'start'})}});
-if(code)start(false).then(ok=>{if(!ok||!/[?&]topup=done/.test(location.search))return;
+if(code)start(false).then(async ok=>{const tm=location.search.match(/[?&]topup=([^&#]+)/);if(!ok||!tm)return;
   history.replaceState(null,'',location.pathname+'#start');const before=JSON.stringify(st.credits);let n=0;
+  if(/^cs_/.test(tm[1])){const c=await post('topupdone',{id:decodeURIComponent(tm[1])});if(c.credited){const d=await post('start');if(!d.error){st=d;render()}
+    $('ndErr').style.color='#0E6E66';$('ndErr').textContent='Thank you! Your top-up is ready.';setTimeout(()=>{$('ndErr').textContent='';$('ndErr').style.color=''},6000);return}}
   $('ndErr').style.color='#0E6E66';$('ndErr').textContent='Thank you! Adding your top-up...';
   const poll=async()=>{const d=await post('start');if(!d.error){st=d;render()}
     if(!d.error&&JSON.stringify(d.credits)!==before){$('ndErr').textContent='Your top-up is ready.';setTimeout(()=>{$('ndErr').textContent='';$('ndErr').style.color=''},6000);return}
-    if(++n<10)setTimeout(poll,2000);else{$('ndErr').style.color='';$('ndErr').textContent='Your payment went through. If your top-up does not show in a minute, refresh this page or email hello@gamedough.ca.'}};poll()});
+    if(++n<30)setTimeout(poll,2000);else{$('ndErr').style.color='';$('ndErr').textContent='Your payment went through. If your top-up does not show in a minute, refresh this page or email hello@gamedough.ca.'}};poll()});
 })();
 </script>
 
