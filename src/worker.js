@@ -349,7 +349,7 @@ async function api(path, req, env, ctx) {
       g.busy = 0; await saveFam(env, code, g);
       return Object.assign({ gid }, state(g));
     }, async () => { const g = await loadFam(env, code); g.busy = 0; await saveFam(env, code, g); },
-    isBuild ? factsFor(env, f.plan).catch(() => null) : null);
+    factsFor(env, isBuild ? f.plan : ((game && game.plan) || f.plan)).catch(() => null));
   }
 
   if (path === 'restart') {

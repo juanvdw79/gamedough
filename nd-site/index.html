@@ -142,7 +142,7 @@ a:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{
 <div id="ndBuild" hidden style="display: flex; flex-direction: column; gap: 8px">
 <p id="ndBuildMsg" style="margin: 0; font-weight: 800">Mixing the dough...</p>
 <div class="nd-bar"><div id="ndBarFill"></div></div>
-<div class="nd-row" style="justify-content: space-between"><p class="nd-small">This usually takes 2 to 4 minutes. Please keep this page open.</p><button id="ndMusic" type="button" aria-pressed="true" style="font: 800 14px Nunito, sans-serif; background: #FFFFFF; border: 2px solid #BDE9E4; border-radius: 999px; padding: 6px 14px; color: #0E6E66; cursor: pointer; min-height: 36px">Music: on</button></div>
+<div class="nd-row" style="justify-content: space-between"><p id="ndBuildWait" class="nd-small">This usually takes 2 to 4 minutes. Please keep this page open.</p><button id="ndMusic" type="button" aria-pressed="true" style="font: 800 14px Nunito, sans-serif; background: #FFFFFF; border: 2px solid #BDE9E4; border-radius: 999px; padding: 6px 14px; color: #0E6E66; cursor: pointer; min-height: 36px">Music: on</button></div>
 <div id="ndFact" hidden style="margin-top: 14px; background: #FFF6D6; border: 2px solid #F4D57A; border-radius: 18px; padding: 16px 20px"><p style="margin: 0 0 6px; font-weight: 800; font-size: 14px; color: #8A6A00">Did you know?</p><p id="ndFactText" aria-live="polite" style="margin: 0; font-size: 18px; line-height: 1.5; transition: opacity .4s"></p><div class="nd-row" style="margin-top: 10px; justify-content: space-between"><span id="ndFactCount" class="nd-small"></span><button id="ndFactNext" type="button" style="font: 800 14px Nunito, sans-serif; background: none; border: 0; color: #0E6E66; text-decoration: underline; cursor: pointer; min-height: 32px">Next fact</button></div></div>
 </div>
 <p id="ndErr" class="nd-err" role="alert"></p>
@@ -305,9 +305,10 @@ const FUN=['Mixing the dough...','Rolling out the levels...','Shaping the charac
 async function build(kind,body){
   if(busy)return;busy=true;$('ndErr').textContent='';$('ndBuild').hidden=false;
   // While building: fold the chat and earlier games so only the progress (and fun facts) show
-  chatOpen=false;$('ndChatBox').hidden=true;$('ndChatToggle').hidden=true;if(kind==='build')$('ndGames').hidden=true;intro(false);
+  chatOpen=false;$('ndChatBox').hidden=true;$('ndChatToggle').hidden=true;$('ndGames').hidden=true;intro(false);
   $('ndFact').hidden=true;let facts=[],fx=0,ftick=null;
-  $('ndMusic').hidden=kind!=='build';Music.label();if(kind==='build')Music.start();
+  $('ndMusic').hidden=false;Music.label();Music.start();
+  $('ndBuildWait').textContent=kind==='tweak'?'This usually takes about a minute. Please keep this page open.':'This usually takes 2 to 4 minutes. Please keep this page open.';
   const showFact=()=>{if(!facts.length)return;const el=$('ndFactText');el.style.opacity=0;setTimeout(()=>{el.textContent=facts[fx%facts.length];$('ndFactCount').textContent=(fx%facts.length+1)+' of '+facts.length;el.style.opacity=1;fx++},RMf?0:300)};
   $('ndFactNext').onclick=()=>{clearInterval(ftick);showFact();ftick=setInterval(showFact,12000)};
   window.scrollTo({top:$('ndApp').getBoundingClientRect().top+scrollY-20,behavior:RMf?'auto':'smooth'});
