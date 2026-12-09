@@ -460,7 +460,7 @@ async function play(gid, env) {
 // ---------------------------------------------------------------------------
 // GameDough game builder (kids, access-code pilot) and public gallery.
 // Secrets: BUILD_CODES (comma-separated access codes), ADMIN_KEY (review page).
-const B_LIMITS = { builds: 3, tweaks: 15 }; // per code, per calendar month
+const B_LIMITS = { builds: 1, tweaks: 5 }; // per code, per calendar month (same as NeuroDough)
 const SCREEN_MODEL = 'claude-haiku-5-5';
 const ADJ = ['Cosmic', 'Bouncy', 'Sparkly', 'Giggly', 'Turbo', 'Fuzzy', 'Mighty', 'Sneaky', 'Jolly', 'Zippy', 'Wobbly', 'Super', 'Clever', 'Brave', 'Sunny', 'Silly'];
 const NOUN = ['Pickle', 'Noodle', 'Dragon', 'Waffle', 'Comet', 'Penguin', 'Rocket', 'Taco', 'Otter', 'Muffin', 'Robot', 'Llama', 'Pancake', 'Gecko', 'Meteor', 'Dumpling'];
@@ -556,7 +556,7 @@ async function bapi(path, req, env, ctx) {
       : String(body.text || '').trim().slice(0, 600);
     if (raw.length < 3) return json({ error: isBuild ? 'Tell us your game idea first.' : 'Tell us what to change first.' }, 400);
     let game = null;
-    if (isBuild) { if (f.usage.builds >= B_LIMITS.builds) return json({ error: "You've made all your games for this month. You can still change your games!" }, 429); }
+    if (isBuild) { if (f.usage.builds >= B_LIMITS.builds) return json({ error: "You've made this month's game. You can still change your games!" }, 429); }
     else {
       game = f.games.find(g => g.gid === body.gid);
       if (!game) return json({ error: "That game wasn't found." }, 404);

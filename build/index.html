@@ -69,7 +69,7 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 <div class="nd-wrap" style="padding-top: 48px; padding-bottom: 44px; display: flex; flex-direction: column; gap: 14px">
 <span style="align-self: flex-start; font-weight: 800; font-size: 14px; background: #FFFFFF; border: 2px solid #F6C9B8; border-radius: 999px; padding: 6px 14px; color: #B2452A">Pilot · invite only</span>
 <h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 56px; line-height: 1.02">Game builder</h1>
-<p style="margin: 0; font-size: 19px; line-height: 1.5; max-width: 38em">Describe a game, then squish and shape it until it's just right. Each month you can make 3 new games and ask for 15 changes. Send your favourites to the <a href="/gallery/" style="font-weight: 800">gallery</a> for everyone to play.</p>
+<p style="margin: 0; font-size: 19px; line-height: 1.5; max-width: 38em">Describe a game, then squish and shape it until it's just right. Each month you can make 1 new game and ask for 5 changes. Send your favourites to the <a href="/gallery/" style="font-weight: 800">gallery</a> for everyone to play.</p>
 </div>
 </section>
 
@@ -94,7 +94,7 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 <div class="nd-row" id="bChips"></div>
 <div class="nd-row"><button id="bGo" class="nd-btn warm" type="submit" style="font-family: Fredoka, sans-serif; font-weight: 600; font-size: 20px">Shape it!</button><span class="nd-small">Please don't type your name or anything about where you live.</span></div>
 </form>
-<p id="bNoBuilds" class="nd-small" hidden>You've made all 3 games for this month. You can still change your games below!</p>
+<p id="bNoBuilds" class="nd-small" hidden>You've made this month's game. You can still change your games below!</p>
 
 <p id="bReply" hidden style="margin: 0; padding: 14px 18px; border-radius: 18px; font-size: 17px; line-height: 1.5"></p>
 <div id="ndBuild" hidden style="display: flex; flex-direction: column; gap: 8px">
@@ -137,7 +137,7 @@ const STATUS={none:'',pending:'Waiting for a grown-up at GameDough to check it f
 function render(){
   $('bGate').hidden=true;$('bApp').hidden=false;
   $('bHi').textContent='Hi, '+st.maker+'!';
-  $('bLeft').textContent='This month: '+st.left.builds+' new games · '+st.left.tweaks+' changes left';
+  $('bLeft').textContent='This month: '+st.left.builds+(st.left.builds==1?' new game':' new games')+' · '+st.left.tweaks+(st.left.tweaks==1?' change':' changes')+' left';
   $('bIdea').hidden=st.left.builds<=0;$('bNoBuilds').hidden=st.left.builds>0;$('bGo').disabled=busy;
   const box=$('bGames');box.textContent='';
   if(st.games.length){const h=document.createElement('h3');h.style.cssText='margin:0;font-family:Fredoka,sans-serif;font-size:24px';h.textContent='Your games';box.appendChild(h)}
