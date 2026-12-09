@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shopping Cart Derby | GameDough</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: zippy cartoon supermarket race, Saturday-morning silly
+   IDEA: a handheld arcade cabinet; the supermarket aisle is the race track
+   PICTURE: arcade racer view down a shelf-lined aisle, carts jostling, soup cans flying
+   COLOUR and TYPE: price-tag teal housing, sale-sticker yellow, tomato red; Luckiest Guy + Nunito
+   LAYOUT: title, game screen, touch pad, how-to cards */
+:root{color-scheme:light dark;--bg:light-dark(#1d5866,#0c2a31);--ink:light-dark(#fffbe8,#f3f0dc);--case:light-dark(#103740,#06191d);--slime:#ffd23f;--red:#ff5a4e;--cream:#fff4cf}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Luckiest Guy",Impact,sans-serif;font-weight:400;letter-spacing:.02em}
+button{font:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="description" content="Play Shopping Cart Derby free on GameDough.">
+<style>.board{display:none!important}#mpBtn{display:none!important}body>header{padding-top:52px!important}</style>
+</head>
+<body>
+<a href="/games/" style="position: fixed; top: 8px; left: 8px; z-index: 50; font: 800 14px Nunito, system-ui, sans-serif; background: #FFFDF8; color: #1E1B3A; border-radius: 999px; padding: 8px 14px; text-decoration: none; box-shadow: 0 3px 0 rgba(0,0,0,.25)">&larr; GameDough</a>
+
+<style>
+header{padding:20px max(4vw,16px) 6px;display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap;max-width:1100px;margin:auto}
+header h1{margin:0;font-size:clamp(36px,6vw,52px);line-height:1.05;color:var(--slime);text-shadow:0 4px 0 #0c3a2a}
+header p{margin:0;opacity:.85;max-width:44ch}
+</style>
+<header>
+  <h1>Shopping Cart Derby</h1>
+  <p>Three laps of the supermarket. Dodge the spills, smash the soup, win the race.</p>
+</header>
+
+<style>
+.wrap{max-width:1100px;margin:auto;padding:10px max(4vw,12px) 24px}
+.case{background:var(--case);border-radius:26px;padding:clamp(8px,1.6vw,16px);box-shadow:0 14px 0 rgba(0,0,0,.25),inset 0 2px 0 rgba(255,255,255,.08)}
+.screen{position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#8fd3f4;touch-action:none}
+.screen canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:16px;background:rgba(16,32,16,.74);color:var(--cream)}
+.ov[hidden]{display:none}
+.go.alt{background:#7ee8ff;color:#10303a;box-shadow:0 5px 0 #3a9ab0;font-size:18px;padding:10px 24px}
+.mpp{display:flex;flex-direction:column;align-items:center;gap:8px}.mpp[hidden]{display:none}
+.mpl{display:flex;gap:8px;align-items:center;font-weight:800}
+.mpl input{font:800 20px Nunito,sans-serif;letter-spacing:.15em;text-transform:uppercase;width:7em;min-height:44px;border-radius:12px;border:2px solid #7ee8ff;background:#fff8e1;color:#3a2600;padding:6px 10px;text-align:center}
+.ov .go[hidden]{display:none}
+.ov .big{font-size:clamp(30px,6vw,56px);line-height:1.05;color:var(--slime);text-shadow:0 4px 0 #0c3a2a}
+.ov p{margin:0;max-width:42ch;font-size:clamp(14px,2vw,17px)}
+.go{background:var(--slime);color:#3a2600;border:0;border-radius:999px;padding:12px 30px;font-family:"Luckiest Guy",sans-serif;font-size:22px;min-height:48px;box-shadow:0 5px 0 #a07800}
+.go:active{transform:translateY(3px);box-shadow:0 2px 0 #a07800}
+.go:focus-visible,.pad button:focus-visible,.tg:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.pad{display:grid;grid-template-columns:1fr repeat(2,minmax(0,170px));gap:8px;margin-top:12px;align-items:stretch;user-select:none;-webkit-user-select:none}
+.pad button{min-height:56px;border:0;border-radius:14px;background:#2d5534;color:var(--cream);font-weight:800;font-size:15px;box-shadow:0 4px 0 #0e2213;touch-action:none}
+.pad button.on{transform:translateY(3px);box-shadow:0 1px 0 #0e2213;background:#3c6d44}
+.pad .arrow{font-size:22px}
+.pad .sprint{background:var(--slime);color:#3a2600;font-family:"Luckiest Guy",sans-serif;font-size:20px;box-shadow:0 4px 0 #a07800}
+.tog{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tg{background:none;border:2px solid #4b7a52;color:var(--cream);border-radius:999px;padding:6px 14px;min-height:44px;font-weight:800}
+.tg[aria-pressed=true]{background:#4b7a52}
+@media(max-width:600px){.pad{grid-template-columns:repeat(2,minmax(0,1fr))}.pad .tog{grid-column:1/-1;justify-content:center;order:9}}
+</style>
+<main class="wrap">
+  <div class="case">
+    <div class="screen" id="screen">
+      <canvas id="cv" width="800" height="450" aria-label="Shopping Cart Derby game screen"></canvas>
+      <div class="ov" id="ov">
+        <div class="big" id="ovT">Shopping Cart Derby</div>
+        <p id="ovP">Race shopping carts through the supermarket. Steer around wet floors and box piles, smash the soup displays, grab TURBO coupons, and beat five other carts over three laps.</p>
+        <button class="go" id="goBtn">Race solo</button>
+        <button class="go alt" id="mpBtn" type="button">Race with friends</button>
+        <div class="mpp" id="mpPanel" hidden>
+          <label class="mpl">Room code <input id="mpCode" maxlength="8" autocomplete="off" spellcheck="false"></label>
+          <button class="go" id="mpJoin" type="button">Join room</button>
+          <p id="mpMsg"></p>
+        </div>
+        <button class="go alt" id="leaveBtn" type="button" hidden>Leave match</button>
+      </div>
+    </div>
+    <div class="pad" aria-label="Controls">
+      <div class="tog"><button class="tg" id="mute" type="button" aria-pressed="false">Sound on</button><button class="tg" id="music" type="button" aria-pressed="false">Music on</button><button class="tg" id="calm" type="button" aria-pressed="false">Calm mode off</button><button class="tg" id="escBtn" type="button">Quick escape (Q)</button></div>
+      <button class="sprint" id="brakeBtn">Brake</button>
+      <button class="sprint" id="turboBtn">Turbo!</button>
+    </div>
+  </div>
+</main>
+
+<style>
+.board{max-width:1100px;margin:auto;padding:4px max(4vw,12px) 18px}
+.board .in{background:rgba(0,0,0,.22);border-radius:22px;padding:18px clamp(14px,2.4vw,24px)}
+.bh{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;justify-content:space-between}
+.board h2{margin:0;font-size:clamp(26px,4vw,34px);line-height:1.05;color:var(--slime)}
+.nick{display:flex;gap:8px;align-items:center;font-weight:800;font-size:15px}
+.nick input{font:600 16px Nunito,sans-serif;min-height:44px;width:12em;border-radius:12px;border:2px solid #4b7a52;background:#fff8e1;color:#3a2600;padding:6px 10px}
+.nick input:focus-visible,.tabs button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 6px}
+.tabs button{min-height:44px;border:0;border-radius:999px;padding:8px 16px;background:#2d5534;color:var(--cream);font-weight:800;font-size:15px}
+.tabs button[aria-selected=true]{background:var(--slime);color:#3a2600}
+#bdesc{margin:6px 0 10px;opacity:.9;font-size:15px}
+#blist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+#blist li{display:grid;grid-template-columns:2.4em minmax(0,1fr) auto;gap:10px;align-items:center;background:rgba(255,255,255,.07);border-radius:12px;padding:8px 14px}
+#blist li.me{background:rgba(182,227,60,.25);outline:2px solid var(--slime)}
+#blist li.gap{display:block;background:none;text-align:center;padding:0;font-size:22px;line-height:1;opacity:.7}
+#blist .r{font-family:"Luckiest Guy",sans-serif;font-size:20px;color:var(--slime)}
+#blist .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800}
+#blist .v{font-family:"Luckiest Guy",sans-serif;font-size:20px;white-space:nowrap;text-align:right}
+#bmsg{margin:10px 0 0;font-size:14px;opacity:.85}
+</style>
+<section class="board" aria-labelledby="bh2"><div class="in">
+  <div class="bh"><h2 id="bh2">Leaderboard</h2>
+    <label class="nick" for="nick">Your name <input id="nick" maxlength="16" placeholder="Cart Racer" autocomplete="off"></label></div>
+  <div class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-c="best" aria-selected="true">Top score</button>
+    <button role="tab" data-c="lap" aria-selected="false">Fastest Lap of the Month</button>
+    <button role="tab" data-c="wins" aria-selected="false">Most Wins of the Month</button>
+    <button role="tab" data-c="smash" aria-selected="false">Can Crusher of the Month</button>
+  </div>
+  <p id="bdesc">Top 20 race scores, all time.</p>
+  <ol id="blist"></ol>
+  <p id="bmsg">Loading the leaderboard...</p>
+</div></section>
+
+
+<style>.how{max-width:1100px;margin:auto;padding:4px max(4vw,12px) 40px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px}.how div{background:rgba(0,0,0,.2);border-radius:18px;padding:16px 18px}.how h2{margin:0 0 4px;font-size:22px;color:var(--slime)}.how p{margin:0;font-size:15px}kbd{background:var(--cream);color:#1f3a0a;border-radius:6px;padding:1px 6px;font:800 13px Nunito,sans-serif;white-space:nowrap}</style>
+<section class="how">
+  <div><h2>Drive</h2><p>Your cart speeds up by itself. Steer with <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>, and brake with <kbd>↓</kbd> or <kbd>S</kbd>. On a phone, hold the left or right side of the screen to steer.</p></div>
+  <div><h2>Turbo</h2><p>Drive over TURBO coupons to store up to three. Press <kbd>Space</kbd> or the Turbo button for a big burst of speed.</p></div>
+  <div><h2>Watch out</h2><p>Wet floors spin you out, box piles stop you hard, and shoppers push their carts slowly in the way. Bumping the shelves slows you down too.</p></div>
+  <div><h2>Can smash</h2><p>Crash through soup can displays for 60 bonus points each. It costs a little speed, so choose your moments.</p></div>
+  <div><h2>Scoring</h2><p>Points for your finishing place, for a fast time and for every display you smash. The leaderboard also tracks your fastest lap and your wins this month.</p></div>
+  <div><h2>Race friends</h2><p><b>Coming soon to GameDough.</b> Press Race with friends, pick a room code and share it. When everyone is in, anyone presses Start race and you all get the same countdown. Friends show up as carts with their names.</p></div>
+  <div><h2>Quick escape</h2><p>Press <kbd>Q</kbd> or the Quick escape button to pause, go silent and switch to a times tables worksheet. Press <kbd>Esc</kbd> or Done to come back.</p></div>
+  <div><h2>Calm mode</h2><p>Slows every cart a little, softens steering, and turns off screen shake, speed lines and bouncing, for players who get motion sick.</p></div>
+</section>
+
+<style>
+#esc{position:fixed;inset:0;z-index:9999;overflow:auto;background:#eef0ec;color:#1d2a44;font:17px/1.5 Arial,Helvetica,sans-serif;color-scheme:light;padding:clamp(10px,4vw,40px)}
+#esc[hidden]{display:none}
+body.esc{overflow:hidden}
+.ws{max-width:780px;margin:auto;background:#fffef9 repeating-linear-gradient(transparent 0 37px,#d3e2f2 37px 38px);border-radius:6px;box-shadow:0 2px 14px rgba(0,0,0,.15);padding:26px 26px 26px 62px;position:relative}
+.ws::before{content:"";position:absolute;left:42px;top:0;bottom:0;width:2px;background:#f0a5a5}
+.wsh{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 20px;align-items:baseline}
+.ws h2{margin:0;font:700 27px/1.2 Georgia,"Times New Roman",serif;color:#1d2a44}
+.wsm{display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:15px}
+.wsm select{font:16px Arial,sans-serif;min-height:40px;border:1px solid #9aa8c0;border-radius:6px;padding:4px 8px;background:#fff;color:#1d2a44}
+.wsi{margin:10px 0 0;font-size:15px;color:#4a5670}
+.wsq{padding-left:1.8em;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:8px 30px;margin:16px 0 20px}
+.wsq li{font-size:21px;white-space:nowrap;padding-left:4px}
+.wsq input{width:3.4em;font:21px Arial,sans-serif;min-height:40px;border:0;border-bottom:2px solid #1d2a44;background:transparent;text-align:center;color:#1d2a44;border-radius:0}
+.wsq input:focus-visible,.wsb button:focus-visible,.wsm select:focus-visible{outline:2px solid #2a6fd6;outline-offset:2px}
+.wsq li.ok input{border-color:#1a8a3a;color:#1a8a3a}.wsq li.no input{border-color:#c62828;color:#c62828}
+.wsq .fix{font-size:14px;color:#c62828;margin-left:6px}
+.wsb{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.wsb button{font:600 16px Arial,sans-serif;min-height:44px;padding:8px 18px;border-radius:6px;border:1px solid #2a4f8a;background:#2a4f8a;color:#fff;cursor:pointer}
+.wsb #wsNew{background:#fff;color:#2a4f8a}
+.wsb .wsd{margin-left:auto;background:none;border:0;color:#8a94a8;font-weight:400;font-size:14px}
+#wsScore{font-weight:700}
+@media(max-width:600px){.ws{padding:20px 16px 20px 40px}.ws::before{left:26px}}
+</style>
+<div id="esc" hidden role="dialog" aria-label="Times tables practice">
+  <div class="ws">
+    <div class="wsh"><h2>Times Tables Practice</h2>
+      <div class="wsm"><span>Date: <b id="wsDate"></b></span><label>Level <select id="wsAge"></select></label></div></div>
+    <p class="wsi">Write each answer, then press Check answers.</p>
+    <ol class="wsq" id="wsQ"></ol>
+    <div class="wsb"><button type="button" id="wsCheck">Check answers</button><button type="button" id="wsNew">New sheet</button><span id="wsScore" role="status"></span><button type="button" class="wsd" id="wsDone">Done</button></div>
+  </div>
+</div>
+<script>
+{
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const W=800,H=450,GY=380;
+const ov=document.getElementById('ov'),ovT=document.getElementById('ovT'),ovP=document.getElementById('ovP'),goBtn=document.getElementById('goBtn');
+const muteBtn=document.getElementById('mute'),calmBtn=document.getElementById('calm'),musicBtn=document.getElementById('music');
+let best=0,muted=false,calm=false,musicOn=true;
+try{best=+localStorage.getItem('cd-best')||0;muted=localStorage.getItem('cd-mute')==='1';calm=localStorage.getItem('cd-calm')==='1';musicOn=localStorage.getItem('cd-music')!=='0'}catch(e){}
+function syncToggles(){muteBtn.textContent=muted?'Sound off':'Sound on';muteBtn.setAttribute('aria-pressed',String(muted));calmBtn.textContent=calm?'Calm mode on':'Calm mode off';calmBtn.setAttribute('aria-pressed',String(calm));musicBtn.textContent=musicOn?'Music on':'Music off';musicBtn.setAttribute('aria-pressed',String(!musicOn))}
+syncToggles();
+
+
+// ---------- audio ----------
+let ac=null,noise=null;
+function au(){
+  if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)();const b=ac.createBuffer(1,ac.sampleRate,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;noise=b}catch(e){ac=null}}
+  if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});
+  mInit();
+}
+const vol=v=>calm?v*.45:v;
+function nz(dur,f1,f2,type,v){
+  if(!ac||muted)return;const t=ac.currentTime,n=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();
+  n.buffer=noise;f.type=type;f.frequency.setValueAtTime(f1,t);f.frequency.exponentialRampToValueAtTime(f2,t+dur);f.Q.value=4;
+  g.gain.setValueAtTime(vol(v),t);g.gain.exponentialRampToValueAtTime(.001,t+dur);n.connect(f);f.connect(g);g.connect(ac.destination);n.start(t);n.stop(t+dur);
+}
+function tone(f1,f2,dur,type,v){
+  if(!ac||muted)return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();
+  o.type=type;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+  g.gain.setValueAtTime(vol(v),t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+dur);
+}
+// ---------- music ----------
+let mg=null,white=null,mStep=0,mNext=0;
+const _=null;
+const BASS=[45,_,45,57,45,_,45,57, 41,_,41,53,41,_,41,53, 43,_,43,55,43,_,43,55, 40,_,40,52,44,_,44,56];
+const MEL_A=[69,_,72,_,76,_,74,72, 69,_,_,_,65,_,67,_, 67,_,71,_,74,_,72,71, 68,_,_,_,64,_,_,_];
+const MEL_B=[76,_,77,_,76,_,74,_, 72,_,74,_,72,_,69,_, 71,_,72,_,74,_,76,_, 77,_,76,_,74,_,71,_];
+function mInit(){
+  if(mg||!ac)return;mg=ac.createGain();mg.gain.value=0;mg.connect(ac.destination);
+  white=ac.createBuffer(1,ac.sampleRate*.3,ac.sampleRate);const d=white.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  setInterval(mTick,25);
+}
+function mNote(m,t,dur,type,v,cut){
+  const o=ac.createOscillator(),g=ac.createGain(),f=ac.createBiquadFilter();o.type=type;o.frequency.value=440*Math.pow(2,(m-69)/12);
+  f.type='lowpass';f.frequency.value=cut;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(f);f.connect(g);g.connect(mg);o.start(t);o.stop(t+dur+.02);
+}
+function mNoise(t,dur,v,type,fr){const n=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();n.buffer=white;f.type=type;f.frequency.value=fr;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);n.connect(f);f.connect(g);g.connect(mg);n.start(t);n.stop(t+dur+.02)}
+function mKick(t){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(45,t+.12);g.gain.setValueAtTime(.9,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);o.connect(g);g.connect(mg);o.start(t);o.stop(t+.18)}
+function mTick(){
+  if(!ac||!mg)return;
+  const on=state==='play'&&musicOn&&!muted;
+  const lvlv=calm?.08:.15;
+  mg.gain.setTargetAtTime(on?lvlv:0,ac.currentTime,.08);
+  if(!on){mNext=0;return}
+  if(mNext<ac.currentTime)mNext=ac.currentTime+.05;
+  const tense=!!(P&&P.lap===LAPS&&!P.finished);
+  const bpm=(calm?118:138)+(tense?14:0),step=60/bpm/2;
+  while(mNext<ac.currentTime+.12){
+    const t=mNext,i=mStep%32,sec=Math.floor(mStep/32)%2,b=BASS[i],m=(sec?MEL_B:MEL_A)[i];
+    if(b!==null)mNote(b,t,step*.8,'sawtooth',.22,700);
+    if(m!==null)mNote(m+12,t,step*.5,'square',.11,2600);
+    if(i%4===0)mKick(t);
+    if(i%4===2)mNoise(t,.1,.28,'bandpass',2000);
+    if(!calm&&i%2===1)mNoise(t,.03,.12,'highpass',7500);
+    if(tense&&i%8===6)mNote(81,t,step*.4,'triangle',.08,4000);
+    mNext+=step;mStep++;
+  }
+}
+
+const sBump=()=>{nz(.2,600,120,'lowpass',.35);tone(120,60,.15,'square',.06)};
+const sSmash=()=>{for(let i=0;i<5;i++)setTimeout(()=>tone(900+Math.random()*900,300,.12,'triangle',.05),i*40);nz(.35,3000,400,'bandpass',.25)};
+const sSplash=()=>nz(.45,1500,200,'lowpass',.32);
+const sTurbo=()=>{nz(.6,300,3000,'bandpass',.25);tone(200,800,.5,'sawtooth',.05)};
+const sPick=()=>tone(600,1300,.18,'triangle',.07);
+const sBeep=f=>tone(f,f,.2,'square',.07);
+const sLap=()=>[659,880].forEach((f,i)=>setTimeout(()=>tone(f,f,.15,'square',.07),i*120));
+const sWin=()=>[523,659,784,1046,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,f,.16,'square',.07),i*120));
+
+// ---------- helpers ----------
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+function mk(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);return c}
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h)}
+const ord=n=>n+(n%10===1&&n%100!==11?'st':n%10===2&&n%100!==12?'nd':n%10===3&&n%100!==13?'rd':'th');
+const fmt=t=>{t=Math.max(0,t);const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(2)};
+function seeded(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+// ---------- sprites ----------
+const SHIRTS=['#3d8bd9','#e86a5c','#2a9d6a','#e0a12a','#8e6bb8','#e85d9a','#20b2aa','#ff8a2e'];
+function cartImg(shirt,lean){return mk(130,120,(g)=>{
+  g.save();g.translate(65,0);g.transform(1,0,lean*.18,1,0,0);g.translate(-65,0);
+  g.fillStyle='#222';g.beginPath();g.ellipse(26,108,10,9,0,0,7);g.ellipse(104,108,10,9,0,0,7);g.fill();
+  g.fillStyle='#e0b48a';g.beginPath();g.arc(65,30,18,0,7);g.fill();g.fillStyle='#3a2414';g.beginPath();g.arc(65,26,18,Math.PI,0);g.fill();
+  g.fillStyle=shirt;g.beginPath();g.roundRect?g.roundRect(44,42,42,30,10):g.rect(44,42,42,30);g.fill();
+  g.strokeStyle=shirt;g.lineWidth=8;g.lineCap='round';g.beginPath();g.moveTo(48,50);g.lineTo(28,58);g.moveTo(82,50);g.lineTo(102,58);g.stroke();
+  g.fillStyle='rgba(180,190,200,.35)';g.fillRect(14,56,102,40);
+  g.strokeStyle='#b8c2cc';g.lineWidth=3;g.strokeRect(14,56,102,40);g.lineWidth=1.6;for(let x=24;x<116;x+=10){g.beginPath();g.moveTo(x,56);g.lineTo(x,96);g.stroke()}for(let y=66;y<96;y+=10){g.beginPath();g.moveTo(14,y);g.lineTo(116,y);g.stroke()}
+  g.fillStyle='#e23d2d';g.fillRect(8,50,114,7);g.fillStyle='#9aa4ad';g.fillRect(20,96,4,12);g.fillRect(106,96,4,12);g.fillRect(18,98,94,4);
+  g.restore()})}
+function shopperImg(){return mk(110,170,(g)=>{
+  g.fillStyle='#2b2b3a';g.fillRect(36,120,14,42);g.fillRect(58,120,14,42);
+  g.fillStyle='#6b7a8a';g.beginPath();g.roundRect?g.roundRect(26,58,58,68,14):g.rect(26,58,58,68);g.fill();
+  g.fillStyle='#c99a6a';g.beginPath();g.arc(55,40,20,0,7);g.fill();g.fillStyle='#8a8a8a';g.beginPath();g.arc(55,34,20,Math.PI,0);g.fill();
+  g.fillStyle='rgba(180,190,200,.4)';g.fillRect(8,96,94,46);g.strokeStyle='#b8c2cc';g.lineWidth=3;g.strokeRect(8,96,94,46);
+  g.fillStyle='#ffd23f';g.fillRect(20,86,22,14);g.fillStyle='#7ab04c';g.fillRect(48,82,18,18);g.fillStyle='#e86a5c';g.fillRect(70,88,20,12);
+  g.fillStyle='#222';g.beginPath();g.ellipse(18,160,8,8,0,0,7);g.ellipse(92,160,8,8,0,0,7);g.fill()})}
+const IMG={
+  spill:mk(160,90,g=>{g.fillStyle='rgba(120,190,255,.75)';g.beginPath();g.ellipse(80,74,76,14,0,0,7);g.fill();g.fillStyle='rgba(255,255,255,.6)';g.beginPath();g.ellipse(60,70,20,4,0,0,7);g.fill();
+    g.fillStyle='#ffd23f';g.beginPath();g.moveTo(96,74);g.lineTo(112,10);g.lineTo(128,74);g.closePath();g.fill();g.strokeStyle='#5a3a00';g.lineWidth=2;g.stroke();g.fillStyle='#222';g.font='bold 11px sans-serif';g.textAlign='center';g.fillText('WET',112,46);g.fillText('!',112,32)}),
+  boxes:mk(130,120,g=>{const box=(x,y,w,h)=>{g.fillStyle='#c48a4a';g.fillRect(x,y,w,h);g.strokeStyle='#7a5022';g.lineWidth=2;g.strokeRect(x,y,w,h);g.fillStyle='#e0b070';g.fillRect(x+w/2-4,y,8,h)};
+    box(6,62,58,56);box(66,62,58,56);box(34,8,60,54)}),
+  cans:mk(140,120,g=>{const can=(x,y)=>{g.fillStyle='#d23a2a';g.fillRect(x,y,22,28);g.fillStyle='#f4ead2';g.fillRect(x,y+9,22,10);g.fillStyle='#9aa4ad';g.fillRect(x,y,22,3);g.fillRect(x,y+25,22,3)};
+    for(let r=0;r<4;r++)for(let i=0;i<4-r;i++)can(14+i*28+r*14,90-r*28);g.fillStyle='#ffd23f';g.fillRect(40,0,60,14);g.fillStyle='#c0392b';g.font='bold 11px sans-serif';g.textAlign='center';g.fillText('SALE!',70,11)}),
+  coupon:mk(110,70,g=>{g.fillStyle='rgba(255,214,58,.35)';g.beginPath();g.ellipse(55,35,54,33,0,0,7);g.fill();g.fillStyle='#fff';g.fillRect(10,14,90,42);g.strokeStyle='#e23d2d';g.setLineDash([5,4]);g.lineWidth=3;g.strokeRect(14,18,82,34);g.setLineDash([]);
+    g.fillStyle='#e23d2d';g.font='bold 18px sans-serif';g.textAlign='center';g.fillText('TURBO',55,42)}),
+  banner:mk(400,80,g=>{for(let i=0;i<40;i++){g.fillStyle=(i+(i>=20?1:0))%2?'#111':'#fff';g.fillRect((i%20)*20,i>=20?40:0,20,40)}g.fillStyle='#ffd23f';g.fillRect(90,12,220,56);g.fillStyle='#3a2600';g.font='bold 30px sans-serif';g.textAlign='center';g.fillText('START  ·  FINISH',200,52)}),
+};
+const SIGNS=['AISLE 1 · CEREAL','AISLE 4 · SNACKS','AISLE 7 · FROZEN','AISLE 9 · PASTA','AISLE 12 · CANDY','AISLE 15 · SOUP'].map(t=>mk(300,70,g=>{g.fillStyle='#1e6fbf';g.beginPath();g.roundRect?g.roundRect(4,10,292,56,10):g.rect(4,10,292,56);g.fill();g.fillStyle='#9aa4ad';g.fillRect(60,0,4,12);g.fillRect(236,0,4,12);g.fillStyle='#fff';g.font='bold 26px sans-serif';g.textAlign='center';g.fillText(t,150,48)}));
+const CARTS=SHIRTS.map(c=>({c:cartImg(c,0),l:cartImg(c,-1),r:cartImg(c,1)}));
+const SHOPPER=shopperImg();
+const SPR={spill:{w:700,hit:'spill'},boxes:{w:620,hit:'boxes'},cans:{w:650,hit:'cans'},coupon:{w:380,hit:'coupon',fly:260}};
+
+// ---------- track ----------
+const SEG=200,ROADW=2000,CAMH=1000,DRAW=150,CAMD=1/Math.tan(50*Math.PI/180),PZ=CAMH*CAMD,LAPS=3,RUMBLE=3;
+const MAXS=SEG*52;
+let segs=[],N=0,TRACKLEN=0,START_SEG=0;
+const lastY=()=>segs.length?segs[segs.length-1].p2.world.y:0;
+function addSeg(curve,y){const n=segs.length;segs.push({i:n,p1:{world:{y:lastY(),z:n*SEG},camera:{},screen:{}},p2:{world:{y,z:(n+1)*SEG},camera:{},screen:{}},curve,sprites:[],cars:[],dark:Math.floor(n/RUMBLE)%2,prod:(n*7919>>2)%7})}
+const easeIn=(a,b,p)=>a+(b-a)*p*p,easeIO=(a,b,p)=>a+(b-a)*(.5-Math.cos(p*Math.PI)/2);
+function addRoad(e,h,l,curve,hill){const sy=lastY(),ey=sy+hill*SEG,t=e+h+l;let n;
+  for(n=0;n<e;n++)addSeg(easeIn(0,curve,n/e),easeIO(sy,ey,n/t));
+  for(n=0;n<h;n++)addSeg(curve,easeIO(sy,ey,(e+n)/t));
+  for(n=0;n<l;n++)addSeg(easeIO(curve,0,n/l),easeIO(sy,ey,(e+h+n)/t))}
+function buildTrack(){
+  segs=[];const S=22,M=40,L=70;
+  addRoad(S,S,S,0,0);addRoad(M,M,M,0,0);addRoad(S,M,S,3,0);addRoad(S,S,S,0,4);addRoad(S,S,S,-4,0);addRoad(S,S,S,4,0);addRoad(S,S,S,0,-4);
+  addRoad(M,M,M,-3,0);addRoad(S,L,S,0,0);addRoad(S,M,S,5,2);addRoad(S,S,S,-5,-2);addRoad(M,S,M,2,0);addRoad(S,M,S,-2,3);addRoad(S,M,S,0,-3);
+  addRoad(S,S,S,-4,0);addRoad(S,S,S,0,-lastY()/SEG);addRoad(S,S,S,0,0);
+  N=segs.length;TRACKLEN=N*SEG;START_SEG=Math.floor(PZ/SEG);
+  const R=seeded(20261208);
+  for(let i=START_SEG+60;i<N-20;i+=Math.floor(28+R()*30)){
+    const lanes=[-.62,0,.62];const k=R();const kind=k<.3?'spill':k<.55?'boxes':k<.8?'cans':'coupon';
+    const li=Math.floor(R()*3);segs[i].sprites.push({kind,off:lanes[li]+(R()-.5)*.15,i});
+    if(R()<.35&&kind!=='coupon'){const li2=(li+1+Math.floor(R()*2))%3;segs[i+6].sprites.push({kind:R()<.5?'cans':'boxes',off:lanes[li2],i:i+6})}
+  }
+  for(let i=START_SEG+40,k=0;i<N-10;i+=90,k++)segs[i].sprites.push({kind:'sign',img:SIGNS[k%SIGNS.length],off:0,deco:true});
+  segs[START_SEG].sprites.push({kind:'banner',off:0,deco:true});
+}
+const segAt=z=>segs[((Math.floor(z/SEG)%N)+N)%N];
+
+// ---------- input ----------
+const keys={};
+const typing=e=>!!(e.target&&e.target.closest&&e.target.closest('input,textarea,select,[contenteditable]'));
+const km={a:'l',A:'l',ArrowLeft:'l',d:'r',D:'r',ArrowRight:'r',s:'brake',S:'brake',ArrowDown:'brake',w:'gas',W:'gas',ArrowUp:'gas'};
+addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.preventDefault();if(escOn)escapeOff();else escapeOn();return}
+  if(escOn||typing(e))return;
+  if(e.key==='q'||e.key==='Q'){e.preventDefault();escapeOn();return}
+  if(km[e.key]){keys[km[e.key]]=1;e.preventDefault()}
+  if(e.key===' '||e.key==='Enter'){e.preventDefault();au();if(!ov.hidden){if(!e.repeat&&mpPanel.hidden)goBtn.click()}else if(!e.repeat)useTurbo()}
+  if(e.key==='p'||e.key==='P'){if(state==='play')pause();else if(state==='paused')start()}
+});
+addEventListener('keyup',e=>{if(typing(e))return;if(km[e.key])keys[km[e.key]]=0});
+const ptrs=new Map();
+function cvPos(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}}
+cv.addEventListener('pointerdown',e=>{if(state!=='play')return;au();e.preventDefault();const p=cvPos(e);ptrs.set(e.pointerId,p.x<W/2?'l':'r');try{cv.setPointerCapture(e.pointerId)}catch(err){}});
+cv.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;const p=cvPos(e);ptrs.set(e.pointerId,p.x<W/2?'l':'r')});
+['pointerup','pointercancel','lostpointercapture'].forEach(t=>cv.addEventListener(t,e=>ptrs.delete(e.pointerId)));
+const turboBtn=document.getElementById('turboBtn'),brakeBtn=document.getElementById('brakeBtn');
+turboBtn.addEventListener('pointerdown',e=>{e.preventDefault();au();useTurbo()});
+brakeBtn.addEventListener('pointerdown',e=>{e.preventDefault();au();keys.brakeT=1});
+['pointerup','pointercancel','pointerleave'].forEach(t=>brakeBtn.addEventListener(t,()=>keys.brakeT=0));
+muteBtn.addEventListener('click',()=>{muted=!muted;syncToggles();try{localStorage.setItem('cd-mute',muted?'1':'0')}catch(e){}});
+musicBtn.addEventListener('click',()=>{au();musicOn=!musicOn;syncToggles();try{localStorage.setItem('cd-music',musicOn?'1':'0')}catch(e){}});
+calmBtn.addEventListener('click',()=>{calm=!calm;syncToggles();try{localStorage.setItem('cd-calm',calm?'1':'0')}catch(e){}});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=0;ptrs.clear();if(state==='play')pause()});
+
+// ---------- game state ----------
+let state='title',P,ai=[],shoppers=[],parts=[],gs={smash:0,win:0,lap:0},score=0,gameId='g0',msg=null,msgT=0,shake=0,rattleT=0,mp=null,titleD=0,results=null;
+function newRacer(){return{x:0,speed:0,d:0,lap:1,turbo:0,boostT:0,spinT:0,spinDir:1,lapStart:0,best:0,lapTimes:[],finished:false,finishT:0,countT:3.5,raceT:0,lastBeep:4,hitT:0}}
+function resetSprites(){for(const s of segs)for(const sp of s.sprites){sp.gone=false;sp.hitLap=0}}
+function makeShoppers(){shoppers=[];const R=seeded(77);for(let k=0;k<7;k++)shoppers.push({d:(k+1)*TRACKLEN/8,x:[-.6,0,.6][k%3],speed:MAXS*(.18+R()*.1)})}
+function beginRace(solo){
+  gameId='g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);gs={smash:0,win:0,lap:0};score=0;results=null;
+  P=newRacer();parts=[];resetSprites();makeShoppers();ptrs.clear();
+  ai=[];
+  if(solo){const grid=[[0,-.36],[420,.36],[420,-.36],[840,.36],[840,-.36]];const names=['Dot','Rex','Mo','Kiki','Zed'];
+    grid.forEach((g,k)=>ai.push({d:g[0],x:g[1],tx:g[1],speed:0,max:MAXS*(.8+k*.035)*(calm?.86:1),nick:names[k],col:k+1,finished:false,finishT:0,hitT:0}));P.x=.36}
+  else{P.x=mpSlotX();mp.myT=0}
+  state='play';ov.hidden=true;mpPanel.hidden=true;
+}
+function start(){ov.hidden=true;mpPanel.hidden=true;state='play'}
+function pause(){state='paused';show('Paused',mp?'The race keeps going for everyone else while you are paused.':'Take a breather. Press P or Resume to get back in the race.','Resume')}
+function show(t,p,b){ovT.textContent=t;ovP.textContent=p;goBtn.textContent=b;ov.hidden=false;mpPanel.hidden=true;mpBtn.hidden=!!mp||state==='paused';leaveBtn.hidden=!mp}
+function say(t,c){msg={t,c};msgT=2.2}
+goBtn.addEventListener('click',()=>{au();
+  if(state==='paused'){start();return}
+  if(mp){if(state==='lobby'||state==='over'){mp.race=mpMaxRace()+1;mp.st='count';beginRace(false)}return}
+  if(state==='title'||state==='over')beginRace(true)});
+function useTurbo(){if(state!=='play'||P.countT>0||P.finished||P.turbo<=0||P.boostT>0)return;P.turbo--;P.boostT=2.2;sTurbo();say('TURBO!','#7ee8ff')}
+
+// ---------- update ----------
+function rank(){const all=[{d:P.d,me:true,fin:P.finished,t:P.finishT}];for(const a of ai)all.push({d:a.d,fin:a.finished,t:a.finishT});if(mp)for(const k in mp.rem){const r=mp.rem[k];if(r.race===mp.race)all.push({d:r.st==='done'?LAPS*TRACKLEN+1:r.d,fin:r.st==='done',t:r.t/1000})}
+  all.sort((a,b)=>(b.fin-a.fin)||(a.fin?a.t-b.t:b.d-a.d));return{pos:all.findIndex(o=>o.me)+1,of:all.length}}
+function update(dt){
+  for(const q of parts){q.x+=q.vx*dt;q.y+=q.vy*dt;q.vy+=900*dt;q.r+=q.vr*dt;q.life-=dt}parts=parts.filter(q=>q.life>0);
+  if(msgT>0)msgT-=dt;shake=Math.max(0,shake-dt*18);
+  if(mp)mpUpdate(dt);
+  // countdown
+  if(P.countT>0){P.countT-=dt;const n=Math.ceil(P.countT);if(n<P.lastBeep&&n<=3){P.lastBeep=n;if(n>0)sBeep(520);else{sBeep(1040)}}if(P.countT<=0){P.countT=0;sBeep(1040);P.lapStart=0;if(mp)mp.st='race'}moveCars(dt,false);return}
+  if(!P.finished)P.raceT+=dt;
+  const pct=P.speed/MAXS;
+  // steering
+  let steer=(keys.r?1:0)-(keys.l?1:0);for(const v of ptrs.values())steer+=v==='r'?1:-1;steer=clamp(steer,-1,1);
+  if(P.finished)steer=clamp(-P.x*2,-1,1);
+  P.hitT=Math.max(0,P.hitT-dt);
+  if(P.spinT>0){P.spinT-=dt;steer=0;P.x+=P.spinDir*dt*.5*pct}
+  P.x+=steer*dt*2.1*Math.min(1,pct*1.6+.15)*(calm?.85:1);
+  const ps=segAt(P.d%TRACKLEN+PZ);P.x-=dt*2*pct*pct*ps.curve*.3;
+  // speed
+  P.boostT=Math.max(0,P.boostT-dt);
+  const top=MAXS*(calm?.85:1)*(P.boostT>0?1.4:1)*(P.finished?.5:1);
+  const brake=keys.brake||keys.brakeT;
+  if(brake)P.speed-=MAXS*1.2*dt;else if(P.speed<top)P.speed+=MAXS*(P.boostT>0?.9:.3)*dt;else P.speed-=MAXS*.4*dt;
+  if(Math.abs(P.x)>1.02){if(P.speed>MAXS*.45)P.speed-=MAXS*1.1*dt;rattleT-=dt*3;if(rattleT<0){rattleT=.3;sBump();if(!calm)shake=3}}
+  P.x=clamp(P.x,-1.22,1.22);P.speed=clamp(P.speed,0,MAXS*1.45);
+  const before=P.d;P.d+=P.speed*dt;
+  // lap crossing
+  const lb=Math.floor(before/TRACKLEN),la=Math.floor(P.d/TRACKLEN);
+  if(la>lb&&!P.finished){const lt=P.raceT-P.lapStart;P.lapTimes.push(lt);if(!P.best||lt<P.best)P.best=lt;P.lapStart=P.raceT;
+    if(la>=LAPS)finishRace();else{P.lap=la+1;sLap();say(P.lap===LAPS?'FINAL LAP!':'Lap '+P.lap+' · '+lt.toFixed(2)+'s',P.lap===LAPS?'#ff8a5a':'#ffe066')}}
+  rattleT-=dt*pct*8;if(rattleT<0&&pct>.2){rattleT=.25;nz(.03,5000,2500,'highpass',.025)}
+  // collisions with obstacles
+  const pz=P.d%TRACKLEN+PZ,lapNo=Math.floor(P.d/TRACKLEN)+1;
+  for(let k=0;k<2;k++){const s=segs[(Math.floor(pz/SEG)+k)%N];for(const sp of s.sprites){if(sp.deco||sp.gone||sp.hitLap===lapNo)continue;const def=SPR[sp.kind];
+    if(Math.abs(P.x-sp.off)<.13+def.w/ROADW/2&&Math.abs((s.i*SEG)-pz)<SEG*1.2){sp.hitLap=lapNo;hitThing(sp)}}}
+  moveCars(dt,true);
+}
+function burst(n,colors,big){for(let i=0;i<n;i++)parts.push({x:W/2+rnd(-50,50),y:H-90+rnd(-20,20),vx:rnd(-320,320),vy:rnd(-520,-180),r:0,vr:rnd(-8,8),life:rnd(.6,1.1),c:colors[i%colors.length],s:big?rnd(8,14):rnd(4,8)})}
+function hitThing(sp){
+  if(sp.kind==='coupon'){sp.gone=true;if(P.turbo<3){P.turbo++;sPick();say('Turbo coupon! Press Space or Turbo','#7ee8ff')}else sPick();return}
+  if(P.finished)return;
+  if(sp.kind==='spill'){P.spinT=1.1;P.spinDir=Math.random()<.5?-1:1;P.speed*=.6;sSplash();burst(14,['#8fd3ff','#cfefff','#fff']);say('Slippery!','#8fd3ff')}
+  else if(sp.kind==='boxes'){P.speed*=.35;P.x+=P.x>sp.off?.18:-.18;sBump();if(!calm)shake=8;burst(8,['#c48a4a','#e0b070'],true);say('Boxed in!','#ffb35a')}
+  else if(sp.kind==='cans'){sp.gone=true;gs.smash++;P.speed*=.75;sSmash();if(!calm)shake=6;burst(18,['#d23a2a','#f4ead2','#9aa4ad'],true);say('CAN SMASH! +60','#ffe066')}
+}
+function finishRace(){
+  P.finished=true;P.finishT=P.raceT;P.lap=LAPS;sWin();
+  let place=1;
+  if(mp){for(const k in mp.rem){const r=mp.rem[k];if(r.race===mp.race&&r.st==='done'&&r.t/1000<P.finishT)place++}mp.st='done';mp.myT=Math.round(P.finishT*1000)}
+  else for(const a of ai){const est=a.finished?a.finishT:P.raceT+(LAPS*TRACKLEN-a.d)/Math.max(1,a.max);if(est<P.finishT)place++}
+  const n=mp?1+Object.values(mp.rem).filter(r=>r.race===mp.race).length:ai.length+1;
+  const PTS=[1000,700,500,350,250,150,100,60];
+  score=(PTS[place-1]||50)+Math.max(0,Math.round(4000-P.finishT*25))+gs.smash*60;
+  gs.win=place===1&&n>1?1:0;gs.lap=Math.round(P.best*100);
+  if(score>best){best=score;try{localStorage.setItem('cd-best',best)}catch(e){}}
+  results={place,n};saveBoard();
+  setTimeout(()=>{if(state!=='play'&&state!=='over')return;state='over';showResults()},1400);
+}
+function showResults(){
+  if(!results)return;const {place,n}=results;
+  const head=place===1?'You won the race!':'You finished '+ord(place)+(n>1?' of '+n:'')+'!';
+  let body='Time '+fmt(P.finishT)+' · Best lap '+P.best.toFixed(2)+'s · '+gs.smash+' displays smashed · '+score+' points.';
+  if(mp)body+=' '+mpResultLine()+' Press Race again to start a new race for everyone in room '+mp.code+'.';
+  else body+=' Best: '+best+'.'+(db&&uid?' Saved to the leaderboard.':'');
+  show(head,body,mp?'Race again':'Race again');
+}
+function moveCars(dt,racing){
+  for(const s of segs)if(s.cars.length)s.cars.length=0;
+  for(const a of ai){
+    if(racing&&!a.finished){a.speed=Math.min(a.max*(P.d-a.d>4000?1.08:a.d-P.d>6000?.92:1),a.speed+MAXS*.3*dt);a.hitT=Math.max(0,a.hitT-dt)}
+    else if(a.finished){a.speed=Math.max(MAXS*.4,a.speed-MAXS*.3*dt)}
+    const z=a.d%TRACKLEN+PZ;
+    // avoid obstacles ahead
+    let block=false;for(let k=1;k<10;k++){const s=segs[(Math.floor(z/SEG)+k)%N];for(const sp of s.sprites){if(sp.deco||sp.gone||sp.kind==='coupon')continue;if(Math.abs(sp.off-a.tx)<.32){block=true;break}}if(block)break}
+    if(block){const opts=[-.62,0,.62].filter(v=>Math.abs(v-a.tx)>.3);a.tx=opts.sort((p,q)=>Math.abs(p-a.x)-Math.abs(q-a.x))[0]}
+    a.x+=clamp(a.tx-a.x,-1,1)*dt*2.2;
+    if(racing||a.finished){a.d+=a.speed*dt;if(!a.finished&&a.d>=LAPS*TRACKLEN){a.finished=true;a.finishT=P.raceT}}
+    // car-to-car with player
+    if(racing&&!P.finished){const dz=(a.d-P.d);if(Math.abs(dz)<SEG*.9&&Math.abs(a.x-P.x)<.3&&P.hitT<=0){P.hitT=.5;if(dz>0)P.speed=Math.min(P.speed,a.speed*.85);else a.speed=Math.min(a.speed,P.speed*.85);P.x+=P.x>a.x?.12:-.12;sBump();if(!calm)shake=4}}
+    segAt(z).cars.push({x:a.x,z,img:CARTS[a.col%CARTS.length],nick:null});
+  }
+  for(const sh of shoppers){sh.d+=sh.speed*dt;const z=sh.d%TRACKLEN;
+    if(racing&&!P.finished){let dz=z-(P.d%TRACKLEN+PZ);if(dz<-TRACKLEN/2)dz+=TRACKLEN;if(dz>TRACKLEN/2)dz-=TRACKLEN;if(Math.abs(dz)<SEG*.9&&Math.abs(sh.x-P.x)<.32&&P.hitT<=0){P.hitT=.6;P.speed=Math.min(P.speed,sh.speed*.8);P.x+=P.x>sh.x?.15:-.15;sBump();if(!calm)shake=5;say('Excuse me!','#fff4cf')}}
+    segAt(z).cars.push({x:sh.x,z,img:null,shopper:true})}
+  if(mp)for(const k in mp.rem){const r=mp.rem[k];if(r.race!==mp.race||r.st==='lobby')continue;const z=r.d%TRACKLEN+PZ;segAt(z).cars.push({x:r.x,z,img:CARTS[r.col%CARTS.length],nick:r.nick})}
+}
+
+// ---------- draw ----------
+const PROD=[['#e23d2d','#ffd23f','#3d8bd9'],['#2a9d6a','#ff8a2e','#e85d9a'],['#8e6bb8','#ffd23f','#2a9d6a'],['#ff8a2e','#3d8bd9','#e23d2d'],['#e85d9a','#7ab04c','#ffd23f'],['#20b2aa','#e23d2d','#8e6bb8'],['#ffd23f','#2a9d6a','#ff8a2e']];
+function project(p,cx,cy,cz){p.camera.x=-cx;p.camera.y=p.world.y-cy;p.camera.z=p.world.z-cz;const s=p.screen;s.scale=CAMD/p.camera.z;s.x=W/2+s.scale*p.camera.x*W/2;s.y=H/2-s.scale*p.camera.y*H/2;s.w=s.scale*ROADW*W/2}
+function quad(x1,y1,x2,y2,x3,y3,x4,y4,c){ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.lineTo(x3,y3);ctx.lineTo(x4,y4);ctx.closePath();ctx.fill()}
+function drawSeg(s){
+  const a=s.p1.screen,b=s.p2.screen;if(b.y>=a.y+.5&&a.y<H)return false;
+  const fa=a.w*1.32,fb=b.w*1.32;
+  const startLine=s.i===START_SEG||s.i===START_SEG+1;
+  quad(a.x-fa,a.y,a.x+fa,a.y,b.x+fb,b.y,b.x-fb,b.y,s.dark?'#cbc2b0':'#d8d0bf');
+  if(startLine){const n=8;for(let k=0;k<n;k++){const t0=-1+2*k/n,t1=-1+2*(k+1)/n;quad(a.x+a.w*t0,a.y,a.x+a.w*t1,a.y,b.x+b.w*t1,b.y,b.x+b.w*t0,b.y,(k+s.i)%2?'#111':'#fff')}}
+  const ra=a.w*.06,rb=b.w*.06;
+  for(const sd of[-1,1]){quad(a.x+sd*a.w,a.y,a.x+sd*(a.w+ra),a.y,b.x+sd*(b.w+rb),b.y,b.x+sd*b.w,b.y,s.dark?'#222':'#ffd23f')}
+  if(!s.dark&&!startLine){const la=a.w*.02,lb=b.w*.02;for(const t of[-1/3,1/3])quad(a.x+a.w*t-la,a.y,a.x+a.w*t+la,a.y,b.x+b.w*t+lb,b.y,b.x+b.w*t-lb,b.y,'rgba(255,255,255,.75)')}
+  // shelves
+  const ha=a.w*1.05,hb=b.w*1.05,pal=PROD[s.prod];
+  for(const sd of[-1,1]){const xa=a.x+sd*fa,xb=b.x+sd*fb;
+    const band=(f0,f1,c)=>quad(xa,a.y-ha*f0,xb,b.y-hb*f0,xb,b.y-hb*f1,xa,a.y-ha*f1,c);
+    band(0,.1,'#4a3f5c');
+    for(let k=0;k<3;k++){const f0=.1+k*.29;band(f0,f0+.25,s.dark?shade(pal[k],.85):pal[k]);band(f0+.25,f0+.29,'#8a93a0')}
+    band(.97,1.02,'#5a6270')}
+  // ceiling light
+  if(s.i%10<2){const ca=a.w*.35,cb=b.w*.35;quad(a.x-ca,a.y-a.w*1.5,a.x+ca,a.y-a.w*1.5,b.x+cb,b.y-b.w*1.5,b.x-cb,b.y-b.w*1.5,'#fffbe0')}
+  return true;
+}
+const shadeCache={};function shade(c,m){const k=c+m;if(shadeCache[k])return shadeCache[k];const n=parseInt(c.slice(1),16);const r=((n>>16)&255)*m|0,g=((n>>8)&255)*m|0,b=(n&255)*m|0;return shadeCache[k]='rgb('+r+','+g+','+b+')'}
+function drawImgAt(img,worldW,sx,sy,scale,yOff){const dw=worldW*scale*W/2,dh=dw*img.height/img.width;if(dw<1||dw>3000)return null;const y=sy-(yOff||0)*scale*H/2;ctx.drawImage(img,sx-dw/2,y-dh,dw,dh);return{x:sx,y:y-dh,w:dw}}
+function render(){
+  ctx.save();if(shake)ctx.translate(rnd(-shake,shake),rnd(-shake,shake));
+  const g=ctx.createLinearGradient(0,0,0,H/2);g.addColorStop(0,'#3b3355');g.addColorStop(1,'#6b6488');ctx.fillStyle=g;ctx.fillRect(-10,-10,W+20,H/2+10);
+  ctx.fillStyle='#d8d0bf';ctx.fillRect(-10,H/2,W+20,H/2+10);
+  const camD=state==='title'?titleD:P.d,pos=camD%TRACKLEN,base=segAt(pos),bp=(pos%SEG)/SEG;
+  const pseg=segAt(pos+PZ),pp=((pos+PZ)%SEG)/SEG,py=lerp(pseg.p1.world.y,pseg.p2.world.y,pp);
+  const px=state==='title'?0:P.x;
+  let x=0,dx=-(base.curve*bp);const vis=[];
+  for(let n=0;n<DRAW;n++){const s=segs[(base.i+n)%N],looped=s.i<base.i,cz=pos-(looped?TRACKLEN:0);
+    project(s.p1,px*ROADW-x,py+CAMH,cz);project(s.p2,px*ROADW-x-dx,py+CAMH,cz);x+=dx;dx+=s.curve;vis.push(s)}
+  for(let n=vis.length-1;n>=0;n--){const s=vis[n];if(s.p1.camera.z<=CAMD*1.01)continue;
+    drawSeg(s);const sc=s.p1.screen.scale;
+    for(const sp of s.sprites){if(sp.gone)continue;const sx=s.p1.screen.x+sc*sp.off*ROADW*W/2;
+      if(sp.kind==='banner')drawImgAt(IMG.banner,ROADW*2.3,sx,s.p1.screen.y,sc,1500);
+      else if(sp.kind==='sign')drawImgAt(sp.img,ROADW*1.1,sx,s.p1.screen.y,sc,1700);
+      else{const def=SPR[sp.kind];drawImgAt(IMG[sp.kind],def.w,sx,s.p1.screen.y,sc,(def.fly||0)+(sp.kind==='coupon'?Math.sin(performance.now()/250)*60:0))}}
+    for(const c of s.cars){const t=(c.z%SEG)/SEG,sx=lerp(s.p1.screen.x,s.p2.screen.x,t)+lerp(s.p1.screen.scale,s.p2.screen.scale,t)*c.x*ROADW*W/2,sy=lerp(s.p1.screen.y,s.p2.screen.y,t),scl=lerp(s.p1.screen.scale,s.p2.screen.scale,t);
+      if(c.shopper)drawImgAt(SHOPPER,560,sx,sy,scl,0);
+      else{const r=drawImgAt(c.img.c,560,sx,sy,scl,0);if(r&&c.nick){const fs=clamp(r.w*.22,10,18);ctx.font=fs+'px "Luckiest Guy",sans-serif';ctx.textAlign='center';ctx.lineJoin='round';ctx.lineWidth=4;ctx.strokeStyle='#2a1030';ctx.strokeText(c.nick,r.x,r.y-4);ctx.fillStyle='#fff4cf';ctx.fillText(c.nick,r.x,r.y-4)}}}
+  }
+  // speed lines
+  if(state!=='title'&&P.boostT>0&&!calm){ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=2;for(let i=0;i<14;i++){const a=rnd(0,Math.PI*2),r1=rnd(140,220),r2=r1+rnd(60,140);ctx.beginPath();ctx.moveTo(W/2+Math.cos(a)*r1,H/2+Math.sin(a)*r1*.6);ctx.lineTo(W/2+Math.cos(a)*r2,H/2+Math.sin(a)*r2*.6);ctx.stroke()}}
+  // player
+  if(state!=='title'){const steerV=(keys.r?1:0)-(keys.l?1:0)+[...ptrs.values()].reduce((s,v)=>s+(v==='r'?1:-1),0);const set=CARTS[0];const img=steerV>0?set.r:steerV<0?set.l:set.c;
+    const bounce=calm?0:Math.sin(performance.now()/60)*(P.speed/MAXS)*2;
+    ctx.save();ctx.translate(W/2,H-12+bounce);if(P.spinT>0)ctx.rotate(Math.sin(P.spinT*14)*.35*P.spinDir);
+    const w=200,h=w*img.height/img.width;ctx.drawImage(img,-w/2,-h,w,h);ctx.restore();
+    if(P.boostT>0){ctx.fillStyle='rgba(255,170,60,.85)';for(let i=0;i<5;i++){ctx.beginPath();ctx.arc(W/2+rnd(-60,60),H-8+rnd(-4,4),rnd(5,11),0,7);ctx.fill()}}}
+  ctx.restore();
+  for(const q of parts){ctx.save();ctx.translate(q.x,q.y);ctx.rotate(q.r);ctx.globalAlpha=Math.min(1,q.life*2);ctx.fillStyle=q.c;ctx.fillRect(-q.s/2,-q.s/2,q.s,q.s);ctx.restore()}ctx.globalAlpha=1;
+  if(state!=='title')drawHud();
+}
+function drawHud(){
+  ctx.fillStyle='rgba(30,20,40,.78)';rr(10,10,W-20,40,12);ctx.fill();
+  ctx.font='20px "Luckiest Guy",sans-serif';ctx.textBaseline='middle';ctx.textAlign='left';ctx.fillStyle='#fff4cf';
+  const rk=rank();
+  ctx.fillText('Lap '+Math.min(P.lap,LAPS)+'/'+LAPS,24,31);ctx.fillStyle='#ffe066';ctx.fillText(ord(rk.pos)+' of '+rk.of,130,31);ctx.fillStyle='#fff4cf';
+  ctx.fillText(fmt(P.finished?P.finishT:P.raceT),260,31);ctx.fillText('Best lap '+(P.best?P.best.toFixed(2):'--'),390,31);
+  ctx.textAlign='right';ctx.fillText('Turbo',W-108,31);for(let i=0;i<3;i++){ctx.fillStyle=i<P.turbo?'#7ee8ff':'rgba(255,255,255,.18)';rr(W-100+i*28,20,22,22,6);ctx.fill()}
+  ctx.textBaseline='alphabetic';
+  // progress strip
+  const sx=24,sw=W-48,sy=62;ctx.fillStyle='rgba(30,20,40,.55)';rr(sx-6,sy-7,sw+12,14,7);ctx.fill();
+  for(let l=1;l<LAPS;l++){ctx.fillStyle='rgba(255,255,255,.35)';ctx.fillRect(sx+sw*l/LAPS-1,sy-6,2,12)}
+  ctx.fillStyle='#fff';ctx.fillRect(sx+sw-2,sy-7,4,14);
+  const dot=(d,c,r)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(sx+sw*clamp(d/(LAPS*TRACKLEN),0,1),sy,r,0,7);ctx.fill()};
+  for(const a of ai)dot(a.d,SHIRTS[a.col%SHIRTS.length],4);
+  if(mp)for(const k in mp.rem){const r=mp.rem[k];if(r.race===mp.race)dot(r.st==='done'?LAPS*TRACKLEN:r.d,'#ff5a4e',5)}
+  dot(P.d,'#7ee8ff',6);
+  // speed
+  const pct=P.speed/MAXS;ctx.fillStyle='rgba(30,20,40,.6)';rr(18,H-40,150,24,10);ctx.fill();ctx.fillStyle=P.boostT>0?'#ff8a2e':'#7ee8a0';rr(22,H-36,142*clamp(pct/1.4,0,1),16,8);ctx.fill();
+  ctx.font='13px "Luckiest Guy",sans-serif';ctx.fillStyle='#fff4cf';ctx.textAlign='left';ctx.fillText(Math.round(pct*30)+' km/h',28,H-23);
+  if(mp){ctx.font='14px "Luckiest Guy",sans-serif';ctx.textAlign='right';ctx.fillStyle='#fff4cf';ctx.lineJoin='round';ctx.lineWidth=4;ctx.strokeStyle='#2a1030';const t='Room '+mp.code;ctx.strokeText(t,W-18,H-22);ctx.fillText(t,W-18,H-22)}
+  // countdown
+  if(P.countT>0||P.raceT<.8){const n=Math.ceil(P.countT),t=P.countT>0?(n>3?'Ready':String(n)):'GO!';ctx.font='72px "Luckiest Guy",sans-serif';ctx.textAlign='center';ctx.lineJoin='round';ctx.lineWidth=10;ctx.strokeStyle='#2a1030';ctx.strokeText(t,W/2,H/2-20);ctx.fillStyle=t==='GO!'?'#7ee8a0':'#ffe066';ctx.fillText(t,W/2,H/2-20)}
+  if(msgT>0&&msg){ctx.globalAlpha=Math.min(1,msgT);ctx.font='26px "Luckiest Guy",sans-serif';ctx.textAlign='center';ctx.lineJoin='round';ctx.lineWidth=6;ctx.strokeStyle='#2a1030';ctx.strokeText(msg.t,W/2,108);ctx.fillStyle=msg.c;ctx.fillText(msg.t,W/2,108);ctx.globalAlpha=1}
+  if(P.finished){ctx.font='44px "Luckiest Guy",sans-serif';ctx.textAlign='center';ctx.lineWidth=8;ctx.strokeStyle='#2a1030';ctx.strokeText('FINISH!',W/2,H/2-30);ctx.fillStyle='#ffe066';ctx.fillText('FINISH!',W/2,H/2-30)}
+}
+
+// ---------- multiplayer (room) ----------
+const mpPanel=document.getElementById('mpPanel'),mpBtn=document.getElementById('mpBtn'),leaveBtn=document.getElementById('leaveBtn'),mpCode=document.getElementById('mpCode'),mpJoin=document.getElementById('mpJoin'),mpMsg=document.getElementById('mpMsg');
+const pk=p=>'p'+String(p).replace(/[^A-Za-z0-9_]/g,'');
+const cleanName=v=>String(v||'').replace(/[\u0000-\u001f\u007f​-‏‪-‮⁠-⁯]/g,'').trim().slice(0,16);
+function randCode(){const L='ABCDEFGHJKLMNPQRSTUVWXYZ';let t='';for(let i=0;i<4;i++)t+=L[(Math.random()*L.length)|0];return t}
+let myCol=1+((Math.random()*7)|0);
+mpBtn.addEventListener('click',()=>{au();mpPanel.hidden=false;if(!mpCode.value)mpCode.value=randCode();mpMsg.textContent='Share this code with friends. Everyone who joins the same code races together.';mpCode.focus()});
+mpCode.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();mpJoin.click()}});
+mpJoin.addEventListener('click',async()=>{
+  au();const code=String(mpCode.value||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);
+  if(code.length<3){mpMsg.textContent='Room codes are 3 to 8 letters or numbers.';return}
+  mpCode.value=code;mpJoin.disabled=true;mpMsg.textContent='Connecting...';
+  try{const c=window.claude;const room=c&&c.use?await c.use('room'):null;if(!room)throw new Error('none');
+    const r=await room.join('cd-'+code.toLowerCase());startMp(r,room,code)}
+  catch(e){mpMsg.textContent='Playing with friends is coming soon to GameDough.'}
+  mpJoin.disabled=false;
+});
+leaveBtn.addEventListener('click',()=>{au();leaveMp()});
+function startMp(room,lobby,code){
+  mp={room,lobby,code,race:0,st:'lobby',rem:{},me:null,pubT:0,lobT:0,myT:0};
+  try{room.onPeers(()=>{},()=>{});lobby.onPeers(()=>{},()=>{})}catch(e){}
+  P=newRacer();ai=[];makeShoppers();state='lobby';lobbyScreen();
+}
+function leaveMp(){if(!mp)return;const r=mp.room;mp=null;try{r.leave().catch(()=>{})}catch(e){}ai=[];state='title';show('Shopping Cart Derby',TITLE_TEXT,'Race solo')}
+function mpMaxRace(){let m=mp.race;for(const k in mp.rem)m=Math.max(m,mp.rem[k].race||0);return m}
+function mpRacers(){const ids=[mp.me?pk(mp.me):'p'];for(const k in mp.rem){const r=mp.rem[k];if(r.race===mp.race&&r.st!=='lobby')ids.push(k)}return ids.sort()}
+function mpSlotX(){const ids=mpRacers(),i=Math.max(0,ids.indexOf(mp.me?pk(mp.me):'p'));return[-.6,-.2,.2,.6][i%4]+(i>=4?.1:0)}
+function lobbyScreen(){
+  const names=[cleanName(nickIn.value)||'You'].concat(Object.values(mp.rem).map(r=>r.nick));
+  const running=Object.values(mp.rem).some(r=>r.race>mp.race&&r.st==='race');
+  let con=false,open=1;try{con=mp.room.connected();open=mp.lobby.peers().filter(p=>p.kind==='viewer').length||1}catch(e){}
+  show('Room '+mp.code,(names.length>1?names.length+' racers here: '+names.join(', ')+'.':'Waiting for friends. Share the room code '+mp.code+'.')+(running?' A race is running now; you can join the next one.':' Press Start race when everyone is in.')+' ('+(con?'Connected':'Connecting...')+' · '+open+(open===1?' person has':' people have')+' this game open.)','Start race');
+}
+function mpResultLine(){
+  const rows=[{nick:cleanName(nickIn.value)||'You',done:P.finished,t:P.finishT,d:P.d,me:true}];
+  for(const k in mp.rem){const r=mp.rem[k];if(r.race===mp.race&&r.st!=='lobby')rows.push({nick:r.nick,done:r.st==='done',t:r.t/1000,d:r.d})}
+  rows.sort((a,b)=>(b.done-a.done)||(a.done?a.t-b.t:b.d-a.d));
+  return 'Results: '+rows.map((r,i)=>(i+1)+'. '+(r.me&&r.nick!=='You'?r.nick+' (you)':r.nick)+' '+(r.done?fmt(r.t):'still racing')).join(' · ')+'.';
+}
+function mpUpdate(dt){
+  if(!mp)return;let peers=[];try{peers=mp.room.peers()}catch(e){}
+  const meP=peers.find(p=>p.sameTab);if(meP)mp.me=meP.peer;
+  const live={};
+  for(const p of peers){if(p.sameTab||p.kind!=='viewer')continue;const pr=p.presence||{};if(pr.v!=='cd1')continue;
+    const key=pk(p.peer);live[key]=1;let r=mp.rem[key];const nd=+pr.d||0;
+    if(!r)r=mp.rem[key]={d:nd,x:0};
+    const rc=Math.max(0,Math.min(mp.race+1000,pr.race|0));if(rc!==r.race)r.d=nd;r.race=rc;
+    r.st=['lobby','count','race','done'].includes(pr.st)?pr.st:'lobby';r.nick=cleanName(pr.nick)||'Racer';r.col=1+Math.abs(pr.col|0)%7;
+    r.x=clamp(+pr.x||0,-1.3,1.3);r.s=clamp(+pr.s||0,0,MAXS*1.5);r.t=Math.max(0,+pr.t||0);
+    const lagD=nd-r.d;if(Math.abs(lagD)>3000)r.d=nd;else r.d+=lagD*.3;}
+  for(const k in mp.rem){if(!live[k]){delete mp.rem[k];continue}const r=mp.rem[k];if(r.st==='race')r.d+=r.s*dt}
+  // join a race someone else started
+  if(state==='lobby'||state==='over'||(state==='paused'&&mp.st!=='race'&&mp.st!=='count')){
+    for(const k in mp.rem){const r=mp.rem[k];if(r.st==='count'&&r.race>mp.race){mp.race=r.race;mp.st='count';beginRace(false);break}}}
+  if(state==='lobby'){mp.lobT-=dt;if(mp.lobT<=0){mp.lobT=.5;lobbyScreen()}}
+  if(state==='over'&&results){mp.lobT-=dt;if(mp.lobT<=0){mp.lobT=.6;showResults()}}
+  mp.pubT-=dt;if(mp.pubT<=0){mp.pubT=.06;
+    try{mp.room.presence({v:'cd1',nick:cleanName(nickIn.value)||'Racer',col:myCol,race:mp.race,st:mp.st,d:Math.round(P.d),x:+P.x.toFixed(2),s:Math.round(P.speed),t:mp.myT||0}).catch(()=>{})}catch(e){}}
+}
+const TITLE_TEXT='Race shopping carts through the supermarket. Steer around wet floors and box piles, smash the soup displays, grab TURBO coupons, and beat five other carts over three laps.';
+
+// ---------- leaderboard ----------
+let db=null,uid=null,mine=null,boardDocs=[],bcat='best',saveChain=Promise.resolve();
+const nickIn=document.getElementById('nick'),blist=document.getElementById('blist'),bmsg=document.getElementById('bmsg'),bdesc=document.getElementById('bdesc');
+const monthKey=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+const monthName=()=>new Date().toLocaleString(undefined,{month:'long',year:'numeric'});
+const CATS={best:{d:()=>'Top '+TOPN+' race scores, all time.',u:'pts'},lap:{d:()=>'Fastest single lap, '+monthName()+'.',u:'s',low:true},wins:{d:()=>'Most races won, '+monthName()+'.',u:'wins'},smash:{d:()=>'Most soup displays smashed in one race, '+monthName()+'.',u:'cans'}};
+function cleanNick(v){return String(v||'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,16)}
+function myNick(){return cleanNick(nickIn.value)||(mine&&cleanNick(mine.nick))||'Racer '+(uid?String(uid).slice(-4):'')}
+try{nickIn.value=localStorage.getItem('cd-nick')||''}catch(e){}
+function valOf(d,c){const v=c==='best'?d.best:((d.months||{})[monthKey()]||{})[c];return typeof v==='number'&&isFinite(v)?v:0}
+const TOPN=20;
+function gamesOf(d){const g=Array.isArray(d.games)&&d.games.length?d.games.slice(0,TOPN):(d.best?[{s:d.best}]:[]);return g.map(x=>Number(x&&x.s)).filter(v=>isFinite(v)&&v>0)}
+function renderBoard(){
+  bdesc.textContent=CATS[bcat].d();
+  let rows=[];
+  if(bcat==='best'){for(const d of boardDocs){const nk=cleanNick(d.nick)||'Racer';for(const v of gamesOf(d))rows.push({id:d.id,nick:nk,v})}}
+  else rows=boardDocs.map(d=>({id:d.id,nick:cleanNick(d.nick)||'Racer',v:valOf(d,bcat)})).filter(r=>r.v>0);
+  rows.sort((a,b)=>CATS[bcat].low?a.v-b.v:b.v-a.v);
+  blist.textContent='';
+  rows.slice(0,TOPN).forEach((r,i)=>blist.appendChild(row(i+1,r)));
+  const mi=rows.findIndex(r=>r.id===uid);
+  if(mi>=TOPN){const g=document.createElement('li');g.className='gap';g.setAttribute('aria-hidden','true');g.textContent='\u22ef';blist.appendChild(g);blist.appendChild(row(mi+1,rows[mi]))}
+  const what=bcat==='best'?'scores':'players';
+  if(!rows.length)bmsg.textContent=bcat==='best'?'No scores yet. Finish a race to be the first on the board!':'Nobody has a score here yet this month. Be the first!';
+  else if(mi>=0)bmsg.textContent='Your best is #'+(mi+1)+' of '+rows.length+' '+what+(mi<TOPN?', in the top '+TOPN+'!':'.');
+  else bmsg.textContent=db&&uid?'Play a game to get on the board. Results save when you finish a race.':rows.length+' '+what+' on the board.';
+}
+function row(rank,r){const li=document.createElement('li');if(r.id===uid)li.className='me';
+  const a=document.createElement('span');a.className='r';a.textContent=rank;const b=document.createElement('span');b.className='n';b.textContent=r.nick+(r.id===uid?' (you)':'');
+  const c=document.createElement('span');c.className='v';c.textContent=bcat==='lap'?(r.v/100).toFixed(2)+' s':r.v.toLocaleString()+' '+CATS[bcat].u;li.append(a,b,c);return li}
+document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;bcat=b.dataset.c;document.querySelectorAll('#tabs button').forEach(x=>x.setAttribute('aria-selected',x===b?'true':'false'));renderBoard()});
+function writeMine(next){
+  mine=next;renderBoard();if(!db||!uid)return;
+  saveChain=saveChain.then(()=>db.doc('scores/'+uid).set(next)).catch(e=>{bmsg.textContent=e&&e.code==='invalid_argument'?"You can view the leaderboard, but your scores can't be saved from this account.":'Could not save your score right now.'});
+}
+function saveBoard(){
+  if(!db||!uid)return;
+  const cur=mine||{},mk=monthKey(),months=Object.assign({},cur.months||{}),m=Object.assign({score:0,lap:0,wins:0,smash:0},months[mk]||{});
+  months[mk]={score:Math.max(m.score,score),lap:gs.lap>0?(m.lap>0?Math.min(m.lap,gs.lap):gs.lap):m.lap,wins:(m.wins|0)+(gs.win?1:0),smash:Math.max(m.smash,gs.smash)};
+  const keys=Object.keys(months).sort();while(keys.length>12)delete months[keys.shift()];
+  let games=(Array.isArray(cur.games)?cur.games.filter(x=>x&&typeof x.s==='number'&&isFinite(x.s)):(cur.best?[{s:cur.best,g:'old',t:0}]:[])).filter(x=>x.g!==gameId);
+  if(score>0)games.push({s:score,g:gameId,t:Date.now()});
+  games.sort((a,b)=>b.s-a.s);games=games.slice(0,TOPN);
+  const next={nick:myNick(),best:Math.max(cur.best||0,score),months,games};
+  if(JSON.stringify(next)===JSON.stringify({nick:cur.nick,best:cur.best,months:cur.months,games:cur.games}))return;
+  writeMine(next);
+}
+nickIn.addEventListener('focus',()=>{if(state==='play')pause()});
+nickIn.addEventListener('keydown',e=>{if(e.key==='Enter')nickIn.blur()});
+nickIn.addEventListener('change',()=>{const v=cleanNick(nickIn.value);nickIn.value=v;try{localStorage.setItem('cd-nick',v)}catch(e){}
+  if(mine&&v&&v!==mine.nick)writeMine(Object.assign({},mine,{nick:v}))});
+(async()=>{
+  if(!window.claude||!claude.use){bmsg.textContent='Leaderboards are coming soon to GameDough.';return}
+  try{db=await claude.use('db');const u=await claude.use('user');uid=u?await u.id():null}catch(e){db=null}
+  if(!db){bmsg.textContent='Sign in to see the leaderboard.';return}
+  const to=setTimeout(()=>{bmsg.textContent="The leaderboard can't be reached yet."},10000);
+  db.collection('scores').onSnapshot(sn=>{if(!sn.metadata.fromCache)clearTimeout(to);boardDocs=sn.docs.filter(d=>d.exists).map(d=>Object.assign({id:d.id},d.data()));
+    const m=boardDocs.find(d=>d.id===uid);if(m&&!(mine&&sn.metadata.hasPendingWrites))mine=m;if(m&&!nickIn.value&&m.nick)nickIn.value=cleanNick(m.nick);renderBoard()},
+    e=>{clearTimeout(to);bmsg.textContent='The leaderboard is unavailable right now.'});
+})();
+
+
+// ---------- quick escape ----------
+const escEl=document.getElementById('esc'),wsQ=document.getElementById('wsQ'),wsAge=document.getElementById('wsAge'),wsScore=document.getElementById('wsScore');
+let escOn=false,wsItems=[],prevTitle=document.title,wasRunning=false;
+let age=9;try{age=+localStorage.getItem('cd-age')||9}catch(e){}
+for(let a=6;a<=14;a++){const o=document.createElement('option');o.value=a;o.textContent='Age '+a+(a===14?'+':'');wsAge.appendChild(o)}
+wsAge.value=String(Math.min(14,Math.max(6,age)));
+const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+function makeQ(ag){
+  let A,B,miss=false;
+  if(ag<=7){A=pick([1,2,5,10]);B=ri(1,10)}
+  else if(ag===8){A=pick([2,3,4,5,10]);B=ri(1,10)}
+  else if(ag===9){A=ri(2,10);B=ri(1,10)}
+  else if(ag===10){A=ri(2,12);B=ri(2,12);miss=Math.random()<.15}
+  else if(ag<=12){A=ri(6,12);B=ri(2,12);miss=Math.random()<.35}
+  else{if(Math.random()<.5){A=ri(12,19);B=ri(3,9)}else{A=ri(6,12);B=ri(6,12)}miss=Math.random()<.35}
+  if(Math.random()<.5){const t=A;A=B;B=t}
+  return{A,B,miss};
+}
+function newSheet(){
+  const seen=new Set();wsItems=[];let g=0;
+  while(wsItems.length<12&&g++<300){const q=makeQ(+wsAge.value),k=q.A+'x'+q.B+q.miss;if(seen.has(k))continue;seen.add(k);wsItems.push(q)}
+  wsQ.textContent='';wsScore.textContent='';
+  wsItems.forEach((q,i)=>{const li=document.createElement('li'),inp=document.createElement('input');inp.inputMode='numeric';inp.autocomplete='off';inp.setAttribute('aria-label','Answer '+(i+1));q.inp=inp;q.li=li;
+    if(q.miss)li.append(q.A+' \u00d7 ',inp,' = '+(q.A*q.B));else li.append(q.A+' \u00d7 '+q.B+' = ',inp);wsQ.appendChild(li)});
+}
+document.getElementById('wsCheck').addEventListener('click',()=>{
+  let right=0;for(const q of wsItems){const want=q.miss?q.B:q.A*q.B,v=parseInt(q.inp.value,10),ok=v===want;q.li.className=ok?'ok':'no';const old=q.li.querySelector('.fix');if(old)old.remove();
+    if(ok)right++;else{const f=document.createElement('span');f.className='fix';f.textContent=String(want);q.li.appendChild(f)}}
+  wsScore.textContent='You got '+right+' out of '+wsItems.length+(right===wsItems.length?'. Perfect!':'.');
+});
+document.getElementById('wsNew').addEventListener('click',newSheet);
+document.getElementById('wsDone').addEventListener('click',escapeOff);
+document.getElementById('escBtn').addEventListener('click',escapeOn);
+wsAge.addEventListener('change',()=>{try{localStorage.setItem('cd-age',wsAge.value)}catch(e){}newSheet()});
+function escapeOn(){
+  if(escOn)return;escOn=true;for(const k in keys)keys[k]=0;try{if(document.pointerLockElement)document.exitPointerLock()}catch(e){}
+  if(state==='play')pause();
+  wasRunning=!!(ac&&ac.state==='running');if(ac)ac.suspend().catch(()=>{});
+  document.getElementById('wsDate').textContent=new Date().toLocaleDateString();
+  if(!wsItems.length)newSheet();
+  escEl.hidden=false;document.body.classList.add('esc');prevTitle=document.title;document.title='Times Tables Practice';
+  setTimeout(()=>{const f=wsItems.find(q=>!q.inp.value);if(f)f.inp.focus()},30);
+}
+function escapeOff(){
+  if(!escOn)return;escOn=false;escEl.hidden=true;document.body.classList.remove('esc');document.title=prevTitle;
+  if(ac&&wasRunning)ac.resume().catch(()=>{});
+}
+
+
+// ---------- loop ----------
+buildTrack();P=newRacer();makeShoppers();state='title';show('Shopping Cart Derby',TITLE_TEXT,'Race solo');
+const dpr=Math.min(2,window.devicePixelRatio||1);cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+let last=performance.now();
+function loop(now){
+  const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;
+  if(state==='play')update(dt);else{if(mp)mpUpdate(dt);if(state==='title'){titleD+=MAXS*.45*dt;moveCars(dt,false)}}
+  requestAnimationFrame(loop);
+  try{render()}catch(e){console.error(e)}
+}
+requestAnimationFrame(loop);
+if(best)ovP.textContent+=' Best score: '+best+'.';
+}
+</script>
+</body>
+</html>

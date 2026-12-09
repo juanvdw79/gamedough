@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GameDough: free games for kids, right in your browser</title>
+<meta name="description" content="Silly, free browser games for kids. No sign-up, no ads. A kid-friendly game builder is coming soon.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#FFFDF8}
+a{color:#1E1B3A}a:hover{color:#E2553A}
+textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #19B3A6;outline-offset:2px}
+@media (max-width:640px){h1{font-size:40px!important}h2{font-size:30px!important}}
+</style>
+</head>
+<body>
+<div style="font-family: Nunito, system-ui, sans-serif; color: #1E1B3A; background: #FFFDF8; min-height: 100vh; display: flex; flex-direction: column">
+<header style="font-family: Nunito, system-ui, sans-serif; color: #1E1B3A; background: #FFFDF8; border-bottom: 2px solid #F1E9DD">
+<nav style="max-width: 1200px; margin: 0 auto; padding: 16px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px">
+<a href="/" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #1E1B3A">
+<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3c9 0 17 6 17 15 0 10-7 19-17 19S3 30 3 20C3 10 11 3 20 3z" fill="#FF7A59"/><circle cx="14" cy="17" r="3" fill="#1E1B3A"/><circle cx="26" cy="17" r="3" fill="#1E1B3A"/><path d="M13 25c4 4 10 4 14 0" stroke="#1E1B3A" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+<span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 28px">GameDough</span>
+</a>
+<div style="display: flex; flex-wrap: wrap; gap: 4px 22px; font-weight: 700; font-size: 16px; flex: 1 1 auto">
+<a href="/games/" style="text-decoration: none; color: #1E1B3A; padding: 10px 0">Play</a>
+<a href="/build/" style="text-decoration: none; color: #1E1B3A; padding: 10px 0">Build</a>
+<a href="/parents/" style="text-decoration: none; color: #1E1B3A; padding: 10px 0">For parents</a>
+</div>
+</nav>
+</header>
+<main style="flex: 1 1 auto">
+
+
+<section id="build" style="background: #FFE9DF">
+<div style="max-width: 1200px; margin: 0 auto; padding: 56px 24px 64px; display: flex; flex-wrap: wrap; gap: 40px; align-items: center">
+<div style="flex: 1 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+<h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 60px; line-height: 1.02; color: #1E1B3A">Play games.<br>Shape your own.</h1>
+<p style="margin: 0; font-size: 19px; line-height: 1.5; max-width: 34em">Free games right in your browser, plus a game builder: describe an idea, then squish and shape it into a real game in 10 prompts or less.</p>
+<div style="background: #FFFFFF; border: 3px solid #1E1B3A; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 6px 0 #1E1B3A">
+<label for="idea" style="font-weight: 800; font-size: 15px">What game do you want to make?</label>
+<textarea id="idea" rows="2" placeholder="A cat who bounces on clouds to catch falling fish" style="font: 500 18px Nunito, sans-serif; border: 0; resize: none; color: #1E1B3A; background: transparent; padding: 4px 0"></textarea>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+<button type="button" style="font: 700 14px Nunito, sans-serif; border: 2px solid #F1E9DD; background: #FFFDF8; color: #1E1B3A; border-radius: 999px; padding: 10px 14px; min-height: 44px">Space race</button>
+<button type="button" style="font: 700 14px Nunito, sans-serif; border: 2px solid #F1E9DD; background: #FFFDF8; color: #1E1B3A; border-radius: 999px; padding: 10px 14px; min-height: 44px">Haunted maze</button>
+<button type="button" style="font: 700 14px Nunito, sans-serif; border: 2px solid #F1E9DD; background: #FFFDF8; color: #1E1B3A; border-radius: 999px; padding: 10px 14px; min-height: 44px">Pizza delivery</button>
+<span style="flex: 1 1 auto"></span>
+<span style="font-size: 14px; font-weight: 700; color: #5A5670">Coming soon</span>
+<a href="/build/" style="font: 600 20px Fredoka, sans-serif; text-decoration: none; background: #FF7A59; color: #1E1B3A; border-radius: 999px; padding: 12px 26px">Learn more</a>
+</div>
+</div>
+<p style="margin: 0; font-size: 14px; color: #5A5670">The game builder is on its way. Until then, every game here is free to play, no account needed.</p>
+</div>
+
+<a href="/games/fart-blaster/" style="flex: 1 1 380px; min-width: 0; text-decoration: none; color: #1E1B3A; background: #1E3A24; border-radius: 26px; padding: 14px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 10px 0 rgba(30,27,58,.18)">
+<svg viewBox="0 0 400 225" style="width: 100%; height: auto; border-radius: 16px; display: block" role="img" aria-label="Fart Blaster: a masked bean sneaking up behind a person on a sunny street">
+<rect width="400" height="225" fill="#8FD3F4"/><circle cx="330" cy="50" r="22" fill="#FFF6C9"/>
+<rect x="20" y="70" width="80" height="80" fill="#F3A35B"/><path d="M12 72 60 40 108 72z" fill="#7D3B2E"/>
+<rect x="130" y="80" width="80" height="70" fill="#8FC4D8"/><path d="M122 82 170 52 218 82z" fill="#7D3B2E"/>
+<rect x="250" y="76" width="90" height="74" fill="#E4706B"/><path d="M242 78 295 46 348 78z" fill="#7D3B2E"/>
+<rect y="150" width="400" height="18" fill="#5AA84A"/><rect y="168" width="400" height="30" fill="#D8CCB1"/><rect y="198" width="400" height="27" fill="#585B5C"/>
+<ellipse cx="300" cy="196" rx="70" ry="10" fill="#B6E33C" opacity=".35"/>
+<rect x="282" y="120" width="22" height="40" rx="9" fill="#E86A5C"/><circle cx="293" cy="108" r="14" fill="#F2C9A0"/><path d="M279 104a14 14 0 0 1 28 0z" fill="#4A2F1E"/>
+<rect x="286" y="160" width="5" height="26" fill="#2B2B3A"/><rect x="296" y="160" width="5" height="26" fill="#2B2B3A"/>
+<circle cx="236" cy="150" r="16" fill="#B6E33C" opacity=".8"/><circle cx="252" cy="140" r="12" fill="#B6E33C" opacity=".7"/>
+<ellipse cx="262" cy="170" rx="15" ry="20" fill="#C9672F"/><rect x="248" y="160" width="28" height="7" rx="3" fill="#1E1E2A"/>
+<circle cx="268" cy="163" r="2.5" fill="#FFFFFF"/><path d="M256 176q6 5 12 0" stroke="#4A1C08" stroke-width="2" fill="none"/>
+<rect x="255" y="188" width="4" height="9" fill="#5A2D14"/><rect x="265" y="188" width="4" height="9" fill="#5A2D14"/>
+</svg>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 6px 4px; flex-wrap: wrap">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 13px; font-weight: 800; color: #B6E33C">Featured game</span>
+<span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 30px; color: #FFF4CF">Fart Blaster</span>
+<span style="font-size: 15px; color: #E8F1D8">Sneak up behind people and let one rip before they turn around.</span>
+</div>
+<span style="font: 600 20px Fredoka, sans-serif; background: #B6E33C; color: #1B3A10; border-radius: 999px; padding: 12px 26px">Play</span>
+</div>
+</a>
+</div>
+</section>
+
+<section style="max-width: 1200px; margin: 0 auto; padding: 64px 24px 24px; display: flex; flex-direction: column; gap: 28px">
+<h2 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 40px; line-height: 1.1">How building works</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 20px">
+<div style="background: #FFFFFF; border: 2px solid #F1E9DD; border-radius: 22px; padding: 24px; display: flex; flex-direction: column; gap: 10px">
+<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#E2553A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+<h3 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 24px">1. Describe it</h3>
+<p style="margin: 0; font-size: 16px; line-height: 1.5">Type your idea in your own words: who you play, what you dodge, how you win.</p>
+</div>
+<div style="background: #FFFFFF; border: 2px solid #F1E9DD; border-radius: 22px; padding: 24px; display: flex; flex-direction: column; gap: 10px">
+<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#19B3A6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c5 0 9 3.5 9 8s-4 8-9 8-9-3-9-8 4-8 9-8z"/><path d="M8 11h8M12 7v8"/></svg>
+<h3 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 24px">2. Shape it</h3>
+<p style="margin: 0; font-size: 16px; line-height: 1.5">Play it straight away, then use up to 10 prompts to tweak it: faster, spookier, more bosses.</p>
+</div>
+<div style="background: #FFFFFF; border: 2px solid #F1E9DD; border-radius: 22px; padding: 24px; display: flex; flex-direction: column; gap: 10px">
+<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#7A5AF8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
+<h3 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 24px">3. Share it</h3>
+<p style="margin: 0; font-size: 16px; line-height: 1.5">Send friends a private link or game code. Publish to the gallery once it passes a safety check.</p>
+</div>
+</div>
+</section>
+
+<section id="games" style="max-width: 1200px; margin: 0 auto; padding: 48px 24px 24px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: baseline; justify-content: space-between">
+<h2 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 40px; line-height: 1.1">Games</h2>
+<a href="/games/" style="font-weight: 800; font-size: 16px">See all games</a>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 20px">
+<a href="/games/fart-blaster/" style="text-decoration: none; color: #1E1B3A; background: #FFFFFF; border: 2px solid #F1E9DD; border-radius: 22px; overflow: hidden; display: flex; flex-direction: column">
+<div style="height: 140px; background: #8FD3F4; display: flex; align-items: flex-end; justify-content: center"><div style="width: 100%; height: 40px; background: #5AA84A"></div></div>
+<div style="padding: 16px; display: flex; flex-direction: column; gap: 4px"><span style="font-family: Fredoka, sans-serif; font-weight: 600; font-size: 22px">Fart Blaster</span><span style="font-size: 14px; color: #5A5670">Stealth · By GameDough</span></div>
+</a>
+<a href="/games/loogie-run/" style="text-decoration: none; color: #1E1B3A; background: #FFFFFF; border: 2px solid #F1E9DD; border-radius: 22px; overflow: hidden; display: flex; flex-direction: column">
+<svg viewBox="0 0 260 140" style="width: 100%; height: auto; display: block" role="img" aria-label="Loogie Run: a runner dodging a green loogie falling from a city window"><rect width="260" height="140" fill="#9FD6F2"/><rect x="20" y="10" width="110" height="104" fill="#B5533C"/><rect x="136" y="18" width="110" height="96" fill="#4F7A8C"/><rect x="40" y="26" width="26" height="30" fill="#E9F3F7"/><rect x="84" y="26" width="26" height="30" fill="#1B2A36"/><circle cx="97" cy="42" r="8" fill="#D9A273"/><rect x="156" y="34" width="26" height="30" fill="#E9F3F7"/><rect x="200" y="34" width="26" height="30" fill="#E9F3F7"/><rect y="114" width="260" height="12" fill="#BDB8AE"/><rect y="126" width="260" height="14" fill="#4B4E52"/><ellipse cx="112" cy="80" rx="5" ry="7" fill="#9FD84A"/><ellipse cx="118" cy="118" rx="14" ry="3" fill="none" stroke="#7FB52A" stroke-width="2" stroke-dasharray="4 3"/><ellipse cx="150" cy="104" rx="10" ry="12" fill="#E8964A"/><path d="M140 98a10 10 0 0 1 20 0z" fill="#2F7FD6"/></svg>
+<div style="padding: 16px; display: flex; flex-direction: column; gap: 4px"><span style="font-family: Fredoka, sans-serif; font-weight: 600; font-size: 22px">Loogie Run</span><span style="font-size: 14px; color: #5A5670">Dodge · By GameDough</span></div>
+</a>
+<a href="/games/turd-toss/" style="text-decoration: none; color: #1E1B3A; background: #FFFFFF; border: 2px solid #F1E9DD; border-radius: 22px; overflow: hidden; display: flex; flex-direction: column">
+<svg viewBox="0 0 260 140" style="width: 100%; height: auto; display: block" role="img" aria-label="Turd Toss: a cartoon turd flying in an arc over a park field toward a target flag"><rect width="260" height="140" fill="#8FD3F4"/><ellipse cx="60" cy="112" rx="90" ry="40" fill="#8FC46A"/><ellipse cx="210" cy="112" rx="90" ry="40" fill="#8FC46A"/><rect y="108" width="260" height="32" fill="#6AB04C"/><path d="M30 100 Q120 10 200 104" fill="none" stroke="#FFD23F" stroke-width="3" stroke-dasharray="4 6"/><ellipse cx="200" cy="112" rx="26" ry="6" fill="rgba(255,214,58,.5)" stroke="#FFFFFF" stroke-width="2" stroke-dasharray="5 4"/><rect x="199" y="76" width="2" height="36" fill="#333"/><path d="M201 76 222 82 201 88z" fill="#FFD23F"/><g transform="translate(118 40) rotate(-20)"><ellipse cx="0" cy="6" rx="12" ry="5.5" fill="#7A4A1E"/><ellipse cx="0" cy="0" rx="9" ry="5" fill="#7A4A1E"/><ellipse cx="1" cy="-6" rx="6" ry="3.5" fill="#7A4A1E"/></g><ellipse cx="30" cy="100" rx="13" ry="17" fill="#C9672F"/><rect x="17" y="88" width="26" height="5" fill="#E23D2D"/></svg>
+<div style="padding: 16px; display: flex; flex-direction: column; gap: 4px"><span style="font-family: Fredoka, sans-serif; font-weight: 600; font-size: 22px">Turd Toss</span><span style="font-size: 14px; color: #5A5670">Timing · By GameDough</span></div>
+</a>
+<div style="background: #E6F7F5; border: 2px solid #BDE9E4; border-radius: 22px; padding: 20px; display: flex; flex-direction: column; justify-content: center; gap: 12px">
+<span style="font-family: Fredoka, sans-serif; font-weight: 600; font-size: 22px">Made by players</span>
+<span style="font-size: 15px; line-height: 1.5">Games people shape with the builder will show up here once it opens.</span>
+<a href="/build/" style="font-weight: 800; font-size: 16px; color: #0E6E66">About the builder</a>
+</div>
+</div>
+</section>
+
+<section id="pass" style="max-width: 1200px; margin: 0 auto; padding: 56px 24px 24px; display: flex; flex-direction: column; gap: 24px">
+<h2 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 40px; line-height: 1.1">Free to play. More to make.</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 20px">
+<div style="background: #FFFFFF; border: 2px solid #F1E9DD; border-radius: 26px; padding: 28px; display: flex; flex-direction: column; gap: 14px">
+<span style="font-family: Fredoka, sans-serif; font-weight: 600; font-size: 26px">Free</span>
+<span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 44px">$0</span>
+<ul style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 16px; line-height: 1.45">
+<li>Play every game, no sign-up</li><li>1 game build a day, up to 10 prompts (coming soon)</li><li>Share builds by private link (coming soon)</li><li>No ads</li>
+</ul>
+<a href="/games/" style="margin-top: auto; text-align: center; text-decoration: none; font-weight: 800; padding: 13px 20px; border-radius: 999px; border: 2px solid #1E1B3A">Play now</a>
+</div>
+<div style="background: #1E1B3A; color: #FFFDF8; border-radius: 26px; padding: 28px; display: flex; flex-direction: column; gap: 14px">
+<span style="font-family: Fredoka, sans-serif; font-weight: 600; font-size: 26px; color: #FFB59F">Creator Pass</span>
+<span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 44px">Coming soon</span>
+<ul style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 16px; line-height: 1.45">
+<li>More builds every day</li><li>Save your games and keep shaping them later</li><li>Publish to the public gallery</li><li>Private friend groups</li><li>No ads</li>
+</ul>
+<a href="/build/" style="margin-top: auto; text-align: center; text-decoration: none; font-weight: 800; padding: 13px 20px; border-radius: 999px; background: #FF7A59; color: #1E1B3A">Coming soon</a>
+<span style="font-size: 14px; color: #D8D4EA">Under 13? A parent or guardian sets it up.</span>
+</div>
+</div>
+</section>
+
+<section id="safety" style="background: #E6F7F5; margin-top: 56px">
+<div style="max-width: 1200px; margin: 0 auto; padding: 56px 24px; display: flex; flex-direction: column; gap: 24px">
+<h2 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 40px; line-height: 1.1">Safe to play, safe to share</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-weight: 800; font-size: 18px">No chat between players</span><span style="font-size: 16px; line-height: 1.5">Friends share games by link or code, never messages.</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-weight: 800; font-size: 18px">No accounts, no personal info</span><span style="font-size: 16px; line-height: 1.5">Kids just play. We never ask for names, emails or anything personal.</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-weight: 800; font-size: 18px">AI is labelled</span><span style="font-size: 16px; line-height: 1.5">We always say when a game was built with AI help.</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-weight: 800; font-size: 18px">Parents in control</span><span style="font-size: 16px; line-height: 1.5">When accounts arrive with the game builder, under-13s will need a parent's OK.</span></div>
+</div>
+</div>
+</section>
+
+
+</main>
+<footer style="font-family: Nunito, system-ui, sans-serif; background: #1E1B3A; color: #FFFDF8">
+<div style="max-width: 1200px; margin: 0 auto; padding: 36px 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: center; justify-content: space-between">
+<span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 24px">GameDough</span>
+<div style="display: flex; flex-wrap: wrap; gap: 8px 22px; font-weight: 700; font-size: 15px">
+<a href="/games/" style="color: #FFFDF8; text-decoration: none; padding: 8px 0">Games</a>
+<a href="/parents/" style="color: #FFFDF8; text-decoration: none; padding: 8px 0">For parents</a>
+<a href="/privacy/" style="color: #FFFDF8; text-decoration: none; padding: 8px 0">Privacy</a>
+<a href="mailto:hello@gamedough.ca" style="color: #FFFDF8; text-decoration: none; padding: 8px 0">Contact</a>
+</div>
+</div>
+<p style="margin: 0; font-size: 14px; color: #D8D4EA">Every game on GameDough was made with help from an AI system. &copy; 2026 GameDough</p>
+</div>
+</footer>
+</div>
+</body>
+</html>
