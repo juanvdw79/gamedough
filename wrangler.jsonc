@@ -9,7 +9,7 @@
     "binding": "ASSETS",
     "not_found_handling": "404-page",
     // Send NeuroDough game pages and the API straight to src/worker.js.
-    "run_worker_first": ["/", "/nd/*", "/g/*", "/api/*"]
+    "run_worker_first": true
   },
   // Storage for NeuroDough families and games. Cloudflare creates it on the first deploy.
   // Scoreboards and multiplayer rooms (one GameHub per game board or room).
