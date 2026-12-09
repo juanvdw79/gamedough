@@ -67,13 +67,52 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 @media (prefers-reduced-motion:reduce){.nd-bar>div{transition:none}#ndFactText{transition:none!important}}
 </style><section id="bHero" style="background: #FFE9DF">
 <div class="nd-wrap" style="padding-top: 48px; padding-bottom: 44px; display: flex; flex-direction: column; gap: 14px">
-<span style="align-self: flex-start; font-weight: 800; font-size: 14px; background: #FFFFFF; border: 2px solid #F6C9B8; border-radius: 999px; padding: 6px 14px; color: #B2452A">Pilot · invite only</span>
+<span style="align-self: flex-start; font-weight: 800; font-size: 14px; background: #FFFFFF; border: 2px solid #F6C9B8; border-radius: 999px; padding: 6px 14px; color: #B2452A">Set up by a grown-up</span>
 <h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 56px; line-height: 1.02">Game builder</h1>
 <p style="margin: 0; font-size: 19px; line-height: 1.5; max-width: 38em">Describe a game, then squish and shape it until it's just right. Each month you can make 1 new game and ask for 5 changes. Send your favourites to the <a href="/gallery/" style="font-weight: 800">gallery</a> for everyone to play.</p>
 </div>
 </section>
 
-<section class="nd-wrap" style="padding-top: 32px; padding-bottom: 24px">
+<section id="pricing" class="nd-wrap" style="padding-top: 32px; padding-bottom: 8px; display: flex; flex-direction: column; gap: 18px">
+<div class="nd-row" style="justify-content: space-between; max-width: 900px"><h2 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 36px">For grown-ups: plans</h2>
+<div role="group" aria-label="Billing period" style="display: inline-flex; background: #F1E9DD; border-radius: 999px; padding: 4px">
+<button type="button" class="gd-per" data-per="monthly" aria-pressed="true" style="font: 800 15px Nunito, sans-serif; border: 0; border-radius: 999px; padding: 8px 16px; cursor: pointer; min-height: 40px">Monthly</button>
+<button type="button" class="gd-per" data-per="yearly" aria-pressed="false" style="font: 800 15px Nunito, sans-serif; border: 0; border-radius: 999px; padding: 8px 16px; cursor: pointer; min-height: 40px">Yearly <span style="color: #B2452A">· 2 months free</span></button>
+</div></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; max-width: 900px">
+<div class="nd-card" style="display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 24px">Game Builder</h3>
+<p style="margin: 0"><span class="gd-price" data-m="C$7.50" data-y="C$75" style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 44px">C$7.50</span> <span class="nd-small gd-unit" style="font-size: 16px">a month</span></p>
+<p class="nd-small gd-note" data-m="Cancel any time." data-y="Works out to C$6.25 a month." style="font-size: 15px">Cancel any time.</p>
+<ul style="margin: 0; padding-left: 22px; line-height: 1.7"><li>1 new game a month, made from your child's idea</li><li>5 changes to shape it (or swap 2 for another game)</li><li>Share favourites to the gallery, after a check by us</li></ul>
+<button type="button" class="nd-btn" data-gdplan="standard" style="align-self: flex-start; margin-top: auto">Choose Game Builder</button>
+</div>
+<div class="nd-card" style="display: flex; flex-direction: column; gap: 8px; border-color: #FF7A59; background: #FFF6F1; position: relative">
+<span style="position: absolute; top: -14px; left: 20px; background: #FF7A59; color: #1E1B3A; font-weight: 800; font-size: 13px; border-radius: 999px; padding: 4px 12px">For busy game-makers</span>
+<h3 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 24px">Game Builder Plus</h3>
+<p style="margin: 0"><span class="gd-price" data-m="C$12.50" data-y="C$125" style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 44px">C$12.50</span> <span class="nd-small gd-unit" style="font-size: 16px">a month</span></p>
+<p class="nd-small gd-note" data-m="Cancel any time." data-y="Works out to about C$10.42 a month." style="font-size: 15px">Cancel any time.</p>
+<ul style="margin: 0; padding-left: 22px; line-height: 1.7"><li>3 new games every month</li><li>15 changes to shape them</li><li>Great for brothers and sisters sharing</li></ul>
+<button type="button" class="nd-btn warm" data-gdplan="plus" style="align-self: flex-start; margin-top: auto">Choose Plus</button>
+</div>
+</div>
+<div class="nd-card" style="max-width: 900px; background: #FFFDF8">
+<p style="margin: 0; line-height: 1.6">Need a little more some month? Top up any time: <strong>an extra game (with 2 changes) for C$3.99</strong>, or <strong>5 more changes for C$2.99</strong>. Top-ups never expire. All the games on GameDough stay free to play.</p>
+<p class="nd-small" style="margin-top: 12px; font-size: 15px">Prices in Canadian dollars. A grown-up pays securely with Stripe; we never see the card number. You get your access code straight away, and can switch plans or cancel any time from this page. One code works on up to 4 devices.</p>
+<p id="gdPayErr" class="nd-err" role="alert" style="margin-top: 8px"></p>
+</div>
+<script>(function(){var per="monthly";
+function paint(){document.querySelectorAll(".gd-per").forEach(function(b){var on=b.dataset.per===per;b.setAttribute("aria-pressed",on?"true":"false");b.style.background=on?"#FFFFFF":"transparent";b.style.color="#1E1B3A";b.style.boxShadow=on?"0 1px 3px rgba(0,0,0,.12)":"none"});
+document.querySelectorAll(".gd-price").forEach(function(e){e.textContent=per==="yearly"?e.dataset.y:e.dataset.m});
+document.querySelectorAll(".gd-unit").forEach(function(e){e.textContent=per==="yearly"?"a year":"a month"});
+document.querySelectorAll(".gd-note").forEach(function(e){e.textContent=per==="yearly"?e.dataset.y:e.dataset.m})}
+document.querySelectorAll(".gd-per").forEach(function(b){b.onclick=function(){per=b.dataset.per;paint()}});paint();
+document.querySelectorAll("[data-gdplan]").forEach(function(b){b.onclick=function(){var all=document.querySelectorAll("[data-gdplan]");all.forEach(function(x){x.disabled=true});var e=document.getElementById("gdPayErr");e.textContent="";var t=b.textContent;b.textContent="Opening checkout...";
+fetch("/api/nd/checkout",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({product:"gd",plan:(b.dataset.gdplan==="plus"?"plus_":"")+per,rid:(window.crypto&&crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2,12))})}).then(function(r){return r.json()}).then(function(d){if(d.url){location.href=d.url;return}throw new Error(d.error||"Checkout could not start.")})
+.catch(function(err){e.textContent=err.message||"Checkout could not start. Please try again.";b.textContent=t;all.forEach(function(x){x.disabled=false})})}})})();</script>
+</section>
+
+<section id="bMain" class="nd-wrap" style="padding-top: 32px; padding-bottom: 24px">
 <div class="nd-card" style="border-width: 3px; border-color: #1E1B3A; box-shadow: 0 6px 0 #1E1B3A; display: flex; flex-direction: column; gap: 16px">
 
 <div id="bGate" style="display: flex; flex-direction: column; gap: 14px">
@@ -82,7 +121,8 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 <input id="bCode" class="nd-in" autocomplete="off" spellcheck="false" placeholder="GD00-0000-00" style="max-width: 320px; text-transform: uppercase; letter-spacing: .08em">
 <label style="display: flex; gap: 12px; align-items: flex-start; font-size: 16px; line-height: 1.5; max-width: 48em"><input type="checkbox" id="bConsent" style="width: 24px; height: 24px; flex: none; accent-color: #19B3A6; margin-top: 2px"><span>I am the parent or guardian, and my child may use the game builder. I understand that what my child types is checked for safety and sent to our AI provider, Anthropic, to make games; that games stay private unless my child sends one to the gallery, where GameDough checks it before anyone else can see it; and that I can delete everything at any time. See the <a href="/privacy/">privacy notice</a>.</span></label>
 <div class="nd-row"><button id="bStart" class="nd-btn" type="button">Start building</button><p id="bGateErr" class="nd-err" role="alert"></p></div>
-<p class="nd-small">No code yet? The game builder is in a small pilot. Email <a href="mailto:hello@gamedough.ca">hello@gamedough.ca</a> to ask about joining.</p>
+<p class="nd-small">No code yet? A grown-up can <a href="#pricing">choose a plan</a> above and gets a code straight away.</p>
+<div id="bDevLimit" hidden style="background: #FFF6D6; border: 2px solid #F4D57A; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; max-width: 46em"><p id="bDevLimitP" style="margin: 0; line-height: 1.5"></p><div class="nd-row"><button id="bDevUse" type="button" class="nd-btn warm">Use this device and sign the others out</button></div></div>
 </div>
 
 <div id="bApp" hidden style="display: flex; flex-direction: column; gap: 18px">
@@ -94,7 +134,7 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 <div class="nd-row" id="bChips"></div>
 <div class="nd-row"><button id="bGo" class="nd-btn warm" type="submit" style="font-family: Fredoka, sans-serif; font-weight: 600; font-size: 20px">Shape it!</button><span class="nd-small">Please don't type your name or anything about where you live.</span></div>
 </form>
-<p id="bNoBuilds" class="nd-small" hidden>You've made this month's game. You can still change your games below!</p>
+<div id="bNoBuilds" hidden style="background: #FFF6D6; border: 2px solid #F4D57A; border-radius: 18px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px"><h3 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 21px">You've made this month's game!</h3><p id="bNoBuildsP" style="margin: 0; line-height: 1.5"></p><div class="nd-row"><button id="bSwap" type="button" class="nd-btn warm"></button><button id="bBuyGame" type="button" class="nd-btn">Buy an extra game – C$3.99</button><button id="bUpgrade" type="button" class="nd-btn alt">Get Plus: 3 games a month</button></div><p class="nd-small">Buying and plans are for grown-ups.</p></div>
 
 <p id="bReply" hidden style="margin: 0; padding: 14px 18px; border-radius: 18px; font-size: 17px; line-height: 1.5"></p>
 <div id="ndBuild" hidden style="display: flex; flex-direction: column; gap: 8px">
@@ -106,7 +146,7 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 <div id="bGames" style="display: flex; flex-direction: column; gap: 14px"></div>
 
 <div class="nd-row" style="border-top: 2px solid #F6EFE5; padding-top: 14px; justify-content: space-between">
-<button id="bOut" class="nd-btn alt" type="button">Sign out on this device</button>
+<div class="nd-row"><button id="bBill" class="nd-btn alt" type="button" hidden>Manage subscription</button><button id="bDevs" class="nd-btn alt" type="button" hidden>Sign out other devices</button><button id="bOut" class="nd-btn alt" type="button">Sign out on this device</button></div>
 <div class="nd-row"><button id="bDel" class="nd-btn alt" type="button" style="border-color: #B3261E; color: #B3261E">Delete everything</button><button id="bDelYes" class="nd-btn" type="button" hidden style="background: #B3261E; border-color: #B3261E">Yes, delete all games</button></div>
 </div>
 </div>
@@ -127,8 +167,9 @@ let code='',st=null,busy=false;
 try{code=localStorage.getItem('gd-build-code')||''}catch(e){}
 const CHIPS=['Space race','Haunted maze','Pizza delivery','Dino dash','Underwater treasure hunt','Robot pet care'];
 CHIPS.forEach(c=>{const b=document.createElement('button');b.type='button';b.className='nd-btn alt';b.style.cssText='min-height:44px;padding:8px 14px;font-size:14px;border-color:#F1E9DD';b.textContent=c;b.onclick=()=>{$('bText').value=c;$('bText').focus()};$('bChips').appendChild(b)});
+let device='';try{device=localStorage.getItem('nd-device')||'';if(!device){device=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2));localStorage.setItem('nd-device',device)}}catch(e){}
 async function post(path,body){
-  const r=await fetch('/api/build/'+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({code},body||{}))});
+  const r=await fetch('/api/build/'+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({code,device},body||{}))});
   let d={};try{d=await r.json()}catch(e){d={error:'Something went wrong. Please try again.'}}
   if(!r.ok&&!d.error)d.error='Something went wrong. Please try again.';return d;
 }
@@ -137,8 +178,12 @@ const STATUS={none:'',pending:'Waiting for a grown-up at GameDough to check it f
 function render(){
   $('bGate').hidden=true;$('bApp').hidden=false;
   $('bHi').textContent='Hi, '+st.maker+'!';
-  $('bLeft').textContent='This month: '+st.left.builds+(st.left.builds==1?' new game':' new games')+' · '+st.left.tweaks+(st.left.tweaks==1?' change':' changes')+' left';
+  $('bLeft').textContent='This month: '+st.left.builds+(st.left.builds==1?' new game':' new games')+' · '+st.left.tweaks+(st.left.tweaks==1?' change':' changes')+' left'+(st.tier==='plus'?' \u00b7 Plus':'')+((st.credits&&(st.credits.games||st.credits.tweaks))?' (includes top-ups)':'');
   $('bIdea').hidden=st.left.builds<=0;$('bNoBuilds').hidden=st.left.builds>0;$('bGo').disabled=busy;
+  $('pricing').hidden=true;$('bBill').hidden=!st.billing;
+  const can=st.canTrade,why=st.tradeWhy==='used'?'You already swapped changes for a game this month.':st.tradeWhy==='changes'?'Swapping needs '+st.trade+' changes and you have '+st.left.tweaks+'.':'';
+  $('bNoBuildsP').textContent=can?'You can swap '+st.trade+' of your changes for another game (you have '+st.left.tweaks+' changes left), or a grown-up can buy an extra game.':why+' A grown-up can buy an extra game, or new games come back next month. You can still change your games below!';
+  $('bSwap').textContent='Swap '+st.trade+' changes for a game';$('bSwap').disabled=!can||busy;$('bSwap').title=can?'':why;$('bUpgrade').hidden=st.tier==='plus';
   const box=$('bGames');box.textContent='';
   if(st.games.length){const h=document.createElement('h3');h.style.cssText='margin:0;font-family:Fredoka,sans-serif;font-size:24px';h.textContent='Your games';box.appendChild(h)}
   st.games.forEach((g,i)=>{
@@ -167,6 +212,11 @@ function render(){
     const lab=document.createElement('label');lab.style.cssText='flex:1 1 320px;display:flex;flex-direction:column;gap:6px;font-weight:800';lab.textContent='Change it';
     const ta=document.createElement('textarea');ta.className='nd-in';ta.rows=2;ta.maxLength=600;ta.placeholder='For example: make the cat jump higher and add rainbow fish';lab.appendChild(ta);
     const sb=document.createElement('button');sb.className='nd-btn';sb.type='submit';sb.textContent='Change it';sb.disabled=busy||st.left.tweaks<=0;
+    if(st.left.tweaks<=0)setTimeout(()=>{const o=document.createElement('div');o.className='nd-row';o.style.cssText='background:#FFF6D6;border:2px solid #F4D57A;border-radius:16px;padding:12px 16px';
+      const t=document.createElement('span');t.style.cssText='flex:1 1 240px;font-weight:700';t.textContent="You've used this month's changes. A grown-up can get more:";
+      const bb=document.createElement('button');bb.type='button';bb.className='nd-btn';bb.textContent='Buy 5 changes \u2013 C$2.99';bb.onclick=()=>buy('changes',bb);o.append(t,bb);
+      if(st.tier!=='plus'){const ub=document.createElement('button');ub.type='button';ub.className='nd-btn alt';ub.textContent='Get Plus: 15 a month';ub.onclick=()=>upgrade();o.appendChild(ub)}
+      c.appendChild(o)},0);
     fm.append(lab,sb);fm.onsubmit=e=>{e.preventDefault();const v=ta.value.trim();if(v)make('tweak',{gid:g.gid,text:v})};
     c.appendChild(fm);box.appendChild(c);
   });
@@ -175,10 +225,13 @@ function prompt0(u){const i=document.createElement('input');i.value=u;i.classNam
 async function act(path,gid){if(busy)return;$('bErr').textContent='';const d=await post(path,{gid});if(d.error){$('bErr').textContent=d.error;return}st=d;render()}
 async function start(withConsent){
   $('bGateErr').textContent='';$('bStart').disabled=true;
-  const d=await post('start',withConsent?{consent:true}:{});
-  $('bStart').disabled=false;
-  if(d.error){$('bGateErr').textContent=d.error;$('bGate').hidden=false;$('bApp').hidden=true;return}
-  st=d;try{localStorage.setItem('gd-build-code',code)}catch(e){}render();if(st.busy)$('bErr').textContent='A game is still being made. Refresh this page in a minute or two.';
+  const d=await post('start',Object.assign(withConsent?{consent:true}:{},start.replace?{replaceDevices:true}:{}));start.replace=false;
+  $('bStart').disabled=false;$('bDevLimit').hidden=true;
+  if(d.deviceLimit){$('bGate').hidden=false;$('bApp').hidden=true;if(code&&!$('bCode').value)$('bCode').value=code;
+    $('bDevLimitP').textContent='This code is already used on '+d.devices+' devices, the most for one family. If this is your family, you can use it here: the other devices will be signed out and can sign in again later (up to 3 times a month).';
+    $('bDevLimit').hidden=false;$('bDevUse').onclick=()=>{if(withConsent&&!$('bConsent').checked){$('bGateErr').textContent='Please tick the box to continue.';return}start.replace=true;start(withConsent)};return false}
+  if(d.error){$('bGateErr').textContent=d.error;$('bGate').hidden=false;$('bApp').hidden=true;if(code&&!$('bCode').value)$('bCode').value=code;return false}
+  st=d;$('bDevs').hidden=!(d.maxDevices&&d.devices>1);$('bDevs').textContent='Sign out other devices ('+d.devices+' of '+(d.maxDevices||4)+' in use)';try{localStorage.setItem('gd-build-code',code)}catch(e){}render();if(st.busy)$('bErr').textContent='A game is still being made. Refresh this page in a minute or two.';return true
 }
 $('bStart').onclick=()=>{code=$('bCode').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(!code){$('bGateErr').textContent='Enter the access code.';return}
   if(!$('bConsent').checked){$('bGateErr').textContent='Please tick the box to continue.';return}start(true)};
@@ -192,7 +245,7 @@ async function make(kind,body){
   const tick=setInterval(()=>{fi=(fi+1)%FUN.length;$('ndBuildMsg').textContent=kind==='tweak'?'Reshaping your game...':FUN[fi]},4000);
   let result=null,error='',blocked='';
   try{
-    const r=await fetch('/api/build/'+kind,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({code},body))});
+    const r=await fetch('/api/build/'+kind,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({code,device},body))});
     const ct=r.headers.get('content-type')||'';
     if(ct.includes('application/json')){const d=await r.json().catch(()=>({}));if(d.blocked)blocked=d.reply||"Let's try a different idea!";else error=d.error||'Something went wrong. Please try again.'}
     else{const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
@@ -207,7 +260,15 @@ async function make(kind,body){
   if(result){st=result;if(kind==='build')$('bText').value='';render();say(result.reply||'Your game is ready!');$('bGames').scrollIntoView({behavior:'smooth',block:'start'})}
   else{if(st)render();if(blocked)say(blocked,true);else $('bErr').textContent=error}
 }
-$('bOut').onclick=()=>{try{localStorage.removeItem('gd-build-code')}catch(e){}code='';st=null;$('bApp').hidden=true;$('bGate').hidden=false;$('bCode').value='';$('bConsent').checked=false;say('')};
+const rid=()=>(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2,12));
+async function bill(path,body){const r=await fetch('/api/nd/'+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({code,product:'gd'},body||{}))});let d={};try{d=await r.json()}catch(e){d={error:'Something went wrong. Please try again.'}}return d}
+async function buy(item,btn){const t=btn.textContent;btn.disabled=true;btn.textContent='Opening checkout...';$('bErr').textContent='';const d=await bill('topup',{item,rid:rid()});if(d.url){location.href=d.url;return}btn.disabled=false;btn.textContent=t;$('bErr').textContent=d.error}
+async function upgrade(){if(st&&st.billing){const d=await bill('portal');if(d.url){location.href=d.url;return}$('bErr').textContent=d.error}else{$('pricing').hidden=false;$('pricing').scrollIntoView({behavior:'smooth'})}}
+$('bBuyGame').onclick=()=>buy('game',$('bBuyGame'));$('bUpgrade').onclick=()=>upgrade();
+$('bSwap').onclick=async()=>{$('bSwap').disabled=true;const d=await post('trade');if(d.error){$('bErr').textContent=d.error;render();return}st=d;render();$('bText').focus()};
+$('bBill').onclick=async()=>{$('bBill').disabled=true;const d=await bill('portal');$('bBill').disabled=false;if(d.url)location.href=d.url;else $('bErr').textContent=d.error};
+$('bDevs').onclick=async()=>{const d=await post('devices-reset');if(d.error){$('bErr').textContent=d.error;return}st=d;$('bDevs').hidden=true;say('Other devices are signed out. They can sign in again with your code.')};
+$('bOut').onclick=()=>{$('pricing').hidden=false;try{localStorage.removeItem('gd-build-code')}catch(e){}code='';st=null;$('bApp').hidden=true;$('bGate').hidden=false;$('bCode').value='';$('bConsent').checked=false;say('')};
 $('bDel').onclick=()=>{$('bDelYes').hidden=false;$('bDel').hidden=true;setTimeout(()=>{$('bDelYes').hidden=true;$('bDel').hidden=false},8000)};
 $('bDelYes').onclick=async()=>{const d=await post('delete');if(d.error){$('bErr').textContent=d.error;return}$('bOut').click();$('bGateErr').textContent='Everything has been deleted.'};
 addEventListener('message',e=>{
@@ -223,7 +284,11 @@ addEventListener('message',e=>{
   const x=document.createElement('button');x.type='button';x.className='nd-btn alt';x.textContent='Hide (it works fine)';x.onclick=()=>{eb.hidden=true;eb.dataset.dismissed='1'};
   const r=document.createElement('div');r.className='nd-row';r.append(b,x);eb.append(p,det,r);eb.hidden=false;
 });
-if(code)start(false);
+if(code)start(false).then(async ok=>{const tm=location.search.match(/[?&]topup=([^&#]+)/);if(!ok||!tm)return;
+  history.replaceState(null,'',location.pathname);const before=JSON.stringify(st.credits);let n=0;
+  if(/^cs_/.test(tm[1])){const c=await bill('topupdone',{id:decodeURIComponent(tm[1])});if(c.credited){const d=await post('start');if(!d.error){st=d;render()}say('Thank you! Your top-up is ready.');return}}
+  say('Thank you! Adding your top-up...');
+  const poll=async()=>{const d=await post('start');if(!d.error){st=d;render()}if(!d.error&&JSON.stringify(d.credits)!==before){say('Your top-up is ready.');return}if(++n<30)setTimeout(poll,2000);else say('Your payment went through. If the top-up does not show in a minute, refresh this page or email hello@gamedough.ca.')};poll()});
 })();
 </script>
 

@@ -298,7 +298,8 @@ async function api(path, req, env, ctx) {
   let body; try { body = await req.json(); } catch (e) { return json({ error: 'Bad request.' }, 400); }
   const code = normCode(body.code);
   const pilot = !!code && codes(env).includes(code);
-  const sub = code && !pilot ? await subOf(env, code) : null;
+  const sub0 = code && !pilot ? await subOf(env, code) : null;
+  const sub = sub0 && sub0.product !== 'gd' ? sub0 : null; // a GameDough code is not a NeuroDough code
   const org = code && !pilot && !sub ? await orgOf(env, code) : null;
   if (org && org.expires < Date.now()) return json({ error: 'This code from ' + org.org + ' has expired. Please ask them about renewing.' }, 403);
   // Codes from sandbox (test) payments stop working once the site runs on a live Stripe key.
@@ -461,6 +462,12 @@ async function play(gid, env) {
 // GameDough game builder (kids, access-code pilot) and public gallery.
 // Secrets: BUILD_CODES (comma-separated access codes), ADMIN_KEY (review page).
 const B_LIMITS = { builds: 1, tweaks: 5 }; // per code, per calendar month (same as NeuroDough)
+const B_PLUS = { builds: 3, tweaks: 15 }; // GameDough Builder Plus
+const bLIM = f => (f.tier === 'plus' ? B_PLUS : B_LIMITS);
+const bCap = f => bLIM(f).builds + (f.usage.extra || 0);
+const bTweaksLeft = f => Math.max(0, bLIM(f).tweaks - f.usage.tweaks) + cred(f).tweaks;
+const bTradeWhy = f => (f.usage.traded || 0) >= TRADE.games ? 'used' : bTweaksLeft(f) < TRADE.tweaks ? 'changes' : null;
+const bCanTrade = f => f.usage.builds >= bCap(f) && !cred(f).games && !bTradeWhy(f);
 const SCREEN_MODEL = 'claude-haiku-5-5';
 const ADJ = ['Cosmic', 'Bouncy', 'Sparkly', 'Giggly', 'Turbo', 'Fuzzy', 'Mighty', 'Sneaky', 'Jolly', 'Zippy', 'Wobbly', 'Super', 'Clever', 'Brave', 'Sunny', 'Silly'];
 const NOUN = ['Pickle', 'Noodle', 'Dragon', 'Waffle', 'Comet', 'Penguin', 'Rocket', 'Taco', 'Otter', 'Muffin', 'Robot', 'Llama', 'Pancake', 'Gecko', 'Meteor', 'Dumpling'];
@@ -471,7 +478,7 @@ async function loadB(env, code) {
   const raw = await env.ND.get('bfam:' + code);
   const f = raw ? JSON.parse(raw) : { v: 1, created: Date.now(), consented: false, maker: makerName(), games: [], usage: {} };
   const m = monthKey();
-  if (f.usage.m !== m) f.usage = { m, builds: 0, tweaks: 0 };
+  if (f.usage.m !== m) f.usage = { m, builds: 0, tweaks: 0, traded: 0 };
   return f;
 }
 const saveB = (env, code, f) => env.ND.put('bfam:' + code, JSON.stringify(f), { expirationTtl: TTL });
@@ -479,7 +486,8 @@ function bstate(f) {
   return {
     consented: f.consented, maker: f.maker,
     games: f.games.map(g => ({ gid: g.gid, title: g.title, idea: g.idea, updated: g.updated, gallery: g.gallery || 'none' })),
-    left: { builds: B_LIMITS.builds - f.usage.builds, tweaks: B_LIMITS.tweaks - f.usage.tweaks },
+    left: { builds: Math.max(0, bCap(f) - f.usage.builds) + cred(f).games, tweaks: bTweaksLeft(f) },
+    tier: f.tier || 'standard', credits: cred(f), billing: !!f.billing, canTrade: bCanTrade(f), tradeWhy: bTradeWhy(f), trade: TRADE.tweaks,
     busy: !!(f.busy && Date.now() - f.busy < 6 * 60 * 1000),
   };
 }
@@ -538,12 +546,22 @@ async function bapi(path, req, env, ctx) {
   if (!env.ND || !env.ANTHROPIC_API_KEY) return json({ error: 'The game builder is not switched on yet.' }, 503);
   let body; try { body = await req.json(); } catch (e) { return json({ error: 'Bad request.' }, 400); }
   const code = normCode(body.code);
-  if (!code || !bcodes(env).includes(code)) return json({ error: "That code didn't work. Ask a grown-up to check it." }, 403);
+  const pilotB = !!code && bcodes(env).includes(code);
+  const subB = code && !pilotB ? await subOf(env, code) : null;
+  const paid = !!(subB && subB.product === 'gd');
+  if (!pilotB && !paid) return json({ error: "That code didn't work. Ask a grown-up to check it." }, 403);
+  if (paid && String(subB.session || '').startsWith('cs_test_') && /_live_/.test(env.STRIPE_SECRET_KEY || '')) return json({ error: "That code didn't work. Ask a grown-up to check it." }, 403);
+  if (paid && !SUB_OK.includes(subB.status)) return json({ error: 'This subscription has ended, so the code no longer works. A grown-up can start a new one on this page. Your games are kept for a year.' }, 403);
+  if (await env.ND.get('blocked:' + code)) return json({ error: 'This code has been paused. A grown-up can email hello@gamedough.ca.' }, 403);
+  let devs = { n: 0 };
+  if (!pilotB) { devs = await deviceCheck(env, code, body, req); if (!devs.ok) return devs.res; }
   const f = await loadB(env, code);
+  const btier = paid && subB.tier === 'plus' ? 'plus' : 'standard';
+  if (f.tier !== btier || f.billing !== paid) { f.tier = btier; f.billing = paid; await saveB(env, code, f); }
 
   if (path === 'start') {
     if (!f.consented) { if (body.consent !== true) return json({ error: 'A parent or guardian needs to tick the box first.' }, 400); f.consented = true; f.consentedAt = Date.now(); await saveB(env, code, f); }
-    return json(bstate(f));
+    return json(Object.assign(bstate(f), { devices: devs.n, maxDevices: pilotB ? 0 : MAX_DEVICES }));
   }
   if (!f.consented) return json({ error: 'Please start again and ask a grown-up to tick the box.' }, 400);
 
@@ -556,32 +574,35 @@ async function bapi(path, req, env, ctx) {
       : String(body.text || '').trim().slice(0, 600);
     if (raw.length < 3) return json({ error: isBuild ? 'Tell us your game idea first.' : 'Tell us what to change first.' }, 400);
     let game = null;
-    if (isBuild) { if (f.usage.builds >= B_LIMITS.builds) return json({ error: "You've made this month's game. You can still change your games!" }, 429); }
+    if (isBuild) { if (f.usage.builds >= bCap(f) && !cred(f).games) return json({ error: "You've made this month's game. You can still change your games!" }, 429); }
     else {
       game = f.games.find(g => g.gid === body.gid);
       if (!game) return json({ error: "That game wasn't found." }, 404);
-      if (f.usage.tweaks >= B_LIMITS.tweaks) return json({ error: "You've used all your changes for this month. More next month!" }, 429);
+      if (f.usage.tweaks >= bLIM(f).tweaks && !cred(f).tweaks) return json({ error: "You've used all your changes for this month. A grown-up can get more, or wait for next month!" }, 429);
     }
     const sc = fix ? { ok: true, text: raw } : await screen(env, raw);
     if (sc.error) return json({ error: 'Our safety checker is busy. Please try again in a moment.' }, 502);
     if (!sc.ok) return json({ blocked: true, reply: sc.reply || "Let's try a different idea!" });
-    let system, messages;
-    if (isBuild) { system = KIDS_BUILDER; messages = [{ role: 'user', content: "The child's game idea:\n" + sc.text }]; }
+    let attempts;
+    if (isBuild) attempts = [{ name: 'kids_build', system: KIDS_BUILDER, messages: [{ role: 'user', content: "The child's game idea:\n" + sc.text }], finish: fullHtml }];
     else {
       const html = await env.ND.get('html:' + game.gid);
       if (!html) return json({ error: "That game wasn't found." }, 404);
-      system = KIDS_TWEAK;
-      messages = [{ role: 'user', content: 'The original idea:\n' + (game.idea || '') + '\n\nThe current game HTML:\n' + html + '\n\nThe child asks for this change:\n' + sc.text }];
+      const content = 'The original idea:\n' + (game.idea || '') + '\n\nThe current game HTML:\n' + html + '\n\nThe child asks for this change:\n' + sc.text;
+      attempts = [
+        { name: 'kids_edit', system: KIDS_BUILDER + TWEAK_EDIT.slice(BUILDER.length), messages: [{ role: 'user', content }], max_tokens: 24000, finish: text => applyEdits(html, text) },
+        { name: 'kids_rewrite', system: KIDS_TWEAK, messages: [{ role: 'user', content }], finish: fullHtml },
+      ];
     }
     f.busy = Date.now(); await saveB(env, code, f);
-    return streamGame(env, ctx, [{ name: isBuild ? 'kids_build' : 'kids_rewrite', system, messages, finish: fullHtml }], async html => {
+    return streamGame(env, ctx, attempts, async html => {
       const g = await loadB(env, code);
       let gid;
-      if (isBuild) { gid = rid(); g.games.unshift({ gid, title: titleOf(html, 'My game'), idea: sc.text, created: Date.now(), updated: Date.now(), gallery: 'none' }); g.usage.builds++; }
+      if (isBuild) { gid = rid(); g.games.unshift({ gid, title: titleOf(html, 'My game'), idea: sc.text, created: Date.now(), updated: Date.now(), gallery: 'none' }); if (g.usage.builds < bCap(g)) g.usage.builds++; else cred(g).games = Math.max(0, cred(g).games - 1); }
       else {
         gid = game.gid; const it = g.games.find(x => x.gid === gid);
         if (it) { it.updated = Date.now(); it.title = titleOf(html, it.title); if (it.gallery === 'approved' || it.gallery === 'pending') { await dropFromGallery(env, gid); it.gallery = 'none'; } }
-        g.usage.tweaks++;
+        if (g.usage.tweaks < bLIM(g).tweaks) g.usage.tweaks++; else cred(g).tweaks = Math.max(0, cred(g).tweaks - 1);
       }
       await env.ND.put('html:' + gid, html, { expirationTtl: TTL });
       g.busy = 0; await saveB(env, code, g);
@@ -589,6 +610,18 @@ async function bapi(path, req, env, ctx) {
     }, async () => { const g = await loadB(env, code); g.busy = 0; await saveB(env, code, g); });
   }
 
+  if (path === 'trade') {
+    if (!bCanTrade(f)) return json({ error: "A swap isn't available right now." }, 400);
+    const fromMonth = Math.min(TRADE.tweaks, Math.max(0, bLIM(f).tweaks - f.usage.tweaks));
+    f.usage.tweaks += fromMonth; cred(f).tweaks -= TRADE.tweaks - fromMonth; f.usage.traded = (f.usage.traded || 0) + 1; f.usage.extra = (f.usage.extra || 0) + 1;
+    await saveB(env, code, f); return json(bstate(f));
+  }
+  if (path === 'devices-reset') {
+    if (pilotB || !devs.dev) return json({ error: 'Nothing to sign out.' }, 400);
+    const raw = await env.ND.get('dev:' + code), rec = raw ? JSON.parse(raw) : null;
+    if (rec) { const mine = rec.d[devs.dev]; rec.d = mine ? { [devs.dev]: mine } : {}; await env.ND.put('dev:' + code, JSON.stringify(rec), { expirationTtl: 400 * 86400 }); }
+    return json(Object.assign(bstate(f), { devices: 1, maxDevices: MAX_DEVICES }));
+  }
   if (path === 'submit') {
     const it = f.games.find(g => g.gid === body.gid);
     if (!it) return json({ error: "That game wasn't found." }, 404);
@@ -786,11 +819,12 @@ async function creditTopup(env, se) {
   const item = se.metadata && se.metadata.topup, code = normCode(se.metadata && se.metadata.code);
   if (!TOPUP[item] || !code) return false;
   if (await env.ND.get('topup:' + se.id)) return true; // already credited
-  const raw = await env.ND.get('fam:' + code);
+  const gd = se.metadata && se.metadata.product === 'gd';
+  const raw = await env.ND.get((gd ? 'bfam:' : 'fam:') + code);
   if (!raw) throw new Error('family not found for top-up'); // Stripe retries; check logs
   const f = JSON.parse(raw), c = cred(f);
   c.games += TOPUP[item].games; c.tweaks += TOPUP[item].tweaks;
-  await saveFam(env, code, f);
+  if (gd) await saveB(env, code, f); else await saveFam(env, code, f);
   await env.ND.put('topup:' + se.id, '1', { expirationTtl: 60 * 60 * 24 * 400 });
   console.log(JSON.stringify({ stripe: 'topup', item }));
   return true;
@@ -804,13 +838,15 @@ async function codeForSession(env, se) {
   const subId = typeof se.subscription === 'string' ? se.subscription : se.subscription && se.subscription.id;
   const cust = typeof se.customer === 'string' ? se.customer : se.customer && se.customer.id;
   let code;
+  const product = se.metadata && se.metadata.product === 'gd' ? 'gd' : 'nd';
   for (let n = 0; ; n++) { // same checkout -> same code; skip codes that belong to someone else
     code = await codeFrom(env, se.id, n);
-    if (codes(env).includes(code)) continue;
+    if (product === 'gd') code = 'GD' + code.slice(2);
+    if (codes(env).includes(code) || bcodes(env).includes(code)) continue;
     const other = await subOf(env, code);
     if (!other || other.session === se.id) break;
   }
-  await env.ND.put('sub:' + code, JSON.stringify({ customer: cust, subscription: subId, session: se.id, status: 'active', plan: (se.metadata && se.metadata.plan) || '', tier: /^plus/.test((se.metadata && se.metadata.plan) || '') ? 'plus' : 'standard', created: Date.now() }));
+  await env.ND.put('sub:' + code, JSON.stringify({ customer: cust, subscription: subId, session: se.id, status: 'active', product, plan: (se.metadata && se.metadata.plan) || '', tier: /^plus/.test((se.metadata && se.metadata.plan) || '') ? 'plus' : 'standard', created: Date.now() }));
   await env.ND.put('sess:' + se.id, code, { expirationTtl: 60 * 60 * 24 * 90 });
   if (subId) await env.ND.put('subid:' + subId, code);
   if (cust) await env.ND.put('cust:' + cust, code);
@@ -841,7 +877,7 @@ async function syncSub(env, subId) {
   if (!s) return;
   s.status = sub.status; s.cancelAt = sub.cancel_at || null; s.updated = Date.now();
   const priceId = sub.items && sub.items.data && sub.items.data[0] && sub.items.data[0].price && sub.items.data[0].price.id;
-  s.tier = [env.STRIPE_PRICE_PLUS_MONTHLY, env.STRIPE_PRICE_PLUS_YEARLY].includes(priceId) ? 'plus' : 'standard';
+  s.tier = [env.STRIPE_PRICE_PLUS_MONTHLY, env.STRIPE_PRICE_PLUS_YEARLY, env.GD_PRICE_PLUS_MONTHLY, env.GD_PRICE_PLUS_YEARLY].includes(priceId) ? 'plus' : 'standard';
   await env.ND.put('sub:' + code, JSON.stringify(s));
 }
 
@@ -874,19 +910,23 @@ async function stripeWebhook(req, env) {
   return json({ received: true });
 }
 
-async function billing(path, req, env, origin) {
+async function billing(path, req, env, origin, gdOrigin) {
+  const gd = body0 => body0 && body0.product === 'gd';
   if (!env.ND) return json({ error: 'Not available.' }, 503);
   let body; try { body = await req.json(); } catch (e) { return json({ error: 'Bad request.' }, 400); }
   if (path === 'checkout') {
-    const PRICES = { monthly: env.STRIPE_PRICE_MONTHLY, yearly: env.STRIPE_PRICE_YEARLY, plus_monthly: env.STRIPE_PRICE_PLUS_MONTHLY, plus_yearly: env.STRIPE_PRICE_PLUS_YEARLY };
+    const isGd = gd(body);
+    const PRICES = isGd ? { monthly: env.GD_PRICE_MONTHLY, yearly: env.GD_PRICE_YEARLY, plus_monthly: env.GD_PRICE_PLUS_MONTHLY, plus_yearly: env.GD_PRICE_PLUS_YEARLY }
+      : { monthly: env.STRIPE_PRICE_MONTHLY, yearly: env.STRIPE_PRICE_YEARLY, plus_monthly: env.STRIPE_PRICE_PLUS_MONTHLY, plus_yearly: env.STRIPE_PRICE_PLUS_YEARLY };
+    if (isGd) origin = gdOrigin;
     const plan = PRICES[body.plan] !== undefined ? body.plan : 'monthly';
     const price = PRICES[plan];
     if (!env.STRIPE_SECRET_KEY || !price) return json({ error: 'Sign-up is not open yet. Email hello@gamedough.ca to join early.' }, 503);
     const params = {
       mode: 'subscription', 'line_items[0][price]': price, 'line_items[0][quantity]': '1',
-      success_url: origin + '/welcome/?session_id={CHECKOUT_SESSION_ID}', cancel_url: origin + '/#pricing',
+      success_url: origin + '/welcome/?session_id={CHECKOUT_SESSION_ID}', cancel_url: origin + (isGd ? '/build/#pricing' : '/#pricing'),
       allow_promotion_codes: 'true', 'automatic_tax[enabled]': 'true', integration_identifier: 'hosted_web_0001',
-      'metadata[plan]': plan, 'subscription_data[metadata][product]': 'neurodough', 'subscription_data[metadata][plan]': plan,
+      'metadata[plan]': plan, 'metadata[product]': isGd ? 'gd' : 'nd', 'subscription_data[metadata][product]': isGd ? 'gamedough' : 'neurodough', 'subscription_data[metadata][plan]': plan,
     };
     // One checkout per button press: a retried request gets the same session back.
     const rid = /^[A-Za-z0-9-]{16,64}$/.test(String(body.rid || '')) ? body.rid : null;
@@ -898,22 +938,27 @@ async function billing(path, req, env, origin) {
     if (!/^cs_[A-Za-z0-9_]{10,200}$/.test(id)) return json({ error: 'That link is not complete.' }, 400);
     let code = await env.ND.get('sess:' + id);
     if (!code && env.STRIPE_SECRET_KEY) { const se = await stripe(env, 'GET', 'checkout/sessions/' + id); if (se && se.id === id) code = await codeForSession(env, se); }
-    return code ? json({ code: showCode(code) }) : json({ pending: true });
+    if (!code) return json({ pending: true });
+    const s2 = await subOf(env, code);
+    return json({ code: showCode(code), product: (s2 && s2.product) || 'nd' });
   }
   if (path === 'topup') {
-    const item = body.item === 'game' ? 'game' : body.item === 'changes' ? 'changes' : null;
-    const price = item === 'game' ? env.STRIPE_PRICE_EXTRA_GAME : item === 'changes' ? env.STRIPE_PRICE_CHANGE_PACK : null;
+    const item = body.item === 'game' ? 'game' : body.item === 'changes' ? 'changes' : null, isGd = gd(body);
+    const price = isGd ? (item === 'game' ? env.GD_PRICE_EXTRA_GAME : item === 'changes' ? env.GD_PRICE_CHANGE_PACK : null)
+      : (item === 'game' ? env.STRIPE_PRICE_EXTRA_GAME : item === 'changes' ? env.STRIPE_PRICE_CHANGE_PACK : null);
     if (!item || !price || !env.STRIPE_SECRET_KEY) return json({ error: 'Top-ups are not available yet.' }, 503);
     const code = normCode(body.code);
-    const pilot = !!code && codes(env).includes(code), sub = code && !pilot ? await subOf(env, code) : null;
-    const org = !pilot && !sub ? await orgOf(env, code) : null;
-    if (!pilot && !(sub && SUB_OK.includes(sub.status)) && !(org && org.expires > Date.now())) return json({ error: "That access code didn't work." }, 403);
-    if (!(await env.ND.get('fam:' + code))) return json({ error: 'Start NeuroDough with your code first.' }, 400);
+    const pilot = !!code && (isGd ? bcodes(env) : codes(env)).includes(code), sub = code && !pilot ? await subOf(env, code) : null;
+    const sameBrand = sub && (sub.product === 'gd') === isGd;
+    const org = !isGd && !pilot && !sub ? await orgOf(env, code) : null;
+    if (!pilot && !(sameBrand && SUB_OK.includes(sub.status)) && !(org && org.expires > Date.now())) return json({ error: "That access code didn't work." }, 403);
+    if (!(await env.ND.get((isGd ? 'bfam:' : 'fam:') + code))) return json({ error: 'Start with your code first.' }, 400);
+    const back = isGd ? gdOrigin + '/build/' : origin + '/';
     const params = {
       mode: 'payment', 'line_items[0][price]': price, 'line_items[0][quantity]': '1',
-      success_url: origin + '/?topup={CHECKOUT_SESSION_ID}#start', cancel_url: origin + '/#start',
+      success_url: back + '?topup={CHECKOUT_SESSION_ID}#start', cancel_url: back + '#start',
       'automatic_tax[enabled]': 'true', integration_identifier: 'hosted_web_0001', 'invoice_creation[enabled]': 'true',
-      'metadata[code]': code, 'metadata[topup]': item, 'payment_intent_data[metadata][topup]': item,
+      'metadata[code]': code, 'metadata[topup]': item, 'metadata[product]': isGd ? 'gd' : 'nd', 'payment_intent_data[metadata][topup]': item,
     };
     if (sub && sub.customer) params.customer = sub.customer; else params.customer_creation = 'always';
     const rid = /^[A-Za-z0-9-]{16,64}$/.test(String(body.rid || '')) ? body.rid : null;
@@ -932,7 +977,10 @@ async function billing(path, req, env, origin) {
     const sub = await subOf(env, normCode(body.code));
     if (sub && String(sub.session || '').startsWith('cs_test_') && /_live_/.test(env.STRIPE_SECRET_KEY || '')) return json({ error: 'There is no subscription for this code.' }, 404);
     if (!sub || !sub.customer || !env.STRIPE_SECRET_KEY) return json({ error: 'There is no subscription for this code.' }, 404);
-    const ps = await stripe(env, 'POST', 'billing_portal/sessions', { customer: sub.customer, return_url: origin + '/#start' });
+    const isGdSub = sub.product === 'gd';
+    const pp = { customer: sub.customer, return_url: isGdSub ? gdOrigin + '/build/' : origin + '/#start' };
+    if (isGdSub && env.STRIPE_PORTAL_GD) pp.configuration = env.STRIPE_PORTAL_GD;
+    const ps = await stripe(env, 'POST', 'billing_portal/sessions', pp);
     return ps && ps.url ? json({ url: ps.url }) : json({ error: 'Could not open subscription settings. Please try again.' }, 502);
   }
   return json({ error: 'Not found.' }, 404);
@@ -995,7 +1043,7 @@ export default {
     }
     if (p === '/api/nd/checkout' || p === '/api/nd/session' || p === '/api/nd/portal' || p === '/api/nd/topup' || p === '/api/nd/topupdone') {
       if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
-      try { return await billing(p.slice(8), req, env, ndHost ? url.origin : 'https://neurodough.ca'); }
+      try { return await billing(p.slice(8), req, env, ndHost ? url.origin : 'https://neurodough.ca', /(^|\.)gamedough\.ca$/.test(url.hostname) ? url.origin : 'https://gamedough.ca'); }
       catch (e) { return json({ error: 'Something went wrong. Please try again.' }, 500); }
     }
     if (p.startsWith('/api/nd/')) {
