@@ -131,12 +131,12 @@ Design rules for neurodivergent kids:
 
 const TWEAK = BUILDER + `
 
-You are now CHANGING an existing game. You get the current HTML and the parent's change request. Apply the change carefully, keep everything else working the same, and still follow every rule above. If a request conflicts with the rules (for example a copyrighted character or something scary), make the closest safe change instead. Output the COMPLETE updated HTML document only.`;
+You are now CHANGING an existing game. You get the current HTML and the parent's change request. Apply the change carefully, keep everything else working the same, and still follow every rule above. Keep it the same game: the same kind of gameplay, goal and controls, changing only what was asked. If the request asks for a different kind of game, keep this game and make only the parts of the request that fit it (such as a new theme, characters or colours). If a request conflicts with the rules (for example a copyrighted character or something scary), make the closest safe change instead. Output the COMPLETE updated HTML document only.`;
 
 // Cheaper changes: Claude sends back only the parts to change, not the whole game.
 const TWEAK_EDIT = BUILDER + `
 
-You are now CHANGING an existing game. You get the current HTML and the parent's change request. Apply the change carefully, keep everything else working the same, and still follow every rule above. If a request conflicts with the rules (for example a copyrighted character or something scary), make the closest safe change instead.
+You are now CHANGING an existing game. You get the current HTML and the parent's change request. Apply the change carefully, keep everything else working the same, and still follow every rule above. Keep it the same game: the same kind of gameplay, goal and controls, changing only what was asked. If the request asks for a different kind of game, keep this game and make only the parts of the request that fit it (such as a new theme, characters or colours). If a request conflicts with the rules (for example a copyrighted character or something scary), make the closest safe change instead.
 
 Do NOT send the whole game back. Send only edit blocks, in this exact format, one after another:
 
@@ -583,6 +583,8 @@ async function api(path, req, env, ctx) {
       if (f.usage.tweaks >= LIM(f).tweaks && !cred(f).tweaks) return json({ error: "You've used this month's changes. You can buy more, or they reset next month." }, 429);
       const html = await env.ND.get('html:' + game.gid);
       if (!html) return json({ error: "That game wasn't found." }, 404);
+      if (!(await changeCheck(env, 'Title: ' + game.title + '\n' + (game.plan || ''), change)))
+        return json({ error: "That sounds like a new game rather than a change to this one, so it wasn't counted. Press Plan a new game to make it. Changes are for adjusting this game: speed, colours, sounds, characters, themes, levels and so on.", newGame: true }, 422);
       content = 'The approved plan this game was built from:\n' + (game.plan || f.plan || '') + '\n\nThe current game HTML:\n' + html + '\n\nThe parent asks for this change:\n' + change;
       attempts = [
         { name: 'edit', system: 'TWEAK_EDIT', max_tokens: 24000, finish: 'edit' },
@@ -781,7 +783,25 @@ Content rules: bright, friendly, cartoon style. Original characters only, never 
 
 const KIDS_TWEAK = KIDS_BUILDER + `
 
-You are now CHANGING an existing game. You get the current HTML and the child's change request. Apply the change carefully, keep everything else working, and still follow every rule above. If a request breaks the rules, make the closest safe and fun change instead. Output the COMPLETE updated HTML document only.`;
+You are now CHANGING an existing game. You get the current HTML and the child's change request. Apply the change carefully, keep everything else working, and still follow every rule above. Keep it the same game: the same kind of gameplay, goal and controls, changing only what was asked. If the request asks for a different kind of game, keep this game and make only the parts of the request that fit it (such as a new theme, characters or colours). If a request breaks the rules, make the closest safe and fun change instead. Output the COMPLETE updated HTML document only.`;
+
+// Is a change request a change to this game, or really a request for a different game? (Changes are cheaper than new games.)
+const CHANGE_CHECK = `You check change requests for small custom browser games. Decide whether the request changes the SAME game, or asks for a DIFFERENT game.
+
+The same game: it keeps the same kind of gameplay (how you play it and what the goal is). These are all changes to the same game: speed, difficulty, colours, look, sounds or music, sizes, more levels or more of something, adding, removing or swapping characters, items or the theme (for example trains to dinosaurs), easier controls, fixing something that doesn't work, or adding a small feature.
+A different game: it asks to replace how the game is played with a different kind of game (for example turning a sorting game into a racing game, a maze, a quiz or a shooter), to start over or make something else entirely, or to add a second, separate game.
+When unsure, answer same.
+
+Reply with only JSON: {"same": true} or {"same": false}`;
+async function changeCheck(env, about, change) {
+  try {
+    const r = await claude(env, { model: SCREEN_MODEL, max_tokens: 50, system: CHANGE_CHECK, messages: [{ role: 'user', content: 'The game:\n' + String(about || '').slice(0, 1500) + '\n\nThe change request:\n"""\n' + String(change).slice(0, 1000) + '\n"""' }] });
+    if (!r.ok) return true; // if the check is down, let the change through
+    const d = await r.json(), t = (d.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+    const m = t.match(/\{[\s\S]*?\}/); const o = JSON.parse(m ? m[0] : t);
+    return o.same !== false;
+  } catch (e) { return true; }
+}
 
 async function screen(env, text) {
   const r = await claude(env, { model: SCREEN_MODEL, max_tokens: 400, system: SCREEN, messages: [{ role: 'user', content: 'The child typed:\n"""\n' + text + '\n"""' }] });
@@ -841,6 +861,8 @@ async function bapi(path, req, env, ctx) {
     else {
       const html = await env.ND.get('html:' + game.gid);
       if (!html) return json({ error: "That game wasn't found." }, 404);
+      if (!fix && !(await changeCheck(env, 'Title: ' + game.title + '\nThe idea: ' + (game.idea || ''), sc.text)))
+        return json({ error: "That sounds like a brand-new game! Make it as a new game instead. Changes are for tweaking this game, like speed, colours, sounds, characters or more levels. This one wasn't counted.", newGame: true }, 422);
       content = 'The original idea:\n' + (game.idea || '') + '\n\nThe current game HTML:\n' + html + '\n\nThe child asks for this change:\n' + sc.text;
       attempts = [
         { name: 'kids_edit', system: 'KIDS_EDIT', max_tokens: 24000, finish: 'edit' },
