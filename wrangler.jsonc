@@ -14,10 +14,12 @@
   // Storage for NeuroDough families and games. Cloudflare creates it on the first deploy.
   // Scoreboards and multiplayer rooms (one GameHub per game board or room).
   "durable_objects": {
-    "bindings": [{ "name": "HUB", "class_name": "GameHub" }]
+    "bindings": [{ "name": "HUB", "class_name": "GameHub" }, { "name": "JOBS", "class_name": "BuildJob" }]
   },
   "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["GameHub"] }
+    { "tag": "v1", "new_sqlite_classes": ["GameHub"] },
+    // Game builds run here so they keep going when a phone locks.
+    { "tag": "v2", "new_sqlite_classes": ["BuildJob"] }
   ],
   "kv_namespaces": [
     { "binding": "ND" }

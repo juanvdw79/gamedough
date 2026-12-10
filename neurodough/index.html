@@ -61,6 +61,8 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 .nd-bar{height:16px;background:#F1E9DD;border-radius:999px;overflow:hidden}
 .nd-bar>div{height:100%;width:0;background:#19B3A6;border-radius:999px;transition:width .6s}
 .nd-frame{width:100%;aspect-ratio:16/10;border:0;border-radius:16px;background:#1E1B3A;display:block}
+.nd-fwrap{position:relative;width:100%;aspect-ratio:16/10;border-radius:16px;overflow:hidden;background:#1E1B3A}.nd-fwrap .nd-frame{position:absolute;top:0;left:0;width:100%;height:100%;aspect-ratio:auto;border-radius:0;transform-origin:0 0}
+@media (max-width:640px){.nd-fwrap{aspect-ratio:9/15}}
 .nd-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .nd-small{font-size:14px;color:#5A5670;margin:0}
 [hidden]{display:none!important}
@@ -193,7 +195,7 @@ if(x.ok){f.reset();m.style.color="#0E6E66";m.textContent="Thank you! We'll be in
 <div id="ndBuild" hidden style="display: flex; flex-direction: column; gap: 8px">
 <p id="ndBuildMsg" style="margin: 0; font-weight: 800">Mixing the dough...</p>
 <div class="nd-bar"><div id="ndBarFill"></div></div>
-<div class="nd-row" style="justify-content: space-between"><p id="ndBuildWait" class="nd-small">This usually takes 2 to 4 minutes. Please keep this page open.</p><button id="ndMusic" type="button" aria-pressed="true" style="font: 800 14px Nunito, sans-serif; background: #FFFFFF; border: 2px solid #BDE9E4; border-radius: 999px; padding: 6px 14px; color: #0E6E66; cursor: pointer; min-height: 36px">Music: on</button></div>
+<div class="nd-row" style="justify-content: space-between"><p id="ndBuildWait" class="nd-small">This usually takes 2 to 4 minutes. You can lock your phone or switch apps: it keeps building.</p><button id="ndMusic" type="button" aria-pressed="true" style="font: 800 14px Nunito, sans-serif; background: #FFFFFF; border: 2px solid #BDE9E4; border-radius: 999px; padding: 6px 14px; color: #0E6E66; cursor: pointer; min-height: 36px">Music: on</button></div>
 <div id="ndFact" hidden style="margin-top: 14px; background: #FFF6D6; border: 2px solid #F4D57A; border-radius: 18px; padding: 16px 20px"><p style="margin: 0 0 6px; font-weight: 800; font-size: 14px; color: #8A6A00">Did you know?</p><p id="ndFactText" aria-live="polite" style="margin: 0; font-size: 18px; line-height: 1.5; transition: opacity .4s"></p><div class="nd-row" style="margin-top: 10px; justify-content: space-between"><span id="ndFactCount" class="nd-small"></span><button id="ndFactNext" type="button" style="font: 800 14px Nunito, sans-serif; background: none; border: 0; color: #0E6E66; text-decoration: underline; cursor: pointer; min-height: 32px">Next fact</button></div></div>
 </div>
 <div id="ndSwap" hidden style="background: #FFF6D6; border: 2px solid #F4D57A; border-radius: 18px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px"><h3 id="ndSwapH" style="margin: 0; font-family: Fredoka, sans-serif; font-size: 22px"></h3><p id="ndSwapP" style="margin: 0; line-height: 1.5"></p><div class="nd-row"><button id="ndSwapYes" type="button" class="nd-btn warm"></button><button id="ndBuyGame" type="button" class="nd-btn"></button><button id="ndUpgrade" type="button" class="nd-btn alt">Get Plus: 3 games a month</button><button id="ndSwapLater" type="button" class="nd-btn alt"></button><button id="ndSwapNo" type="button" class="nd-btn alt">Not now</button></div></div>
@@ -345,7 +347,7 @@ function gameCard(g,showInfo){
     t.append(n);const tr=document.createElement('div');tr.className='nd-row';tr.append(ib,a);t.appendChild(tr);c.appendChild(t);
     const info=document.createElement('div');info.hidden=true;info.style.cssText='display:flex;flex-direction:column;gap:10px;background:#FFFFFF;border:2px solid #F1E9DD;border-radius:16px;padding:14px 16px';c.appendChild(info);
     ib.onclick=()=>infoPanel(g,info,ib);if(showInfo)setTimeout(()=>{infoPanel(g,info,ib);info.scrollIntoView({behavior:RMf?'auto':'smooth',block:'start'})},0);
-    {const f=document.createElement('iframe');f.className='nd-frame';f.title='Parent preview of '+g.title;f.setAttribute('sandbox','allow-scripts allow-pointer-lock');f.src='/nd/play/'+g.gid+'?v='+g.updated;c.appendChild(f);}
+    {const f=document.createElement('iframe');f.className='nd-frame';f.title='Parent preview of '+g.title;f.setAttribute('sandbox','allow-scripts allow-pointer-lock');f.src='/nd/play/'+g.gid+'?v='+g.updated;const fw=document.createElement('div');fw.className='nd-fwrap';fw.appendChild(f);c.appendChild(fw);const fit=()=>{const W=fw.clientWidth,H=fw.clientHeight;if(!W||!H)return;const vw=Math.max(W,400),k=W/vw;f.style.width=vw+'px';f.style.height=Math.round(H/k)+'px';f.style.transform=k<1?'scale('+k+')':''};fit();requestAnimationFrame(fit);if(window.ResizeObserver)new ResizeObserver(fit).observe(fw);else addEventListener('resize',fit);}
     const eb=document.createElement('div');eb.className='nd-bug';eb.hidden=true;eb.style.cssText='background:#FFF0EE;border:2px solid #F3B4AC;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:10px';c.appendChild(eb);
     const fm=document.createElement('form');fm.className='nd-row';fm.style.alignItems='flex-end';
     const lab=document.createElement('label');lab.style.cssText='flex:1 1 320px;display:flex;flex-direction:column;gap:6px;font-weight:800';lab.textContent='Ask for a change';
@@ -394,7 +396,7 @@ async function start(withConsent){
     $('ndDevLimitP').textContent='This code is already used on '+d.devices+' devices, the most for one family. If this is your family, you can use it here: the other devices will be signed out and can sign in again later (up to 3 times a month). If someone else is using your code, this stops them.';
     $('ndDevLimit').hidden=false;$('ndDevUse').onclick=()=>{if(!$('ndConsent').checked&&withConsent){$('ndGateErr').textContent='Please tick the consent box to continue.';return}start.replace=true;start(withConsent)};return false}
   if(d.error){$('ndGateErr').textContent=d.error;$('ndGate').hidden=false;$('ndApp').hidden=true;if(code&&!$('ndCode').value)$('ndCode').value=code;return false}
-  st=d;$('ndBill').hidden=!d.billing;$('ndDevs').hidden=!(d.maxDevices&&d.devices>1);$('ndDevs').textContent='Sign out other devices ('+d.devices+' of '+(d.maxDevices||4)+' in use)';try{localStorage.setItem('nd-code',code)}catch(e){}render();if(st.busy){$('ndErr').textContent='A game is still being built. Refresh this page in a minute or two.'}return true;
+  st=d;$('ndBill').hidden=!d.billing;$('ndDevs').hidden=!(d.maxDevices&&d.devices>1);$('ndDevs').textContent='Sign out other devices ('+d.devices+' of '+(d.maxDevices||4)+' in use)';try{localStorage.setItem('nd-code',code)}catch(e){}render();if(st.busy){if(st.job)setTimeout(()=>build(st.job.kind,null,st.job.id),0);else $('ndErr').textContent='A game is still being built. Refresh this page in a minute or two.'}return true;
 }
 $('ndStart').onclick=()=>{code=$('ndCode').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(!code){$('ndGateErr').textContent='Enter your access code.';return}
   if(!$('ndConsent').checked){$('ndGateErr').textContent='Please tick the consent box to continue.';return}start(true)};
@@ -411,13 +413,22 @@ $('ndCancel').onclick=()=>{changeMode=false;$('ndText').value='';showForm()};
 $('ndText').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('ndForm').requestSubmit()}});
 async function approve(trade){if(busy)return;$('ndErr').textContent='';if(!st.planOk){const d=await post('approve');if(d.error){$('ndErr').textContent=d.error;return}st=d}build('build',trade?{trade:true}:{})}
 const FUN=['Mixing the dough...','Rolling out the levels...','Shaping the characters...','Adding the sprinkles...','Tuning the sounds...','Testing the bounce...','Almost out of the oven...'];
-async function build(kind,body){
+const waitVis=ms=>new Promise(r=>{let t;const done=()=>{clearTimeout(t);document.removeEventListener('visibilitychange',vis);r()};const vis=()=>{if(!document.hidden)done()};t=setTimeout(done,ms);document.addEventListener('visibilitychange',vis)});
+async function follow(url,job,on){const t0=Date.now();let fails=0;
+  let n=0;for(;;){await waitVis(fails?4000:n++?2500:1000);let o;
+    try{const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code,job})});o=await r.json()}catch(e){if(++fails>150)return{error:'We lost touch with the game builder. Refresh the page to check if your game finished.'};continue}
+    fails=0;on(o);
+    if(o.state==='done')return{result:o.result};
+    if(o.state==='error'||o.error)return{error:(o.error||'Something went wrong.')+(o.why?' (Reason: '+String(o.why).slice(0,30)+')':'')};
+    if(o.state==='gone')return{error:'Refresh the page to see your game.'};
+    if(Date.now()-t0>20*60e3)return{error:'The build is taking much longer than usual. Refresh the page in a few minutes.'}}}
+async function build(kind,body,resume){
   if(busy)return;busy=true;$('ndErr').textContent='';$('ndBuild').hidden=false;
   // While building: fold the chat and earlier games so only the progress (and fun facts) show
   chatOpen=false;$('ndChatBox').hidden=true;$('ndChatToggle').hidden=true;$('ndGames').hidden=true;intro(false);
   $('ndFact').hidden=true;let facts=[],fx=0,ftick=null;
-  $('ndMusic').hidden=false;Music.label();Music.start();
-  $('ndBuildWait').textContent=kind==='tweak'?'This usually takes about a minute. Please keep this page open.':'This usually takes 2 to 4 minutes. Please keep this page open.';
+  $('ndMusic').hidden=false;Music.label();if(!resume)Music.start();
+  $('ndBuildWait').textContent=kind==='tweak'?'This usually takes about a minute. You can lock your phone or switch apps: it keeps going.':'This usually takes 2 to 4 minutes. You can lock your phone or switch apps: it keeps building.';
   const showFact=()=>{if(!facts.length)return;const el=$('ndFactText');el.style.opacity=0;setTimeout(()=>{el.textContent=facts[fx%facts.length];$('ndFactCount').textContent=(fx%facts.length+1)+' of '+facts.length;el.style.opacity=1;fx++},RMf?0:300)};
   $('ndFactNext').onclick=()=>{clearInterval(ftick);showFact();ftick=setInterval(showFact,12000)};
   window.scrollTo({top:$('ndApp').getBoundingClientRect().top+scrollY-20,behavior:RMf?'auto':'smooth'});
@@ -426,15 +437,13 @@ async function build(kind,body){
   const tick=setInterval(()=>{fi=(fi+1)%FUN.length;if(kind!=='tweak')$('ndBuildMsg').textContent=FUN[fi]},4000);
   let result=null,error='';
   try{
-    const r=await fetch('/api/nd/'+kind,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({code,device},body))});
-    if(!r.ok||!r.body){let d={};try{d=await r.json()}catch(e){}error=d.error||'Something went wrong. Please try again.'}
-    else{const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
-      for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
-        while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);if(!line.trim())continue;let o;try{o=JSON.parse(line)}catch(e){continue}
-          if(typeof o.p==='number')$('ndBarFill').style.width=Math.min(95,4+o.p/260)+'%';
-          if(Array.isArray(o.facts)&&o.facts.length&&!facts.length){facts=o.facts.map(String);$('ndFact').hidden=false;showFact();ftick=setInterval(showFact,12000)}
-          if(o.error)error=o.error+(o.why?' (Reason: '+String(o.why).slice(0,30)+')':'');if(o.done)result=o}}
-      if(!result&&!error)error='The connection dropped. Refresh the page to check if your game finished.'}
+    let job=resume;
+    if(!job){const r=await fetch('/api/nd/'+kind,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({code,device},body))});let d={};try{d=await r.json()}catch(e){}
+      if(d.job)job=typeof d.job==='object'?d.job.id:d.job;else error=d.error||'Something went wrong. Please try again.'}
+    if(job){const out=await follow('/api/nd/job',job,o=>{
+      if(typeof o.p==='number')$('ndBarFill').style.width=Math.min(95,4+o.p/260)+'%';
+      if(Array.isArray(o.facts)&&o.facts.length&&!facts.length){facts=o.facts.map(String);$('ndFact').hidden=false;showFact();ftick=setInterval(showFact,12000)}});
+      result=out.result||null;error=out.error||''}
   }catch(e){error='The connection dropped. Refresh the page to check if your game finished.'}
   clearInterval(tick);clearInterval(ftick);Music.stop();$('ndFact').hidden=true;busy=false;$('ndBuild').hidden=true;
   document.querySelectorAll('#ndApp button,#ndApp textarea').forEach(b=>b.disabled=false);

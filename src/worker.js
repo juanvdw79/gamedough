@@ -45,7 +45,7 @@ function state(f) {
     left: { builds: Math.max(0, buildCap(f) - f.usage.builds) + cred(f).games, tweaks: Math.max(0, LIM(f).tweaks - f.usage.tweaks) + cred(f).tweaks, msgs: Math.max(0, LIM(f).msgs - f.usage.msgs) },
     tier: f.tier || 'standard', credits: cred(f), billing: !!f.billing, topups: { game: 399, changes: 299 },
     canTrade: canTrade(f), tradeWhy: tradeWhy(f), trade: TRADE.tweaks,
-    busy: !!(f.busy && Date.now() - f.busy < 6 * 60 * 1000),
+    busy: !!(f.busy && Date.now() - f.busy < JOB_MAX), job: f.busy && Date.now() - f.busy < JOB_MAX && f.job ? f.job : null,
   };
 }
 const buildCap = f => LIM(f).builds + (f.usage.extra || 0);
@@ -237,66 +237,151 @@ const fullHtml = (text, stop) => {
   return { why: stop === 'max_tokens' ? 'too_long' : (text.length < 500 ? 'too_short' : (/<\/html>/i.test(text) ? 'bad_html' : 'no_end')) };
 };
 
-// Streams progress lines (NDJSON) to the browser while Claude writes the game.
-function streamGame(env, ctx, attempts, onDone, onFail, extra) {
-  const { readable, writable } = new TransformStream();
-  const w = writable.getWriter(), enc = new TextEncoder();
-  const send = o => w.write(enc.encode(JSON.stringify(o) + '\n')).catch(() => {});
-  const run = (async () => {
-    let ok = false, why = 'start', total = 0, last = 0, base = 0;
-    const progress = async n => { total = base + n; if (total - last > 1500) { last = total; await send({ p: total }); } };
-    try {
-      await send({ p: 0 });
-      if (extra) extra.then(facts => { if (facts && facts.length) return send({ facts }); }).catch(() => {}); // fun facts while waiting
-      let html = null, mode = '';
-      for (let at = 0; at < attempts.length && !html; at++) {
-      const { system, messages, max_tokens, finish, name } = attempts[at];
-      base = 0; last = 0;
-      let msgs = messages, text = '', stop = null;
-      for (let part = 0; part < 2; part++) {
-        const r = await claude(env, { model: MODEL, max_tokens: max_tokens || 64000, system, messages: msgs, stream: true });
-        if (!r.ok) {
-          why = 'http_' + r.status; console.log(JSON.stringify({ nd: 'build', why, body: (await r.text()).slice(0, 300) }));
-          await send({ error: r.status === 429 || r.status === 529 ? 'The game builder is very busy. Please try again in a minute. This try was not counted.' : 'The game builder could not start. Please try again. This try was not counted.', why });
-          return;
-        }
-        const res = await readClaude(r, progress);
-        if (res.error) { why = 'stream_error'; console.log(JSON.stringify({ nd: 'build', why, err: res.error })); await send({ error: 'The game builder hit a problem. Please try again. This try was not counted.', why }); return; }
-        text += res.text; stop = res.stop; base = text.length;
-        if (stop !== 'max_tokens') break;
-        // Ran out of room: ask Claude to carry on from exactly where it stopped.
-        msgs = messages.concat([{ role: 'assistant', content: text }, { role: 'user', content: 'You ran out of space. Continue exactly from the character where you stopped. Output only the rest, with no repetition and no explanation.' }]);
+// A build can take several minutes. It runs in its own Durable Object (one per family), started by an
+// alarm, so it keeps going when the phone locks or the parent switches apps. The page polls /job for progress.
+const JOB_MAX = 16 * 60 * 1000; // alarms get 15 minutes; after this a build counts as stopped
+const sysOf = n => ({ BUILDER, TWEAK, TWEAK_EDIT, KIDS_BUILDER, KIDS_TWEAK, KIDS_EDIT: KIDS_BUILDER + TWEAK_EDIT.slice(BUILDER.length) })[n];
+const jobStub = (env, product, code) => env.JOBS.get(env.JOBS.idFromName('job:' + product + ':' + code));
+
+// Tries each attempt in turn (e.g. small edits first, then a full rewrite) and reports progress with emit().
+async function runAttempts(env, attempts, emit) {
+  let why = 'start', total = 0, last = 0, base = 0;
+  const progress = async n => { total = base + n; if (total - last > 1500) { last = total; await emit({ p: total }); } };
+  for (let at = 0; at < attempts.length; at++) {
+    const { system, messages, max_tokens, finish, name } = attempts[at];
+    base = 0; last = 0;
+    let msgs = messages, text = '', stop = null;
+    for (let part = 0; part < 2; part++) {
+      const r = await claude(env, { model: MODEL, max_tokens: max_tokens || 64000, system, messages: msgs, stream: true });
+      if (!r.ok) {
+        why = 'http_' + r.status; console.log(JSON.stringify({ nd: 'build', why, body: (await r.text()).slice(0, 300) }));
+        return { why, error: r.status === 429 || r.status === 529 ? 'The game builder is very busy. Please try again in a minute. This try was not counted.' : 'The game builder could not start. Please try again. This try was not counted.' };
       }
-      const out = finish(text, stop);
-      if (out.html) { html = out.html; mode = name; break; }
-      why = out.why;
-      console.log(JSON.stringify({ nd: 'build', attempt: name, why, stop, len: text.length, head: text.slice(0, 120), tail: text.slice(-120) }));
-      if (at + 1 < attempts.length) await send({ p: 0, retry: true });
-      }
-      if (!html) {
-        await send({ error: "The game didn't come out right. Please try again. This try was not counted.", why });
-        return;
-      }
-      const result = await onDone(html);
-      ok = true;
-      console.log(JSON.stringify({ nd: 'build', why: 'ok', mode, len: html.length }));
-      await send(Object.assign({ done: true }, result));
-    } catch (e) {
-      console.log(JSON.stringify({ nd: 'build', why: 'exception', msg: String(e && e.message || e).slice(0, 300) }));
-      await send({ error: 'Something went wrong while building. Please try again. This try was not counted.', why: 'exception' });
-    } finally {
-      if (!ok) { try { await onFail(); } catch (e) {} }
-      try { await w.close(); } catch (e) {}
+      const res = await readClaude(r, progress);
+      if (res.error) { why = 'stream_error'; console.log(JSON.stringify({ nd: 'build', why, err: res.error })); return { why, error: 'The game builder hit a problem. Please try again. This try was not counted.' }; }
+      text += res.text; stop = res.stop; base = text.length;
+      if (stop !== 'max_tokens') break;
+      // Ran out of room: ask Claude to carry on from exactly where it stopped.
+      msgs = messages.concat([{ role: 'assistant', content: text }, { role: 'user', content: 'You ran out of space. Continue exactly from the character where you stopped. Output only the rest, with no repetition and no explanation.' }]);
     }
-  })();
-  ctx.waitUntil(run);
-  return new Response(readable, { headers: { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+    const out = finish(text, stop);
+    if (out.html) return { html: out.html, mode: name };
+    why = out.why;
+    console.log(JSON.stringify({ nd: 'build', attempt: name, why, stop, len: text.length, head: text.slice(0, 120), tail: text.slice(-120) }));
+    if (at + 1 < attempts.length) await emit({ p: 0, retry: true });
+  }
+  return { why, error: "The game didn't come out right. Please try again. This try was not counted." };
+}
+
+const soon = p => p ? Promise.race([p, new Promise(r => setTimeout(() => r(null), 5000))]) : null;
+// Saves a finished NeuroDough game and counts it.
+async function ndDone(env, job, html, factsP) {
+  const g = await loadFam(env, job.code); let gid;
+  if (job.path === 'build') {
+    gid = rid(); g.games.unshift({ gid, title: titleOf(html, 'My game'), plan: job.plan, created: Date.now(), updated: Date.now() });
+    const fx0 = await soon(factsP); if (fx0) g.games[0].facts = fx0;
+    g.chatBuilt = true;
+    g.games[0].chat = (g.messages || []).map(m => ({ role: m.role, text: m.role === 'assistant' ? visible(m.content) : m.content })).filter(m => m.text).slice(-60);
+    if (g.usage.builds < buildCap(g)) g.usage.builds++; else cred(g).games = Math.max(0, cred(g).games - 1);
+  } else {
+    gid = job.gid; const it = g.games.find(x => x.gid === gid);
+    if (it) { it.updated = Date.now(); it.title = titleOf(html, it.title); if (!it.facts) { const fx1 = await soon(factsP); if (fx1) it.facts = fx1; } }
+    if (g.usage.tweaks < LIM(g).tweaks) g.usage.tweaks++; else cred(g).tweaks = Math.max(0, cred(g).tweaks - 1);
+  }
+  await env.ND.put('html:' + gid, html, { expirationTtl: TTL });
+  g.busy = 0; g.job = null; await saveFam(env, job.code, g);
+  return Object.assign({ gid }, state(g));
+}
+// Saves a finished GameDough game and counts it.
+async function gdDone(env, job, html) {
+  const g = await loadB(env, job.code); let gid;
+  if (job.path === 'build') { gid = rid(); g.games.unshift({ gid, title: titleOf(html, 'My game'), idea: job.idea, created: Date.now(), updated: Date.now(), gallery: 'none' }); if (g.usage.builds < bCap(g)) g.usage.builds++; else cred(g).games = Math.max(0, cred(g).games - 1); }
+  else {
+    gid = job.gid; const it = g.games.find(x => x.gid === gid);
+    if (it) { it.updated = Date.now(); it.title = titleOf(html, it.title); if (it.gallery === 'approved' || it.gallery === 'pending') { await dropFromGallery(env, gid); it.gallery = 'none'; } }
+    if (g.usage.tweaks < bLIM(g).tweaks) g.usage.tweaks++; else cred(g).tweaks = Math.max(0, cred(g).tweaks - 1);
+  }
+  await env.ND.put('html:' + gid, html, { expirationTtl: TTL });
+  g.busy = 0; g.job = null; await saveB(env, job.code, g);
+  return Object.assign({ gid, reply: job.reply || '' }, bstate(g));
+}
+async function jobFail(env, job) {
+  if (job.product === 'gd') { const g = await loadB(env, job.code); g.busy = 0; g.job = null; await saveB(env, job.code, g); }
+  else { const g = await loadFam(env, job.code); g.busy = 0; g.job = null; await saveFam(env, job.code, g); }
+}
+async function runJob(env, job, emit) {
+  let ok = false;
+  try {
+    const factsP = job.product === 'nd' ? (job.facts && job.facts.length ? Promise.resolve(job.facts) : factsFor(env, job.plan).catch(() => null)) : null;
+    if (factsP) factsP.then(f => { if (f && f.length) return emit({ facts: f }, true); }).catch(() => {}); // fun facts while waiting
+    const messages = [{ role: 'user', content: job.content }];
+    const attempts = job.attempts.map(a => ({ name: a.name, system: sysOf(a.system), messages, max_tokens: a.max_tokens, finish: a.finish === 'edit' ? (t => applyEdits(job.base, t)) : fullHtml }));
+    const out = await runAttempts(env, attempts, emit);
+    if (!out.html) { await emit({ state: 'error', error: out.error, why: out.why }, true); return; }
+    const result = job.product === 'gd' ? await gdDone(env, job, out.html) : await ndDone(env, job, out.html, factsP);
+    ok = true;
+    console.log(JSON.stringify({ nd: 'build', why: 'ok', mode: out.mode, len: out.html.length }));
+    await emit({ state: 'done', result }, true);
+  } catch (e) {
+    console.log(JSON.stringify({ nd: 'build', why: 'exception', msg: String(e && e.message || e).slice(0, 300) }));
+    await emit({ state: 'error', error: 'Something went wrong while building. Please try again. This try was not counted.', why: 'exception' }, true);
+  } finally {
+    if (!ok) { try { await jobFail(env, job); } catch (e) {} }
+  }
+}
+
+export class BuildJob {
+  constructor(state, env) { this.state = state; this.env = env; }
+  async fetch(req) {
+    const p = new URL(req.url).pathname;
+    if (p === '/start') {
+      const job = await req.json();
+      await this.state.storage.put({ job, st: { id: job.id, kind: job.path, state: 'running', p: 0, at: Date.now() } });
+      await this.state.storage.setAlarm(Date.now());
+      return json({ ok: true });
+    }
+    if (p === '/status') return json((await this.state.storage.get('st')) || {});
+    return json({ error: 'Not found.' }, 404);
+  }
+  async alarm() {
+    const job = await this.state.storage.get('job');
+    if (!job) return;
+    await this.state.storage.delete('job'); // never run the same build twice
+    let st = (await this.state.storage.get('st')) || { id: job.id, kind: job.path, at: Date.now() }, put = 0;
+    const emit = async (o, now) => {
+      Object.assign(st, o);
+      if (now || Date.now() - put > 1500) { put = Date.now(); await this.state.storage.put('st', Object.assign({}, st)); }
+    };
+    await runJob(this.env, job, emit);
+  }
+}
+
+// Is a build for this family still running? (A crashed one stops counting after JOB_MAX.)
+async function runningJob(env, product, code, f) {
+  if (!f.busy || Date.now() - f.busy > JOB_MAX || !env.JOBS) return null;
+  try { const st = await (await jobStub(env, product, code).fetch('https://job/status')).json(); if (st.state === 'running' && Date.now() - st.at < JOB_MAX) return st; } catch (e) {}
+  return null;
+}
+async function startJob(env, product, code, job) {
+  job.id = rid(20); job.product = product; job.code = code;
+  const r = await jobStub(env, product, code).fetch('https://job/start', { method: 'POST', body: JSON.stringify(job) });
+  if (!r.ok) throw new Error('job start ' + r.status);
+  return job.id;
+}
+// Progress of a build. Needs the family code and the build's own id.
+async function jobStatus(env, product, code, id) {
+  if (!code || !env.JOBS || !/^[a-z2-9]{10,40}$/.test(String(id || ''))) return json({ error: 'Bad request.' }, 400);
+  const st = await (await jobStub(env, product, code).fetch('https://job/status')).json();
+  if (st.id !== id) return json({ state: 'gone' });
+  if (st.state === 'running' && Date.now() - st.at > JOB_MAX) return json({ state: 'error', error: 'The build stopped before it finished. Please try again. This try was not counted.', why: 'timeout' });
+  return json(st);
 }
 
 async function api(path, req, env, ctx) {
   if (!env.ND || !env.ANTHROPIC_API_KEY) return json({ error: 'NeuroDough is not switched on yet.' }, 503);
   let body; try { body = await req.json(); } catch (e) { return json({ error: 'Bad request.' }, 400); }
   const code = normCode(body.code);
+  if (path === 'job') return jobStatus(env, 'nd', code, body.job);
   const pilot = !!code && codes(env).includes(code);
   const sub0 = code && !pilot ? await subOf(env, code) : null;
   const sub = sub0 && sub0.product !== 'gd' ? sub0 : null; // a GameDough code is not a NeuroDough code
@@ -346,15 +431,17 @@ async function api(path, req, env, ctx) {
   }
 
   if (path === 'build' || path === 'tweak') {
-    if (f.busy && Date.now() - f.busy < 6 * 60 * 1000) return json({ error: 'A game is already being built. Please wait for it to finish.' }, 409);
-    let attempts, game = null, isTrade = false;
+    const running = await runningJob(env, 'nd', code, f);
+    if (running) return json({ error: 'A game is already being built. Please wait for it to finish.', job: { id: running.id, kind: running.kind } }, 409);
+    let attempts, game = null, content;
     if (path === 'build') {
       if (!f.plan || !f.planOk) return json({ error: 'Approve a game plan first.' }, 400);
       if (f.usage.builds >= buildCap(f) && !cred(f).games) {
         if (canTrade(f)) return json({ error: "You've used this month's new game. Press Plan a new game to swap " + TRADE.tweaks + " changes for a 2nd game." }, 429);
         return json({ error: "You've used this month's new games. You can still make changes to your games." }, 429);
       }
-      attempts = [{ name: 'build', system: BUILDER, messages: [{ role: 'user', content: 'Here is the approved game plan. Build the game.\n\n' + f.plan }], finish: fullHtml }];
+      content = 'Here is the approved game plan. Build the game.\n\n' + f.plan;
+      attempts = [{ name: 'build', system: 'BUILDER', finish: 'full' }];
     } else {
       const change = String(body.text || '').trim().slice(0, 1000);
       game = f.games.find(g => g.gid === body.gid);
@@ -363,28 +450,22 @@ async function api(path, req, env, ctx) {
       if (f.usage.tweaks >= LIM(f).tweaks && !cred(f).tweaks) return json({ error: "You've used this month's changes. You can buy more, or they reset next month." }, 429);
       const html = await env.ND.get('html:' + game.gid);
       if (!html) return json({ error: "That game wasn't found." }, 404);
-      const content = 'The approved plan this game was built from:\n' + (game.plan || f.plan || '') + '\n\nThe current game HTML:\n' + html + '\n\nThe parent asks for this change:\n' + change;
+      content = 'The approved plan this game was built from:\n' + (game.plan || f.plan || '') + '\n\nThe current game HTML:\n' + html + '\n\nThe parent asks for this change:\n' + change;
       attempts = [
-        { name: 'edit', system: TWEAK_EDIT, messages: [{ role: 'user', content }], max_tokens: 24000, finish: text => applyEdits(html, text) },
-        { name: 'rewrite', system: TWEAK, messages: [{ role: 'user', content }], finish: fullHtml }, // backup if the edits don't fit
+        { name: 'edit', system: 'TWEAK_EDIT', max_tokens: 24000, finish: 'edit' },
+        { name: 'rewrite', system: 'TWEAK', finish: 'full' }, // backup if the edits don't fit
       ];
+      body.base = html;
     }
-    f.busy = Date.now(); await saveFam(env, code, f);
+    if (!env.JOBS) return json({ error: 'The game builder is not switched on yet.' }, 503);
     const isBuild = path === 'build';
-    const factsP = (!isBuild && game.facts && game.facts.length) ? Promise.resolve(game.facts)
-      : factsFor(env, isBuild ? f.plan : (game.plan || f.plan)).catch(() => null);
-    return streamGame(env, ctx, attempts, async html => {
-      const g = await loadFam(env, code);
-      let gid;
-      if (isBuild) { gid = rid(); g.games.unshift({ gid, title: titleOf(html, 'My game'), plan: f.plan, created: Date.now(), updated: Date.now() }); const fx0 = await Promise.race([factsP, new Promise(r => setTimeout(() => r(null), 5000))]); if (fx0) g.games[0].facts = fx0;
-        g.chatBuilt = true;
-        g.games[0].chat = (g.messages || []).map(m => ({ role: m.role, text: m.role === 'assistant' ? visible(m.content) : m.content })).filter(m => m.text).slice(-60); if (g.usage.builds < buildCap(g)) g.usage.builds++; else cred(g).games = Math.max(0, cred(g).games - 1); }
-      else { gid = game.gid; const it = g.games.find(x => x.gid === gid); if (it) { it.updated = Date.now(); it.title = titleOf(html, it.title); if (!it.facts) { const fx1 = await Promise.race([factsP, new Promise(r => setTimeout(() => r(null), 5000))]); if (fx1) it.facts = fx1; } } if (g.usage.tweaks < LIM(g).tweaks) g.usage.tweaks++; else cred(g).tweaks = Math.max(0, cred(g).tweaks - 1); }
-      await env.ND.put('html:' + gid, html, { expirationTtl: TTL });
-      g.busy = 0; await saveFam(env, code, g);
-      return Object.assign({ gid }, state(g));
-    }, async () => { const g = await loadFam(env, code); g.busy = 0; await saveFam(env, code, g); },
-    factsP);
+    const job = { path, content, attempts, base: isBuild ? null : body.base, gid: isBuild ? null : game.gid,
+      plan: isBuild ? f.plan : (game.plan || f.plan), facts: !isBuild && game.facts && game.facts.length ? game.facts : null };
+    f.busy = Date.now(); f.job = null; await saveFam(env, code, f);
+    try { await startJob(env, 'nd', code, job); }
+    catch (e) { const g = await loadFam(env, code); g.busy = 0; await saveFam(env, code, g); return json({ error: 'The game builder could not start. Please try again. This try was not counted.' }, 502); }
+    const g = await loadFam(env, code); g.job = { id: job.id, kind: path }; g.busy = g.busy || Date.now(); await saveFam(env, code, g);
+    return json({ job: job.id, kind: path });
   }
 
   if (path === 'game-info') {
@@ -488,7 +569,7 @@ function bstate(f) {
     games: f.games.map(g => ({ gid: g.gid, title: g.title, idea: g.idea, updated: g.updated, gallery: g.gallery || 'none' })),
     left: { builds: Math.max(0, bCap(f) - f.usage.builds) + cred(f).games, tweaks: bTweaksLeft(f) },
     tier: f.tier || 'standard', credits: cred(f), billing: !!f.billing, canTrade: bCanTrade(f), tradeWhy: bTradeWhy(f), trade: TRADE.tweaks,
-    busy: !!(f.busy && Date.now() - f.busy < 6 * 60 * 1000),
+    busy: !!(f.busy && Date.now() - f.busy < JOB_MAX), job: f.busy && Date.now() - f.busy < JOB_MAX && f.job ? f.job : null,
   };
 }
 async function listGet(env, key) { const raw = await env.ND.get(key); try { return raw ? JSON.parse(raw) : []; } catch (e) { return []; } }
@@ -546,6 +627,7 @@ async function bapi(path, req, env, ctx) {
   if (!env.ND || !env.ANTHROPIC_API_KEY) return json({ error: 'The game builder is not switched on yet.' }, 503);
   let body; try { body = await req.json(); } catch (e) { return json({ error: 'Bad request.' }, 400); }
   const code = normCode(body.code);
+  if (path === 'job') return jobStatus(env, 'gd', code, body.job);
   const pilotB = !!code && bcodes(env).includes(code);
   const subB = code && !pilotB ? await subOf(env, code) : null;
   const paid = !!(subB && subB.product === 'gd');
@@ -566,7 +648,8 @@ async function bapi(path, req, env, ctx) {
   if (!f.consented) return json({ error: 'Please start again and ask a grown-up to tick the box.' }, 400);
 
   if (path === 'build' || path === 'tweak') {
-    if (f.busy && Date.now() - f.busy < 6 * 60 * 1000) return json({ error: 'A game is already being made. Please wait for it to finish.' }, 409);
+    const running = await runningJob(env, 'gd', code, f);
+    if (running) return json({ error: 'A game is already being made. Please wait for it to finish.', job: { id: running.id, kind: running.kind } }, 409);
     const isBuild = path === 'build';
     const fix = !isBuild && body.fix === true;
     const raw = fix
@@ -583,31 +666,25 @@ async function bapi(path, req, env, ctx) {
     const sc = fix ? { ok: true, text: raw } : await screen(env, raw);
     if (sc.error) return json({ error: 'Our safety checker is busy. Please try again in a moment.' }, 502);
     if (!sc.ok) return json({ blocked: true, reply: sc.reply || "Let's try a different idea!" });
-    let attempts;
-    if (isBuild) attempts = [{ name: 'kids_build', system: KIDS_BUILDER, messages: [{ role: 'user', content: "The child's game idea:\n" + sc.text }], finish: fullHtml }];
+    let attempts, content, base = null;
+    if (isBuild) { content = "The child's game idea:\n" + sc.text; attempts = [{ name: 'kids_build', system: 'KIDS_BUILDER', finish: 'full' }]; }
     else {
       const html = await env.ND.get('html:' + game.gid);
       if (!html) return json({ error: "That game wasn't found." }, 404);
-      const content = 'The original idea:\n' + (game.idea || '') + '\n\nThe current game HTML:\n' + html + '\n\nThe child asks for this change:\n' + sc.text;
+      content = 'The original idea:\n' + (game.idea || '') + '\n\nThe current game HTML:\n' + html + '\n\nThe child asks for this change:\n' + sc.text;
       attempts = [
-        { name: 'kids_edit', system: KIDS_BUILDER + TWEAK_EDIT.slice(BUILDER.length), messages: [{ role: 'user', content }], max_tokens: 24000, finish: text => applyEdits(html, text) },
-        { name: 'kids_rewrite', system: KIDS_TWEAK, messages: [{ role: 'user', content }], finish: fullHtml },
+        { name: 'kids_edit', system: 'KIDS_EDIT', max_tokens: 24000, finish: 'edit' },
+        { name: 'kids_rewrite', system: 'KIDS_TWEAK', finish: 'full' },
       ];
+      base = html;
     }
-    f.busy = Date.now(); await saveB(env, code, f);
-    return streamGame(env, ctx, attempts, async html => {
-      const g = await loadB(env, code);
-      let gid;
-      if (isBuild) { gid = rid(); g.games.unshift({ gid, title: titleOf(html, 'My game'), idea: sc.text, created: Date.now(), updated: Date.now(), gallery: 'none' }); if (g.usage.builds < bCap(g)) g.usage.builds++; else cred(g).games = Math.max(0, cred(g).games - 1); }
-      else {
-        gid = game.gid; const it = g.games.find(x => x.gid === gid);
-        if (it) { it.updated = Date.now(); it.title = titleOf(html, it.title); if (it.gallery === 'approved' || it.gallery === 'pending') { await dropFromGallery(env, gid); it.gallery = 'none'; } }
-        if (g.usage.tweaks < bLIM(g).tweaks) g.usage.tweaks++; else cred(g).tweaks = Math.max(0, cred(g).tweaks - 1);
-      }
-      await env.ND.put('html:' + gid, html, { expirationTtl: TTL });
-      g.busy = 0; await saveB(env, code, g);
-      return Object.assign({ gid, reply: sc.reply || '' }, bstate(g));
-    }, async () => { const g = await loadB(env, code); g.busy = 0; await saveB(env, code, g); });
+    if (!env.JOBS) return json({ error: 'The game builder is not switched on yet.' }, 503);
+    const job = { path, content, attempts, base, gid: isBuild ? null : game.gid, idea: sc.text, reply: sc.reply || '' };
+    f.busy = Date.now(); f.job = null; await saveB(env, code, f);
+    try { await startJob(env, 'gd', code, job); }
+    catch (e) { const g = await loadB(env, code); g.busy = 0; await saveB(env, code, g); return json({ error: 'The game builder could not start. Please try again. This try was not counted.' }, 502); }
+    const g = await loadB(env, code); g.job = { id: job.id, kind: path }; g.busy = g.busy || Date.now(); await saveB(env, code, g);
+    return json({ job: job.id, kind: path });
   }
 
   if (path === 'trade') {
