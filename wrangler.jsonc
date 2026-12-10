@@ -30,6 +30,10 @@
     "STRIPE_PRICE_YEARLY": "price_1UkrQsQXcyNN9A3fV93CSWnT",
     "STRIPE_PRICE_PLUS_MONTHLY": "price_1UksN6QXcyNN9A3fYOVHLngt",
     "STRIPE_PRICE_PLUS_YEARLY": "price_1UksN7QXcyNN9A3fJzlfJki6",
+    "STRIPE_PRICE_FAMILY_MONTHLY": "price_1UlGSZQXcyNN9A3f6k2P9Oox",
+    "STRIPE_PRICE_FAMILY_YEARLY": "price_1UlGSaQXcyNN9A3fi1PkCuAq",
+    "STRIPE_PRICE_MAX_MONTHLY": "price_1UlGSaQXcyNN9A3fdc2yGlKm",
+    "STRIPE_PRICE_MAX_YEARLY": "price_1UlGSbQXcyNN9A3fXLwCND5m",
     "STRIPE_PRICE_EXTRA_GAME": "price_1UksN8QXcyNN9A3fErUAsQi6",
     "STRIPE_PRICE_CHANGE_PACK": "price_1UksN8QXcyNN9A3flHxNWJ5k",
     // GameDough Builder (live)
@@ -40,7 +44,9 @@
     "GD_PRICE_EXTRA_GAME": "price_1UkuCYQXcyNN9A3fppyiEsIj",
     "GD_PRICE_CHANGE_PACK": "price_1UkuCYQXcyNN9A3frpFASWga",
     "STRIPE_PORTAL_GD": "bpc_1UkuCiQXcyNN9A3f9NyAQ8MV"
-  }
+  },
   // Secrets are set in the Cloudflare dashboard, never here: ANTHROPIC_API_KEY, ND_CODES, BUILD_CODES, ADMIN_KEY,
   // STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET.
+  // Hourly check for Auto Build games that are due
+  "triggers": { "crons": ["7 * * * *"] }
 }

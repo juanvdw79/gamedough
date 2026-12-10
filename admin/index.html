@@ -61,6 +61,9 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 .nd-err{color:#B3261E;font-weight:800;margin:0}
 .nd-bar{height:16px;background:#F1E9DD;border-radius:999px;overflow:hidden}
 .nd-bar>div{height:100%;width:0;background:#19B3A6;border-radius:999px;transition:width .6s}
+.nd-opt{display:inline-flex;align-items:center;gap:6px;background:#F3F1EA;border-radius:999px;padding:7px 12px;font-weight:700;cursor:pointer;margin:0 6px 6px 0}.nd-opt input{accent-color:#19B3A6;width:18px;height:18px}
+.nd-fs{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}.nd-fs legend{font-weight:800;margin-bottom:6px;padding:0}
+.nd-badge{display:inline-block;background:#FFD166;color:#1E1B3A;font-weight:800;font-size:13px;border-radius:999px;padding:3px 10px}
 .nd-frame{width:100%;aspect-ratio:16/10;border:0;border-radius:16px;background:#1E1B3A;display:block}
 .nd-fwrap{position:relative;width:100%;aspect-ratio:16/10;border-radius:16px;overflow:hidden;background:#1E1B3A}.nd-fwrap .nd-frame{position:absolute;top:0;left:0;width:100%;height:100%;aspect-ratio:auto;border-radius:0;transform-origin:0 0}
 @media (max-width:640px){.nd-fwrap{aspect-ratio:9/15}}
@@ -85,7 +88,7 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 <label style="font-weight: 800; display: flex; flex-direction: column; gap: 4px; flex: 2 1 240px">Organisation<input name="org" class="nd-in" required maxlength="120"></label>
 <label style="font-weight: 800; display: flex; flex-direction: column; gap: 4px; flex: 1 1 110px">How many codes<input name="count" type="number" min="1" max="500" value="10" class="nd-in"></label>
 <label style="font-weight: 800; display: flex; flex-direction: column; gap: 4px; flex: 1 1 110px">Months<input name="months" type="number" min="1" max="36" value="12" class="nd-in"></label>
-<label style="font-weight: 800; display: flex; flex-direction: column; gap: 4px; flex: 1 1 140px">Plan<select name="tier" class="nd-in"><option value="standard">NeuroDough</option><option value="plus">Plus</option></select></label>
+<label style="font-weight: 800; display: flex; flex-direction: column; gap: 4px; flex: 1 1 140px">Plan<select name="tier" class="nd-in"><option value="standard">NeuroDough</option><option value="plus">Plus</option><option value="family">Family</option><option value="max">Max</option></select></label>
 </div>
 <label style="font-weight: 800; display: flex; flex-direction: column; gap: 4px">Note for yourself (optional)<input name="note" class="nd-in" maxlength="300" placeholder="For example: invoice paid, Stripe invoice number"></label>
 <div class="nd-row"><button type="submit" class="nd-btn warm">Make codes</button><p id="bMsg" class="nd-small" style="font-size: 15px"></p></div>
@@ -135,7 +138,7 @@ function showBulk(d){
     row.append(mk,dn);c.appendChild(row);rq.appendChild(c)});
   const bb=$('bBatches');bb.innerHTML=d.batches.length?'':'<p class="nd-small">No codes made yet.</p>';
   d.batches.forEach(b=>{const c=document.createElement('div');c.className='nd-card';c.style.cssText='display:flex;flex-direction:column;gap:8px';
-    c.innerHTML='<strong style="font-size:18px">'+esc(b.org)+'</strong><span>'+b.count+' codes &middot; '+(b.tier==='plus'?'Plus':'NeuroDough')+' &middot; made '+day(b.made)+' &middot; work until '+day(b.expires)+(b.note?' &middot; '+esc(b.note):'')+'</span>';
+    c.innerHTML='<strong style="font-size:18px">'+esc(b.org)+'</strong><span>'+b.count+' codes &middot; '+({plus:'Plus',family:'Family',max:'Max'}[b.tier]||'NeuroDough')+' &middot; made '+day(b.made)+' &middot; work until '+day(b.expires)+(b.note?' &middot; '+esc(b.note):'')+'</span>';
     const ta=document.createElement('textarea');ta.className='nd-in';ta.readOnly=true;ta.rows=Math.min(8,b.codes.length+1);ta.value=b.codes.join('\n');
     const cp=document.createElement('button');cp.type='button';cp.className='nd-btn alt';cp.style.alignSelf='flex-start';cp.textContent='Copy codes';cp.onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(ta.value):Promise.reject()).then(()=>{cp.textContent='Copied!'},()=>{ta.select()})};
     c.append(ta,cp);bb.appendChild(c)})}

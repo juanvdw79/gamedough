@@ -59,6 +59,9 @@ a:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{
 .nd-err{color:#B3261E;font-weight:800;margin:0}
 .nd-bar{height:16px;background:#F1E9DD;border-radius:999px;overflow:hidden}
 .nd-bar>div{height:100%;width:0;background:#19B3A6;border-radius:999px;transition:width .6s}
+.nd-opt{display:inline-flex;align-items:center;gap:6px;background:#F3F1EA;border-radius:999px;padding:7px 12px;font-weight:700;cursor:pointer;margin:0 6px 6px 0}.nd-opt input{accent-color:#19B3A6;width:18px;height:18px}
+.nd-fs{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}.nd-fs legend{font-weight:800;margin-bottom:6px;padding:0}
+.nd-badge{display:inline-block;background:#FFD166;color:#1E1B3A;font-weight:800;font-size:13px;border-radius:999px;padding:3px 10px}
 .nd-frame{width:100%;aspect-ratio:16/10;border:0;border-radius:16px;background:#1E1B3A;display:block}
 .nd-fwrap{position:relative;width:100%;aspect-ratio:16/10;border-radius:16px;overflow:hidden;background:#1E1B3A}.nd-fwrap .nd-frame{position:absolute;top:0;left:0;width:100%;height:100%;aspect-ratio:auto;border-radius:0;transform-origin:0 0}
 @media (max-width:640px){.nd-fwrap{aspect-ratio:9/15}}
@@ -86,6 +89,8 @@ a:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{
     const p=document.createElement('p');p.style.cssText='margin:0;font-size:17px;line-height:1.5';p.textContent=text;const a=document.createElement('a');a.href='/#start';a.className='nd-btn warm';a.style.cssText='text-decoration:none;align-self:flex-start;display:inline-flex;align-items:center';a.textContent=btn;c.append(p,a);box.appendChild(c)}
   if(!code){empty('Games made just for your child, with your NeuroDough access code, will show up here.','Enter your access code');return}
   fetch('/api/nd/start',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code,device:(function(){try{return localStorage.getItem('nd-device')||''}catch(e){return ''}})()})}).then(r=>r.json().then(d=>({ok:r.ok,d}))).then(({ok,d})=>{
+    let waiting=0;if(ok&&Array.isArray(d.games)){const all=d.games.length;d.games=d.games.filter(g=>g.checked!==false);waiting=all-d.games.length} // Auto Build games wait for a parent's check
+    if(ok&&Array.isArray(d.games)&&!d.games.length&&waiting){empty((waiting===1?'A new game is':waiting+' new games are')+' waiting for a grown-up to check '+(waiting===1?'it':'them')+' on your NeuroDough page.','Check games');return}
     if(!ok||!Array.isArray(d.games)){empty('We could not open your games right now. Sign in again with your access code.','Sign in');return}
     if(!d.games.length){empty('You have not made a game yet. Chat with the NeuroDough helper to make your first one.','Make a game');return}
     box.textContent='';

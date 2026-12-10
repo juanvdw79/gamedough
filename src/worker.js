@@ -11,10 +11,14 @@ export { GameHub };
 
 const MODEL = 'claude-sonnet-5-5';
 const API = 'https://api.anthropic.com/v1/messages';
-const LIMITS = { builds: 1, tweaks: 5, msgs: 40 }; // per family, per calendar month (NeuroDough)
-const PLUS = { builds: 3, tweaks: 15, msgs: 120 }; // NeuroDough Plus
-const TOPUP = { game: { games: 1, tweaks: 2 }, changes: { games: 0, tweaks: 5 } }; // credits, kept until used
-const LIM = f => (f.tier === 'plus' ? PLUS : LIMITS);
+// NeuroDough plans: new games a month. Every game (in the plan, bought or swapped) comes with 3 changes and 10 helper messages.
+const PLAN_GAMES = { standard: 1, plus: 3, family: 6, max: 10 };
+const PER_GAME = { tweaks: 3, msgs: 10 };
+const tierOk = t => (PLAN_GAMES[t] ? t : 'standard');
+const LIM = f => { const g = PLAN_GAMES[f.tier] || 1; return { builds: g, tweaks: PER_GAME.tweaks * g, msgs: PER_GAME.msgs * g }; };
+const TOPUP = { game: { games: 1, tweaks: 2, msgs: 10 }, changes: { games: 0, tweaks: 5, msgs: 0 } }; // credits, kept until used
+const msgCap = f => LIM(f).msgs + PER_GAME.msgs * (f.usage.extra || 0); // a swapped game brings its messages
+const msgsLeft = f => Math.max(0, msgCap(f) - f.usage.msgs) + (cred(f).msgs || 0);
 const cred = f => (f.credits = f.credits || { games: 0, tweaks: 0 });
 const TRADE = { tweaks: 2, games: 1 }; // a family may swap 2 changes for 1 extra game a month
 const TTL = 60 * 60 * 24 * 365; // data is deleted after a year without use
@@ -39,10 +43,11 @@ function state(f) {
   return {
     consented: f.consented, plan: f.plan, planOk: f.planOk,
     messages: f.messages.map(m => m.role === 'assistant' ? { role: m.role, text: visible(m.content), plan: planOf(m.content), options: optionsOf(m.content) } : { role: m.role, text: m.content }),
-    games: f.games.map(g => ({ gid: g.gid, title: g.title, updated: g.updated })),
+    games: f.games.map(g => ({ gid: g.gid, title: g.title, updated: g.updated, auto: !!g.auto, checked: g.auto ? !!g.checked : true, kid: g.kid || null })),
     returning: f.games.length > 0,
+    kids: (f.kids || []).map(k => ({ id: k.id, label: k.label, p: k.p })), auto: autoView(f), planGames: LIM(f).builds,
     chatBuilt: !!f.chatBuilt,
-    left: { builds: Math.max(0, buildCap(f) - f.usage.builds) + cred(f).games, tweaks: Math.max(0, LIM(f).tweaks - f.usage.tweaks) + cred(f).tweaks, msgs: Math.max(0, LIM(f).msgs - f.usage.msgs) },
+    left: { builds: Math.max(0, buildCap(f) - f.usage.builds) + cred(f).games, tweaks: Math.max(0, LIM(f).tweaks - f.usage.tweaks) + cred(f).tweaks, msgs: msgsLeft(f) },
     tier: f.tier || 'standard', credits: cred(f), billing: !!f.billing, topups: { game: 399, changes: 299 },
     canTrade: canTrade(f), tradeWhy: tradeWhy(f), trade: TRADE.tweaks,
     busy: !!(f.busy && Date.now() - f.busy < JOB_MAX), job: f.busy && Date.now() - f.busy < JOB_MAX && f.job ? f.job : null,
@@ -237,6 +242,120 @@ const fullHtml = (text, stop) => {
   return { why: stop === 'max_tokens' ? 'too_long' : (text.length < 500 ? 'too_short' : (/<\/html>/i.test(text) ? 'bad_html' : 'no_end')) };
 };
 
+// ---------- Auto Build ----------
+// A parent fills in a short questionnaire for each child once. Auto Build then plans and builds new games from it,
+// using the family's monthly games, and holds each new game until the parent has checked it.
+const AUTO_EVERY = { week: 7, '2weeks': 14, month: 0 }; // days between auto games ('month': all at the start of the month)
+const KID_Q = {
+  reads: ['Reads short words', 'Knows letters and their sounds', 'Prefers pictures and sounds'],
+  sound: ['Music and sounds', 'Soft sounds, no music', 'No sound'],
+  look: ['Calm, soft colours', 'Bright, cheerful colours'],
+  speed: ['Slow and gentle', 'Medium'],
+  controls: ['Tapping on a tablet or phone', 'Mouse', 'Keyboard'],
+  upsets: ['Losing or "game over"', 'Timers', 'Loud or sudden sounds', 'Flashing or busy screens', 'Too many choices', 'Small, fiddly buttons'],
+  goals: ['Just for fun', 'Calming down', 'Letters and reading', 'Counting and numbers', 'Feelings', 'Patience and taking turns', 'Routines', 'Hand control'],
+  length: ['About 5 minutes', 'About 10 minutes', '15 minutes or more'],
+};
+const pick1 = (v, list) => (list.includes(v) ? v : list[0]);
+const pickN = (v, list) => (Array.isArray(v) ? v.filter(x => list.includes(x)).slice(0, list.length) : []);
+const clip = (v, n) => String(v || '').replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, n);
+function cleanKid(k) {
+  const p = (k && k.p) || {};
+  const age = Math.max(2, Math.min(17, parseInt(p.age, 10) || 6));
+  return {
+    label: clip(k && k.label, 30) || 'My child',
+    p: { age, reads: pick1(p.reads, KID_Q.reads), loves: clip(p.loves, 300), sound: pick1(p.sound, KID_Q.sound), look: pick1(p.look, KID_Q.look),
+      speed: pick1(p.speed, KID_Q.speed), controls: pick1(p.controls, KID_Q.controls), upsets: pickN(p.upsets, KID_Q.upsets), goals: pickN(p.goals, KID_Q.goals),
+      length: pick1(p.length, KID_Q.length), avoid: clip(p.avoid, 300) },
+  };
+}
+function kidText(p) {
+  return ['Age: ' + p.age, 'Reading: ' + p.reads, 'Loves: ' + (p.loves || 'not given'), 'Sound: ' + p.sound, 'Colours: ' + p.look, 'Speed: ' + p.speed,
+    'Plays with: ' + p.controls, 'Finds hard: ' + (p.upsets.length ? p.upsets.join(', ') : 'nothing listed'), 'Would like to practise: ' + (p.goals.length ? p.goals.join(', ') : 'just fun'),
+    'Play session: ' + p.length, 'Include or avoid: ' + (p.avoid || 'nothing listed')].join('\n');
+}
+function autoView(f) {
+  const a = f.auto || {};
+  return { on: !!a.on, perMonth: a.perMonth || 1, every: a.every || 'week', themes: a.themes || '', kids: a.kids || [], made: a.month === monthKey() ? (a.made || 0) : 0, next: a.on ? (a.next || null) : null };
+}
+const AUTO_PLANNER = `You plan small custom browser games for NeuroDough, for neurodivergent children. A parent filled in a questionnaire about their child (below) and asked for new games to be made automatically. Plan ONE new game for this child.
+
+Rules:
+- Follow the child's profile closely: their interests drive the theme; respect their sound, colour, speed and control needs; avoid everything they find hard.
+- Always gentle by design: no timers, no "game over", no scores that go down, no buzzers or "wrong" messages, no flashing. Mistakes lead to a kind hint and a happy sound (or no sound if sound is off). Few choices on screen at once.
+- Make it clearly different from the child's earlier games (listed below): a different kind of game AND a different theme or twist. If the parent gave themes, use one of them.
+- Never use copyrighted or trademarked characters, shows or brands; invent original characters.
+- Kind, non-violent and age-appropriate. Never include a child's name.
+- A single, simple, achievable 2D game that runs in one web page.
+
+Reply with ONLY the plan inside <plan> and </plan> tags, in plain text with these headings, one per line:
+Title:
+The idea:
+How to play:
+Controls:
+Look and sound:
+Gentle by design:
+What it practises:
+Keep the plan under 180 words.`;
+
+async function autoPlan(env, job) {
+  const content = "The child's profile:\n" + job.profile + '\n\nTheir earlier games (make this one different):\n' + (job.earlier || 'none yet') + (job.themes ? '\n\nThemes the parent would like: ' + job.themes : '');
+  const r = await claude(env, { model: MODEL, max_tokens: 1200, system: AUTO_PLANNER, messages: [{ role: 'user', content }] });
+  if (!r.ok) return null;
+  const d = await r.json();
+  return planOf((d.content || []).filter(b => b.type === 'text').map(b => b.text).join(''));
+}
+
+// Does this code still have a working plan? (Used by the scheduled run, where there is no request.)
+async function famTier(env, code) {
+  if (codes(env).includes(code)) return 'standard';
+  const sub = await subOf(env, code);
+  if (sub) return sub.product !== 'gd' && SUB_OK.includes(sub.status) ? tierOk(sub.tier) : null;
+  const org = await orgOf(env, code);
+  return org && org.expires > Date.now() ? tierOk(org.tier) : null;
+}
+async function autoList(env, code, on) {
+  const l = await listGet(env, 'auto:list'), has = l.includes(code);
+  if (on && !has) l.push(code); else if (!on && has) l.splice(l.indexOf(code), 1); else return;
+  await env.ND.put('auto:list', JSON.stringify(l));
+}
+// Starts the next auto game for one family, if one is due. Returns true if a build started.
+async function autoTick(env, code, now) {
+  const f = await loadFam(env, code), a = f.auto;
+  if (!a || !a.on) { await autoList(env, code, false); return false; }
+  const tier = await famTier(env, code);
+  if (!tier) return false; // plan ended or paused: leave the setting, try again later
+  if (f.tier !== tier) f.tier = tier;
+  if (await env.ND.get('blocked:' + code)) return false;
+  const m = monthKey();
+  if (a.month !== m) { a.month = m; a.made = 0; if (a.every === 'month') a.next = now; }
+  if (now < (a.next || 0) || (a.made || 0) >= Math.min(a.perMonth || 1, LIM(f).builds)) return false;
+  if (f.usage.builds >= buildCap(f)) return false; // only the plan's own games, never paid top-ups
+  if (await runningJob(env, 'nd', code, f)) return false;
+  const kids = (f.kids || []).filter(k => (a.kids || []).includes(k.id));
+  if (!kids.length) return false;
+  const kid = kids[(a.turn || 0) % kids.length];
+  const earlier = f.games.filter(g => g.kid === kid.id || !g.kid).slice(0, 12).map(g => '- ' + g.title + ': ' + String(g.plan || '').split('\n').find(l => /^The idea:/i.test(l) || l.trim()).slice(0, 160)).join('\n');
+  const job = { path: 'build', auto: true, kid: kid.id, profile: kidText(kid.p), earlier, themes: a.themes || '', content: '', attempts: [{ name: 'build', system: 'BUILDER', finish: 'full' }], base: null, gid: null, plan: null, facts: null };
+  f.busy = now; f.job = null; a.turn = (a.turn || 0) + 1;
+  a.next = a.every === 'month' ? now + 50 * 60 * 1000 : now + (AUTO_EVERY[a.every] || 7) * 864e5;
+  await saveFam(env, code, f);
+  try { await startJob(env, 'nd', code, job); }
+  catch (e) { const g = await loadFam(env, code); g.busy = 0; if (g.auto) g.auto.next = now + 3 * 3600 * 1000; await saveFam(env, code, g); return false; }
+  const g = await loadFam(env, code); g.job = { id: job.id, kind: 'build', auto: true }; g.busy = g.busy || now; await saveFam(env, code, g);
+  console.log(JSON.stringify({ nd: 'auto', started: true }));
+  return true;
+}
+async function autoRun(env) {
+  if (!env.ND || !env.JOBS || !env.ANTHROPIC_API_KEY) return;
+  const now = Date.now();
+  let started = 0;
+  for (const code of await listGet(env, 'auto:list')) {
+    if (started >= 40) break; // spread a busy hour over the next runs
+    try { if (await autoTick(env, code, now)) started++; } catch (e) { console.log(JSON.stringify({ nd: 'auto', err: String(e && e.message || e).slice(0, 200) })); }
+  }
+}
+
 // A build can take several minutes. It runs in its own Durable Object (one per family), started by an
 // alarm, so it keeps going when the phone locks or the parent switches apps. The page polls /job for progress.
 const JOB_MAX = 16 * 60 * 1000; // alarms get 15 minutes; after this a build counts as stopped
@@ -280,6 +399,14 @@ async function ndDone(env, job, html, factsP) {
   if (job.path === 'build') {
     gid = rid(); g.games.unshift({ gid, title: titleOf(html, 'My game'), plan: job.plan, created: Date.now(), updated: Date.now() });
     const fx0 = await soon(factsP); if (fx0) g.games[0].facts = fx0;
+    if (job.auto) {
+      Object.assign(g.games[0], { auto: true, checked: false, kid: job.kid || null });
+      if (g.auto) { if (g.auto.month !== monthKey()) { g.auto.month = monthKey(); g.auto.made = 0; } g.auto.made = (g.auto.made || 0) + 1; }
+      if (g.usage.builds < buildCap(g)) g.usage.builds++; else cred(g).games = Math.max(0, cred(g).games - 1);
+      await env.ND.put('html:' + gid, html, { expirationTtl: TTL });
+      g.busy = 0; g.job = null; await saveFam(env, job.code, g);
+      return Object.assign({ gid }, state(g));
+    }
     g.chatBuilt = true;
     g.games[0].chat = (g.messages || []).map(m => ({ role: m.role, text: m.role === 'assistant' ? visible(m.content) : m.content })).filter(m => m.text).slice(-60);
     if (g.usage.builds < buildCap(g)) g.usage.builds++; else cred(g).games = Math.max(0, cred(g).games - 1);
@@ -307,14 +434,20 @@ async function gdDone(env, job, html) {
 }
 async function jobFail(env, job) {
   if (job.product === 'gd') { const g = await loadB(env, job.code); g.busy = 0; g.job = null; await saveB(env, job.code, g); }
-  else { const g = await loadFam(env, job.code); g.busy = 0; g.job = null; await saveFam(env, job.code, g); }
+  else { const g = await loadFam(env, job.code); g.busy = 0; g.job = null; if (job.auto && g.auto) g.auto.next = Date.now() + 3 * 3600 * 1000; await saveFam(env, job.code, g); }
 }
 async function runJob(env, job, emit) {
   let ok = false;
   try {
+    if (job.auto) {
+      await emit({ p: 0, planning: true }, true);
+      const plan = await autoPlan(env, job);
+      if (!plan) { await emit({ state: 'error', error: 'The game plan could not be written. Auto Build will try again later.', why: 'auto_plan' }, true); return; }
+      job.plan = plan; job.content = 'Here is the approved game plan. Build the game.\n\n' + plan;
+    }
+    const messages = [{ role: 'user', content: job.content }];
     const factsP = job.product === 'nd' ? (job.facts && job.facts.length ? Promise.resolve(job.facts) : factsFor(env, job.plan).catch(() => null)) : null;
     if (factsP) factsP.then(f => { if (f && f.length) return emit({ facts: f }, true); }).catch(() => {}); // fun facts while waiting
-    const messages = [{ role: 'user', content: job.content }];
     const attempts = job.attempts.map(a => ({ name: a.name, system: sysOf(a.system), messages, max_tokens: a.max_tokens, finish: a.finish === 'edit' ? (t => applyEdits(job.base, t)) : fullHtml }));
     const out = await runAttempts(env, attempts, emit);
     if (!out.html) { await emit({ state: 'error', error: out.error, why: out.why }, true); return; }
@@ -395,7 +528,7 @@ async function api(path, req, env, ctx) {
   if (await env.ND.get('blocked:' + code)) return json({ error: 'This code has been paused. Please email hello@gamedough.ca.' }, 403);
   let devs = { n: 0 };
   if (!pilot) { devs = await deviceCheck(env, code, body, req); if (!devs.ok) return devs.res; }
-  const tier = (sub && sub.tier === 'plus') || (org && org.tier === 'plus') ? 'plus' : 'standard';
+  const tier = sub ? tierOk(sub.tier) : org ? tierOk(org.tier) : 'standard';
   if (f.tier !== tier || f.billing !== !!sub) { f.tier = tier; f.billing = !!sub; await saveFam(env, code, f); }
 
   if (path === 'start') {
@@ -407,7 +540,7 @@ async function api(path, req, env, ctx) {
   if (path === 'chat') {
     const text = String(body.text || '').trim().slice(0, 2000);
     if (!text) return json({ error: 'Type a message first.' }, 400);
-    if (f.usage.msgs >= LIM(f).msgs) return json({ error: "You've reached this month's chat limit. It resets next month." }, 429);
+    if (msgsLeft(f) <= 0) return json({ error: "You've used this month's helper messages. They come back next month, and an extra game comes with 10 more." }, 429);
     const msgs = f.messages.concat([{ role: 'user', content: text }]).slice(-40);
     while (msgs.length && msgs[0].role !== 'user') msgs.shift();
     const r = await claude(env, { model: MODEL, max_tokens: 1500, system: INTERVIEW + returningNote(f), messages: msgs });
@@ -417,7 +550,7 @@ async function api(path, req, env, ctx) {
     if (!reply) return json({ error: 'The helper had nothing to say. Please try again.' }, 502);
     f.messages.push({ role: 'user', content: text }, { role: 'assistant', content: reply });
     if (f.messages.length > 60) f.messages = f.messages.slice(-60);
-    f.usage.msgs++;
+    if (f.usage.msgs < msgCap(f)) f.usage.msgs++; else cred(f).msgs = Math.max(0, (cred(f).msgs || 0) - 1);
     const plan = planOf(reply);
     if (plan) { f.plan = plan; f.planOk = false; f.chatBuilt = false; }
     await saveFam(env, code, f);
@@ -494,7 +627,44 @@ async function api(path, req, env, ctx) {
     return json(state(f));
   }
 
+  if (path === 'kid-save') {
+    const k = cleanKid(body.kid || {});
+    f.kids = f.kids || [];
+    const id = String((body.kid && body.kid.id) || '');
+    const old = id && f.kids.find(x => x.id === id);
+    if (old) Object.assign(old, k, { updated: Date.now() });
+    else { if (f.kids.length >= 6) return json({ error: 'You can save up to 6 children.' }, 400); f.kids.push(Object.assign({ id: rid(8), created: Date.now() }, k)); }
+    await saveFam(env, code, f);
+    return json(state(f));
+  }
+  if (path === 'kid-delete') {
+    const id = String(body.id || '');
+    f.kids = (f.kids || []).filter(k => k.id !== id);
+    if (f.auto) { f.auto.kids = (f.auto.kids || []).filter(x => x !== id); if (!f.auto.kids.length && f.auto.on) { f.auto.on = false; await autoList(env, code, false); } }
+    await saveFam(env, code, f);
+    return json(state(f));
+  }
+  if (path === 'auto-save') {
+    const a = body.auto || {}, kidIds = (f.kids || []).map(k => k.id);
+    const kids = Array.isArray(a.kids) ? a.kids.map(String).filter(x => kidIds.includes(x)) : [];
+    const on = !!a.on;
+    if (on && !kids.length) return json({ error: 'Choose at least one child for Auto Build.' }, 400);
+    const was = f.auto || {};
+    f.auto = { on, kids, perMonth: Math.max(1, Math.min(LIM(f).builds, parseInt(a.perMonth, 10) || 1)), every: AUTO_EVERY[a.every] !== undefined ? a.every : 'week',
+      themes: clip(a.themes, 200), month: was.month || monthKey(), made: was.month === monthKey() ? (was.made || 0) : 0, turn: was.turn || 0,
+      next: on ? (was.on && was.next ? was.next : Date.now()) : null };
+    await saveFam(env, code, f);
+    await autoList(env, code, on);
+    return json(state(f));
+  }
+  if (path === 'game-ok') {
+    const g = f.games.find(x => x.gid === String(body.gid || ''));
+    if (!g) return json({ error: "That game wasn't found." }, 404);
+    g.checked = true; await saveFam(env, code, f);
+    return json(state(f));
+  }
   if (path === 'delete') {
+    if (f.auto && f.auto.on) await autoList(env, code, false);
     for (const g of f.games) await env.ND.delete('html:' + g.gid);
     await env.ND.delete('fam:' + code);
     return json({ deleted: true });
@@ -832,7 +1002,7 @@ async function adminApi(path, req, env) {
   if (path === 'bulk-codes') {
     const orgName = clean(body.org, 120), count = Math.max(1, Math.min(500, parseInt(body.count, 10) || 0)), months = Math.max(1, Math.min(36, parseInt(body.months, 10) || 12));
     if (!orgName) return json({ error: 'Give the organisation a name.' }, 400);
-    const tier = body.tier === 'plus' ? 'plus' : 'standard', expires = Date.now() + months * 30.44 * 24 * 3600 * 1000, batch = rid(10), made = [];
+    const tier = tierOk(body.tier), expires = Date.now() + months * 30.44 * 24 * 3600 * 1000, batch = rid(10), made = [];
     while (made.length < count) { const c = randomCode(); if (codes(env).includes(c) || made.includes(c) || await env.ND.get('org:' + c) || await env.ND.get('sub:' + c)) continue; made.push(c); }
     for (const c of made) await env.ND.put('org:' + c, JSON.stringify({ org: orgName, expires, tier, batch }));
     const batches = await listGet(env, 'orgbatch:list');
@@ -900,7 +1070,7 @@ async function creditTopup(env, se) {
   const raw = await env.ND.get((gd ? 'bfam:' : 'fam:') + code);
   if (!raw) throw new Error('family not found for top-up'); // Stripe retries; check logs
   const f = JSON.parse(raw), c = cred(f);
-  c.games += TOPUP[item].games; c.tweaks += TOPUP[item].tweaks;
+  c.games += TOPUP[item].games; c.tweaks += TOPUP[item].tweaks; if (!gd && TOPUP[item].msgs) c.msgs = (c.msgs || 0) + TOPUP[item].msgs;
   if (gd) await saveB(env, code, f); else await saveFam(env, code, f);
   await env.ND.put('topup:' + se.id, '1', { expirationTtl: 60 * 60 * 24 * 400 });
   console.log(JSON.stringify({ stripe: 'topup', item }));
@@ -923,7 +1093,7 @@ async function codeForSession(env, se) {
     const other = await subOf(env, code);
     if (!other || other.session === se.id) break;
   }
-  await env.ND.put('sub:' + code, JSON.stringify({ customer: cust, subscription: subId, session: se.id, status: 'active', product, plan: (se.metadata && se.metadata.plan) || '', tier: /^plus/.test((se.metadata && se.metadata.plan) || '') ? 'plus' : 'standard', created: Date.now() }));
+  await env.ND.put('sub:' + code, JSON.stringify({ customer: cust, subscription: subId, session: se.id, status: 'active', product, plan: (se.metadata && se.metadata.plan) || '', tier: tierOk(((se.metadata && se.metadata.plan) || '').split('_')[0]), created: Date.now() }));
   await env.ND.put('sess:' + se.id, code, { expirationTtl: 60 * 60 * 24 * 90 });
   if (subId) await env.ND.put('subid:' + subId, code);
   if (cust) await env.ND.put('cust:' + cust, code);
@@ -954,7 +1124,9 @@ async function syncSub(env, subId) {
   if (!s) return;
   s.status = sub.status; s.cancelAt = sub.cancel_at || null; s.updated = Date.now();
   const priceId = sub.items && sub.items.data && sub.items.data[0] && sub.items.data[0].price && sub.items.data[0].price.id;
-  s.tier = [env.STRIPE_PRICE_PLUS_MONTHLY, env.STRIPE_PRICE_PLUS_YEARLY, env.GD_PRICE_PLUS_MONTHLY, env.GD_PRICE_PLUS_YEARLY].includes(priceId) ? 'plus' : 'standard';
+  const inP = (...ids) => !!priceId && ids.includes(priceId);
+  s.tier = inP(env.STRIPE_PRICE_MAX_MONTHLY, env.STRIPE_PRICE_MAX_YEARLY) ? 'max' : inP(env.STRIPE_PRICE_FAMILY_MONTHLY, env.STRIPE_PRICE_FAMILY_YEARLY) ? 'family'
+    : inP(env.STRIPE_PRICE_PLUS_MONTHLY, env.STRIPE_PRICE_PLUS_YEARLY, env.GD_PRICE_PLUS_MONTHLY, env.GD_PRICE_PLUS_YEARLY) ? 'plus' : 'standard';
   await env.ND.put('sub:' + code, JSON.stringify(s));
 }
 
@@ -994,7 +1166,8 @@ async function billing(path, req, env, origin, gdOrigin) {
   if (path === 'checkout') {
     const isGd = gd(body);
     const PRICES = isGd ? { monthly: env.GD_PRICE_MONTHLY, yearly: env.GD_PRICE_YEARLY, plus_monthly: env.GD_PRICE_PLUS_MONTHLY, plus_yearly: env.GD_PRICE_PLUS_YEARLY }
-      : { monthly: env.STRIPE_PRICE_MONTHLY, yearly: env.STRIPE_PRICE_YEARLY, plus_monthly: env.STRIPE_PRICE_PLUS_MONTHLY, plus_yearly: env.STRIPE_PRICE_PLUS_YEARLY };
+      : { monthly: env.STRIPE_PRICE_MONTHLY, yearly: env.STRIPE_PRICE_YEARLY, plus_monthly: env.STRIPE_PRICE_PLUS_MONTHLY, plus_yearly: env.STRIPE_PRICE_PLUS_YEARLY,
+        family_monthly: env.STRIPE_PRICE_FAMILY_MONTHLY, family_yearly: env.STRIPE_PRICE_FAMILY_YEARLY, max_monthly: env.STRIPE_PRICE_MAX_MONTHLY, max_yearly: env.STRIPE_PRICE_MAX_YEARLY };
     if (isGd) origin = gdOrigin;
     const plan = PRICES[body.plan] !== undefined ? body.plan : 'monthly';
     const price = PRICES[plan];
@@ -1064,6 +1237,8 @@ async function billing(path, req, env, origin, gdOrigin) {
 }
 
 export default {
+  // Hourly: start any Auto Build games that are due.
+  async scheduled(event, env, ctx) { ctx.waitUntil(autoRun(env)); },
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const p = url.pathname;
