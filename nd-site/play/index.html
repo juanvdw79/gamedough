@@ -73,6 +73,8 @@ a:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{
 <section style="background: #E6F7F5"><div class="nd-wrap" style="padding-top: 44px; padding-bottom: 40px; display: flex; flex-direction: column; gap: 12px">
 <h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 56px; line-height: 1.02">Play</h1>
 <p style="margin: 0; font-size: 19px; line-height: 1.55; max-width: 40em">Calm, friendly games made for every kind of brain. No timers, no losing, no flashing, and sound you can switch off.</p>
+<div id="ndWho" hidden class="nd-row" style="background: #FFFFFF; border: 2px solid #D6F0EC; border-radius: 999px; padding: 6px 8px 6px 16px; align-self: flex-start; gap: 10px"><span id="ndWhoName" style="font-weight: 800; font-size: 18px"></span><button id="ndWhoChange" type="button" class="nd-btn alt" style="min-height: 38px; padding: 6px 14px; font-size: 15px">Change</button></div>
+<a href="../move/" class="nd-row" style="text-decoration: none; color: #1E1B3A; background: #FFF6D6; border: 2px solid #F4D57A; border-radius: 20px; padding: 12px 18px; align-self: flex-start; gap: 12px"><span style="font-size: 34px" aria-hidden="true">💃</span><span><strong style="font: 600 20px Fredoka, sans-serif">Movement Break</strong><br><span class="nd-small" style="font-size: 15px">Dance along with Doughby</span></span></a>
 </div></section>
 <section id="ndFree" class="nd-wrap" style="padding-top: 36px; padding-bottom: 16px; display: flex; flex-direction: column; gap: 18px">
 <h2 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 34px">Free calm games</h2>
@@ -96,7 +98,7 @@ a:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{
     box.textContent='';
     // Signed in with games: show the family's games first
     const fam=document.getElementById('ndFam'),free=document.getElementById('ndFree');if(fam&&free&&free.parentNode){free.parentNode.insertBefore(fam,free);fam.style.paddingTop='36px';fam.style.paddingBottom='16px';free.style.paddingTop='28px';free.style.paddingBottom='56px'}
-    d.games.forEach((g,i)=>{const a=document.createElement('a');a.href='/nd/play/'+g.gid;a.target='_blank';a.rel='noopener';
+    d.games.forEach((g,i)=>{const a=document.createElement('a');a.href='game/?g='+g.gid;
       a.style.cssText='text-decoration:none;color:#1E1B3A;background:#fff;border:2px solid #E3EFEC;border-radius:22px;overflow:hidden;display:flex;flex-direction:column';
       const top=document.createElement('div');top.style.cssText='position:relative;width:100%;aspect-ratio:16/10;overflow:hidden;background:'+['#B5EAD7','#FFD8A8','#B8D8FF','#D9C2FA','#FFF1A8'][i%5];
       const f=document.createElement('iframe');f.title='Small preview of '+g.title;f.tabIndex=-1;f.setAttribute('aria-hidden','true');f.setAttribute('sandbox','allow-scripts');f.loading='lazy';f.src='/nd/play/'+g.gid+'?v='+g.updated;
@@ -105,6 +107,13 @@ a:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{
       const b=document.createElement('div');b.style.cssText='padding:14px 18px;display:flex;flex-direction:column;gap:4px';const n=document.createElement('span');n.style.cssText='font:600 20px Fredoka,sans-serif';n.textContent=g.title;const m=document.createElement('span');m.style.cssText='font-size:14px;color:#5A5670';m.textContent='Made for your child · Opens full screen';b.append(n,m);a.append(top,b);box.appendChild(a)});
     const more=document.createElement('a');more.href='/#start';more.className='nd-btn alt';more.style.cssText='text-decoration:none;align-self:center;justify-self:start;display:inline-flex;align-items:center';more.textContent='Change a game or make a new one';box.appendChild(more);
   }).catch(()=>empty('We could not reach NeuroDough right now. Please try again in a moment.','Go to NeuroDough'));
+})();
+</script>
+<script src="/nd-site/track.js"></script>
+<script>
+(function(){if(!window.NDT||!NDT.code)return;const who=document.getElementById('ndWho');
+  function show(){NDT.cfg().then(c=>{if(!c||!c.kids.length)return;const id=NDT.kid();const k=c.kids.find(x=>x.id===id);who.hidden=false;document.getElementById('ndWhoName').textContent='Playing now: '+(k?k.emoji+' '+k.label:'🙂 Someone else')})}
+  NDT.pickKid().then(show);document.getElementById('ndWhoChange').onclick=()=>NDT.pickKid(true).then(show);
 })();
 </script>
 </main>

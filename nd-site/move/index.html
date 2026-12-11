@@ -141,20 +141,32 @@ a:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{
 @keyframes mbBreatheArmL{0%,100%{transform:rotate(15deg)}50%{transform:rotate(80deg)}}@keyframes mbBreatheArmR{0%,100%{transform:rotate(-15deg)}50%{transform:rotate(-80deg)}}
 @keyframes mbWobble{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
 .mb-paused .dz *{animation-play-state:paused}
+.mb-song[aria-pressed=true]{border-color:#19B3A6;background:#E6F7F5}
+.mb-song .tick{display:none;align-self:flex-start;background:#19B3A6;color:#fff;font-weight:800;border-radius:999px;padding:2px 10px;font-size:14px}.mb-song[aria-pressed=true] .tick{display:inline-block}
+.mb-full{position:fixed;inset:0;z-index:2147480000;background:#FFFDF8;overflow:auto;padding:14px;box-sizing:border-box}
+.mb-full .mb-stage{min-height:calc(100vh - 220px)}.mb-full .dz{max-width:min(60vh,560px)}.mb-full .mb-card .e{font-size:96px}.mb-full .mb-card .l{font-size:clamp(32px,6vw,56px)}
 </style>
-<section style="background: #E6F7F5"><div class="nd-wrap" style="padding-top: 40px; padding-bottom: 32px; display: flex; flex-direction: column; gap: 10px">
+<section id="mbHero" style="background: #E6F7F5"><div class="nd-wrap" style="padding-top: 40px; padding-bottom: 32px; display: flex; flex-direction: column; gap: 10px">
 <h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: clamp(36px, 7vw, 56px); line-height: 1.05">Movement Break</h1>
 <p style="margin: 0; font-size: 19px; line-height: 1.5; max-width: 36em">Time to wiggle! Pick a song, then copy Doughby&#39;s moves. Every song ends with a gentle cool-down.</p>
 <p class="nd-small" style="margin: 0; font-size: 15px; max-width: 42em">For grown-ups: set the sound to a comfortable level first. All the moves are done standing in one spot, so just check there&#39;s a little room around your child. Skip any move that doesn&#39;t suit them.</p>
 </div></section>
 <section class="nd-wrap" style="padding-top: 28px; padding-bottom: 48px; display: flex; flex-direction: column; gap: 18px">
+<div id="mbBreakStart" hidden class="nd-card" style="text-align: center; display: flex; flex-direction: column; gap: 14px; align-items: center; padding: 36px 20px; background: #FFF6D6; border-color: #F4D57A">
+<p style="margin: 0; font-size: 64px; line-height: 1" aria-hidden="true">💃</p>
+<h1 style="margin: 0; font: 700 clamp(32px, 7vw, 52px) Fredoka, sans-serif">Movement break!</h1>
+<p style="margin: 0; font-size: 20px">Stand up, make a little space, and copy Doughby.</p>
+<button id="mbBreakGo" type="button" class="nd-btn warm" style="font-size: 22px; padding: 14px 28px">Let&#39;s move!</button>
+</div>
 <div id="mbPick" style="display: flex; flex-direction: column; gap: 14px">
 <h2 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 28px">Pick a song</h2>
+<div class="nd-row"><button id="mbAll" type="button" class="nd-btn warm">&#9654; Play all songs</button><button id="mbChoose" type="button" class="nd-btn alt">Choose songs to play in a row</button></div>
+<div id="mbChooseBar" hidden class="nd-row" style="background: #E6F7F5; border-radius: 18px; padding: 10px 14px"><span id="mbChosenN" style="font-weight: 800; flex: 1 1 200px" role="status">Tap the songs you want, in the order you want them.</span><button id="mbPlaySel" type="button" class="nd-btn warm" disabled>Play chosen songs</button><button id="mbChooseCancel" type="button" class="nd-btn alt">Cancel</button></div>
 <div id="mbList" class="mb-grid"><p>Loading the songs...</p></div>
 </div>
 <div id="mbPlayer" hidden style="display: flex; flex-direction: column; gap: 14px">
-<div class="nd-row" style="justify-content: space-between"><h2 id="mbTitle" style="margin: 0; font-family: Fredoka, sans-serif; font-size: 28px"></h2>
-<div class="nd-row"><button id="mbPause" type="button" class="nd-btn">Pause</button><button id="mbStop" type="button" class="nd-btn alt">Stop</button></div></div>
+<div class="nd-row" style="justify-content: space-between"><div><h2 id="mbTitle" style="margin: 0; font-family: Fredoka, sans-serif; font-size: 28px"></h2><span id="mbQ" class="mb-next"></span></div>
+<div class="nd-row"><button id="mbPause" type="button" class="nd-btn">Pause</button><button id="mbStop" type="button" class="nd-btn alt">Stop</button><button id="mbSkip" type="button" class="nd-btn alt" hidden>Skip</button><button id="mbNextSong" type="button" class="nd-btn alt" hidden>Next song</button><button id="mbFull" type="button" class="nd-btn alt" aria-pressed="false">Full screen</button></div></div>
 <div id="mbStage" class="mb-stage"><svg class="dz m-ready" id="mbDancer" viewBox="0 0 200 240" role="img" aria-label="Doughby, the dancing dough ball">
 <ellipse cx="100" cy="226" rx="58" ry="8" fill="#1E1B3A" opacity=".12"></ellipse>
 <g class="dn">
@@ -175,21 +187,44 @@ a:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{
 <p id="mbWords" class="mb-words"></p>
 <div class="mb-bar" aria-hidden="true"><i id="mbBar"></i></div>
 <label class="nd-row" style="font-weight: 700; gap: 8px"><input id="mbShowWords" type="checkbox" checked style="width: 20px; height: 20px; accent-color: #19B3A6"> Show the words</label>
-<div id="mbDone" hidden class="nd-card" style="text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center"><p style="margin: 0; font: 700 28px Fredoka, sans-serif">Great moving! 🎉</p><div class="nd-row"><button id="mbAgain" type="button" class="nd-btn warm">Dance again</button><button id="mbBack" type="button" class="nd-btn alt">Pick another song</button></div></div>
+<div id="mbDone" hidden class="nd-card" style="text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center"><p style="margin: 0; font: 700 28px Fredoka, sans-serif">Great moving! 🎉</p><p id="mbUpNext" hidden style="margin: 0; font-size: 20px; font-weight: 800" role="status"></p><div class="nd-row"><button id="mbHome" type="button" class="nd-btn warm" hidden>Back to my game</button><button id="mbAgain" type="button" class="nd-btn warm">Dance again</button><button id="mbBack" type="button" class="nd-btn alt">Pick another song</button></div></div>
 <audio id="mbAudio" preload="auto"></audio>
 </div>
 </section>
+<script src="/nd-site/track.js"></script>
 <script>
 (function(){
-const $=id=>document.getElementById(id);let songs=[],moves={},cur=null,idx=-1,raf=0;
+const $=id=>document.getElementById(id);let songs=[],moves={},cur=null,idx=-1,raf=0,tr=null,queue=[],qi=0,choosing=false,chosen=[],cd=0;
+const T=window.NDT||{code:'',base:'',cfg:()=>Promise.resolve(null),track:()=>({stop(){}}),breakDone(){}};
+const qs=new URLSearchParams(location.search),BRK=qs.get('break')==='1';let back=qs.get('back')||'';if(back.charAt(0)!=='/'||back.charAt(1)==='/'||back.indexOf(String.fromCharCode(92))>=0)back=(T.base||'')+'/play/';
 const au=$('mbAudio'),dz=$('mbDancer');
 const fmt=ms=>{const s=Math.round(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 fetch('/api/mb/songs').then(r=>r.json()).then(d=>{songs=d.songs||[];moves=d.moves||{};const L=$('mbList');L.textContent='';
   if(!songs.length){const p=document.createElement('p');p.textContent='The songs are on their way. Check back soon!';L.appendChild(p);return}
+  if(BRK){$('mbHero').hidden=true;$('mbPick').hidden=true;$('mbBreakStart').hidden=false;$('mbBreakGo').focus();$('mbBreakGo').onclick=()=>playQueue([songs[Math.floor(Math.random()*songs.length)]]);}
   songs.forEach(s=>{const b=document.createElement('button');b.type='button';b.className='mb-song';
     const e=document.createElement('span');e.className='e';e.textContent=s.emoji;e.setAttribute('aria-hidden','true');
     const t=document.createElement('strong');t.textContent=s.title;const m=document.createElement('span');m.textContent=fmt(s.ms)+' \u00b7 '+s.topic;
-    b.append(e,t,m);b.onclick=()=>start(s);L.appendChild(b)})}).catch(()=>{$('mbList').textContent='The songs could not load. Please refresh the page.'});
+    const tk=document.createElement('span');tk.className='tick';b.setAttribute('aria-pressed','false');
+    b.append(tk,e,t,m);b.onclick=()=>{if(!choosing){playQueue([s]);return}const i=chosen.indexOf(s.id);if(i>=0)chosen.splice(i,1);else chosen.push(s.id);showChosen()};b.dataset.id=s.id;L.appendChild(b)})}).catch(()=>{$('mbList').textContent='The songs could not load. Please refresh the page.'});
+function showChosen(){document.querySelectorAll('.mb-song').forEach(b=>{const i=chosen.indexOf(b.dataset.id);b.setAttribute('aria-pressed',choosing&&i>=0?'true':'false');b.querySelector('.tick').textContent=i>=0?String(i+1):''});
+  $('mbChosenN').textContent=chosen.length?chosen.length+(chosen.length===1?' song':' songs')+' chosen.':'Tap the songs you want, in the order you want them.';$('mbPlaySel').disabled=!chosen.length}
+function playQueue(list){queue=list.filter(Boolean);qi=0;if(queue.length)start(queue[0])}
+function clearCd(){clearInterval(cd);cd=0;$('mbUpNext').hidden=true}
+function nextSong(){clearCd();if(qi+1<queue.length){qi++;start(queue[qi])}}
+$('mbAll').onclick=()=>playQueue(songs.slice());
+$('mbChoose').onclick=()=>{choosing=true;chosen=[];$('mbChooseBar').hidden=false;$('mbChoose').hidden=true;$('mbAll').hidden=true;showChosen()};
+$('mbChooseCancel').onclick=()=>{choosing=false;chosen=[];$('mbChooseBar').hidden=true;$('mbChoose').hidden=false;$('mbAll').hidden=false;showChosen()};
+$('mbPlaySel').onclick=()=>{const list=chosen.map(id=>songs.find(x=>x.id===id));$('mbChooseCancel').onclick();playQueue(list)};
+$('mbNextSong').onclick=()=>{au.pause();if(tr)tr.stop();nextSong()};
+// Full screen: the whole screen where the browser allows it; on iPhone the player fills the page.
+const isFull=()=>$('mbPlayer').classList.contains('mb-full');
+function setFull(on){const P=$('mbPlayer');P.classList.toggle('mb-full',on);$('mbFull').textContent=on?'Exit full screen':'Full screen';$('mbFull').setAttribute('aria-pressed',String(on));
+  if(on){const d=document.documentElement;try{const r=d.requestFullscreen?d.requestFullscreen():d.webkitRequestFullscreen?d.webkitRequestFullscreen():null;if(r&&r.catch)r.catch(()=>{})}catch(e){}}
+  else if(document.fullscreenElement||document.webkitFullscreenElement){try{(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(e){}}}
+$('mbFull').onclick=()=>setFull(!isFull());
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&isFull())setFull(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&isFull())setFull(false)});
 function setMove(i){idx=i;const tl=cur.timeline,s=tl[i],mv=moves[s.move]||['',''];
   dz.setAttribute('class','dz m-'+s.move);
   $('mbEmoji').textContent=mv[1];$('mbMove').textContent=mv[0];
@@ -197,15 +232,21 @@ function setMove(i){idx=i;const tl=cur.timeline,s=tl[i],mv=moves[s.move]||['',''
   $('mbWords').textContent=$('mbShowWords').checked?s.line:''}
 function tick(){if(!cur)return;const t=au.currentTime*1000;const tl=cur.timeline;let i=0;while(i+1<tl.length&&tl[i+1].t<=t)i++;
   if(i!==idx)setMove(i);$('mbBar').style.width=Math.min(100,t/cur.ms*100)+'%';raf=requestAnimationFrame(tick)}
-function start(s){cur=s;idx=-1;$('mbPick').hidden=true;$('mbPlayer').hidden=false;$('mbDone').hidden=true;$('mbTitle').textContent=s.emoji+' '+s.title;
+function start(s){clearCd();cur=s;idx=-1;$('mbPick').hidden=true;$('mbPlayer').hidden=false;$('mbDone').hidden=true;$('mbTitle').textContent=s.emoji+' '+s.title;
+  $('mbQ').textContent=queue.length>1?'Song '+(qi+1)+' of '+queue.length:'';$('mbNextSong').hidden=!(queue.length>1&&qi+1<queue.length);
   dz.style.setProperty('--b',(60/s.bpm).toFixed(3)+'s');$('mbStage').classList.remove('mb-paused');$('mbPause').textContent='Pause';
   au.src=s.audio;au.currentTime=0;setMove(0);au.play().catch(()=>{$('mbPause').textContent='Play';$('mbStage').classList.add('mb-paused')});
-  cancelAnimationFrame(raf);raf=requestAnimationFrame(tick);$('mbPlayer').scrollIntoView({block:'start'})}
-function stop(){au.pause();cancelAnimationFrame(raf);cur=null;$('mbPlayer').hidden=true;$('mbPick').hidden=false}
+  cancelAnimationFrame(raf);raf=requestAnimationFrame(tick);$('mbPlayer').scrollIntoView({block:'start'});
+  if(tr)tr.stop();tr=T.track(BRK?'brk':'move:'+s.id,{activeFn:()=>!au.paused});
+  if(BRK){$('mbBreakStart').hidden=true;$('mbStop').hidden=true;$('mbAgain').hidden=true;$('mbBack').hidden=true;$('mbHome').hidden=false;$('mbSkip').hidden=true;
+    T.cfg().then(c=>{const rule=c&&c.breaks?c.breaks.skip:'yes';if(rule==='yes')$('mbSkip').hidden=false;else if(rule==='30s')setTimeout(()=>{if(cur)$('mbSkip').hidden=false},30000)})}}
+function stop(){clearCd();au.pause();cancelAnimationFrame(raf);if(tr)tr.stop();cur=null;queue=[];setFull(false);$('mbPlayer').hidden=true;$('mbPick').hidden=false}
 $('mbPause').onclick=()=>{if(au.paused){au.play();$('mbPause').textContent='Pause';$('mbStage').classList.remove('mb-paused')}else{au.pause();$('mbPause').textContent='Play';$('mbStage').classList.add('mb-paused')}};
-$('mbStop').onclick=stop;$('mbBack').onclick=stop;$('mbAgain').onclick=()=>start(cur);
+$('mbStop').onclick=stop;$('mbSkip').onclick=()=>{au.pause();if(tr)tr.stop();T.breakDone();location.href=back};$('mbHome').onclick=()=>{if(tr)tr.stop();T.breakDone();location.href=back};$('mbBack').onclick=stop;$('mbAgain').onclick=()=>{clearCd();start(cur)};
 $('mbShowWords').onchange=()=>{if(cur&&idx>=0)setMove(idx)};
-au.onended=()=>{cancelAnimationFrame(raf);$('mbBar').style.width='100%';dz.setAttribute('class','dz m-ready');$('mbEmoji').textContent='🎉';$('mbMove').textContent='All done!';$('mbNext').textContent='';$('mbWords').textContent='';$('mbDone').hidden=false};
+au.onended=()=>{cancelAnimationFrame(raf);if(tr)tr.stop();if(BRK){T.breakDone();setTimeout(()=>{location.href=back},8000)}$('mbBar').style.width='100%';dz.setAttribute('class','dz m-ready');$('mbEmoji').textContent='🎉';$('mbMove').textContent='All done!';$('mbNext').textContent='';$('mbWords').textContent='';$('mbDone').hidden=false;
+  if(!BRK&&qi+1<queue.length){let n=6;const nx=queue[qi+1];const up=$('mbUpNext');up.hidden=false;const show=()=>{up.textContent='Next song: '+nx.emoji+' '+nx.title+' in '+n+'...'};show();
+    cd=setInterval(()=>{n--;if(n<=0)nextSong();else show()},1000)}};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&cur&&!au.paused){au.pause();$('mbPause').textContent='Play';$('mbStage').classList.add('mb-paused')}});
 })();
 </script>

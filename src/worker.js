@@ -46,7 +46,7 @@ function state(f) {
     messages: f.messages.map(m => m.role === 'assistant' ? { role: m.role, text: visible(m.content), plan: planOf(m.content), options: optionsOf(m.content) } : { role: m.role, text: m.content }),
     games: f.games.map(g => ({ gid: g.gid, title: g.title, updated: g.updated, auto: !!g.auto, checked: g.auto ? !!g.checked : true, kid: g.kid || null })),
     returning: f.games.length > 0,
-    kids: (f.kids || []).map(k => ({ id: k.id, label: k.label, p: k.p })), auto: autoView(f), planGames: LIM(f).builds,
+    kids: (f.kids || []).map(k => ({ id: k.id, label: k.label, emoji: k.emoji || KID_PICS[0], p: k.p })), auto: autoView(f), breaks: breaksOf(f), planGames: LIM(f).builds,
     chatBuilt: !!f.chatBuilt,
     left: { builds: Math.max(0, buildCap(f) - f.usage.builds) + cred(f).games, tweaks: Math.max(0, LIM(f).tweaks - f.usage.tweaks) + cred(f).tweaks, msgs: msgsLeft(f) },
     tier: f.tier || 'standard', credits: cred(f), billing: !!f.billing, topups: { game: 399, changes: 299 },
@@ -272,6 +272,56 @@ const fullHtml = (text, stop) => {
   return { why: stop === 'max_tokens' ? 'too_long' : (text.length < 500 ? 'too_short' : (/<\/html>/i.test(text) ? 'bad_html' : 'no_end')) };
 };
 
+// ---------- Play reports and movement breaks ----------
+// Daily totals only: for each day, child and game, the seconds played and how many times. Kept for 90 days.
+const FREE_GAMES = { 'bubble-garden': 'Bubble Garden', 'train-sort': 'Train Sort', 'breathing-balloon': 'Breathing Balloon' };
+const breaksOf = f => Object.assign({ on: false, every: 20, skip: '30s' }, f.breaks || {});
+const dayOk = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && Math.abs(Date.parse(d + 'T12:00:00Z') - Date.now()) < 2 * 86400e3;
+function gameName(f, key) {
+  if (key === 'brk') return 'Movement breaks';
+  if (key.startsWith('free:')) return FREE_GAMES[key.slice(5)] || 'A free game';
+  if (key.startsWith('move:')) { const x = SONGS.find(s => s.id === key.slice(5)); return 'Movement Break: ' + (x ? x.title : 'a song'); }
+  if (key.startsWith('g:')) { const g = f.games.find(x => x.gid === key.slice(2)); return g ? g.title : 'A deleted game'; }
+  return 'A game';
+}
+async function statsAdd(env, code, f, body) {
+  const game = String(body.game || ''), secs = Math.max(0, Math.min(300, Math.round(+body.secs || 0))), play = body.play ? 1 : 0;
+  if (!/^(free:[a-z-]{3,30}|move:[a-z]{2,20}|g:[a-z2-9]{10,40}|brk)$/.test(game) || (!secs && !play)) return json({ ok: true });
+  const kid = (f.kids || []).some(k => k.id === body.kid) ? body.kid : '_';
+  const day = dayOk(String(body.day || '')) ? body.day : new Date().toISOString().slice(0, 10);
+  const st = JSON.parse((await env.ND.get('stats:' + code)) || '{"d":{}}');
+  const d = st.d[day] = st.d[day] || {}, k = d[kid] = d[kid] || {}, g = k[game] = k[game] || [0, 0];
+  g[0] += secs; g[1] += play;
+  const cut = new Date(Date.now() - 91 * 864e5).toISOString().slice(0, 10);
+  for (const x of Object.keys(st.d)) if (x < cut) delete st.d[x];
+  await env.ND.put('stats:' + code, JSON.stringify(st), { expirationTtl: 400 * 86400 });
+  return json({ ok: true });
+}
+async function statsReport(env, code, f, body) {
+  const days = [7, 30, 90].includes(+body.days) ? +body.days : 7, who = String(body.kid || 'all');
+  const st = JSON.parse((await env.ND.get('stats:' + code)) || '{"d":{}}');
+  const today = dayOk(String(body.today || '')) ? body.today : new Date().toISOString().slice(0, 10);
+  const list = []; for (let i = days - 1; i >= 0; i--) list.push(new Date(Date.parse(today + 'T12:00:00Z') - i * 864e5).toISOString().slice(0, 10));
+  const games = {}, perDay = [];
+  let total = 0, plays = 0, breaks = 0, active = 0;
+  for (const day of list) {
+    let dsecs = 0;
+    const d = st.d[day] || {};
+    for (const kid of Object.keys(d)) {
+      if (who !== 'all' && who !== kid) continue;
+      for (const [key, [s2, p2]] of Object.entries(d[kid])) {
+        if (key === 'brk') { breaks += p2; continue; }
+        const g = games[key] = games[key] || { name: gameName(f, key), secs: 0, plays: 0, last: day };
+        g.secs += s2; g.plays += p2; g.last = day; dsecs += s2; total += s2; plays += p2;
+      }
+    }
+    if (dsecs) active++;
+    perDay.push({ day, secs: dsecs });
+  }
+  const top = Object.values(games).sort((a, b) => b.secs - a.secs || b.plays - a.plays);
+  return json({ days, kid: who, total, plays, breaks, activeDays: active, games: top, perDay });
+}
+
 // ---------- Auto Build ----------
 // A parent fills in a short questionnaire for each child once. Auto Build then plans and builds new games from it,
 // using the family's monthly games, and holds each new game until the parent has checked it.
@@ -286,6 +336,7 @@ const KID_Q = {
   goals: ['Just for fun', 'Calming down', 'Letters and reading', 'Counting and numbers', 'Feelings', 'Patience and taking turns', 'Routines', 'Hand control'],
   length: ['About 5 minutes', 'About 10 minutes', '15 minutes or more'],
 };
+const KID_PICS = ['🦊', '🐼', '🦁', '🐸', '🐙', '🦄', '🐢', '🦖', '🐝', '🐧', '🚀', '🌈'];
 const pick1 = (v, list) => (list.includes(v) ? v : list[0]);
 const pickN = (v, list) => (Array.isArray(v) ? v.filter(x => list.includes(x)).slice(0, list.length) : []);
 const clip = (v, n) => String(v || '').replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, n);
@@ -293,7 +344,7 @@ function cleanKid(k) {
   const p = (k && k.p) || {};
   const age = Math.max(2, Math.min(17, parseInt(p.age, 10) || 6));
   return {
-    label: clip(k && k.label, 30) || 'My child',
+    label: clip(k && k.label, 30) || 'My child', emoji: KID_PICS.includes(k && k.emoji) ? k.emoji : KID_PICS[0],
     p: { age, reads: pick1(p.reads, KID_Q.reads), loves: clip(p.loves, 300), sound: pick1(p.sound, KID_Q.sound), look: pick1(p.look, KID_Q.look),
       speed: pick1(p.speed, KID_Q.speed), controls: pick1(p.controls, KID_Q.controls), upsets: pickN(p.upsets, KID_Q.upsets), goals: pickN(p.goals, KID_Q.goals),
       length: pick1(p.length, KID_Q.length), avoid: clip(p.avoid, 300) },
@@ -572,6 +623,16 @@ async function api(path, req, env, ctx) {
   }
   if (!f.consented) return json({ error: 'Please start again and tick the consent box.' }, 400);
 
+  if (path === 'cfg') return json({ kids: (f.kids || []).map(k => ({ id: k.id, label: k.label, emoji: k.emoji || KID_PICS[0] })), breaks: breaksOf(f), games: f.games.map(g => ({ gid: g.gid, title: g.title })) });
+  if (path === 'stats-add') return statsAdd(env, code, f, body);
+  if (path === 'stats') return statsReport(env, code, f, body);
+  if (path === 'breaks-save') {
+    const b = body.breaks || {};
+    f.breaks = { on: !!b.on, every: [10, 15, 20, 30, 45, 60].includes(+b.every) ? +b.every : 20, skip: ['yes', '30s', 'no'].includes(b.skip) ? b.skip : '30s' };
+    await saveFam(env, code, f);
+    return json(state(f));
+  }
+
   if (path === 'chat') {
     const text = String(body.text || '').trim().slice(0, 2000);
     if (!text) return json({ error: 'Type a message first.' }, 400);
@@ -703,6 +764,7 @@ async function api(path, req, env, ctx) {
   if (path === 'delete') {
     if (f.auto && f.auto.on) await autoList(env, code, false);
     for (const g of f.games) await env.ND.delete('html:' + g.gid);
+    await env.ND.delete('stats:' + code);
     await env.ND.delete('fam:' + code);
     return json({ deleted: true });
   }
@@ -726,6 +788,9 @@ const SPEAK_SHIM = '<script>(function(){var S=window.speechSynthesis;if(!S||!win
   "try{Object.defineProperty(S,'speaking',{get:function(){return !!cur},configurable:true});Object.defineProperty(S,'pending',{get:function(){return q.length>0},configurable:true})}catch(x){}" +
   "})();</script>";
 
+// Tells the page around a game that the child is still playing (taps or keys), at most every 10 seconds.
+const ACTIVE_SHIM = "<script>(function(){var l=0;function a(){var n=Date.now();if(n-l<10000)return;l=n;try{parent.postMessage({nd:'active'},'*')}catch(e){}}" +
+  "['pointerdown','keydown','touchstart'].forEach(function(t){window.addEventListener(t,a,{capture:true,passive:true})})})();</script>";
 // A spoken phrase in the chosen ElevenLabs voice. Each phrase is made once and kept, so repeats cost nothing.
 const TTS_DEFAULT_VOICE = '21m00Tcm4TlvDq8ikWAM';
 async function ttsVoice(env) { return (env.ND && await env.ND.get('tts:voice')) || env.ELEVENLABS_VOICE_ID || TTS_DEFAULT_VOICE; }
@@ -782,7 +847,7 @@ async function play(gid, env, origin) { // origin: set for NeuroDough games, whi
     "aE.call(window,'unhandledrejection',function(e){rep('Promise: '+desc(e.reason),1)});" +
     "})();</script>";
   const m = html.match(/<head[^>]*>/i);
-  const all = shim + (origin ? SPEAK_SHIM : '');
+  const all = shim + (origin ? SPEAK_SHIM + ACTIVE_SHIM : '');
   const out = m ? html.replace(m[0], m[0] + all) : all + html;
   return new Response(out, {
     headers: {
@@ -1479,6 +1544,7 @@ export default {
     if (ndHost && !p.startsWith('/api/') && !p.startsWith('/nd/play/') && !p.startsWith('/g/') && !p.startsWith('/mb/audio/')) {
       let map = null, mm2;
       if (p === '/') map = '/nd-site/';
+      else if (p === '/play/game' || p === '/play/game/') map = '/nd-site/play/game/';
       else if (p === '/play' || p === '/play/') map = '/nd-site/play/';
       else if (p === '/privacy' || p === '/privacy/') map = '/nd-site/privacy/';
       else if (p === '/move' || p === '/move/') map = '/nd-site/move/';
