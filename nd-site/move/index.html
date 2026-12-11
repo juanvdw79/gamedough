@@ -143,8 +143,15 @@ a:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{
 .mb-paused .dz *{animation-play-state:paused}
 .mb-song[aria-pressed=true]{border-color:#19B3A6;background:#E6F7F5}
 .mb-song .tick{display:none;align-self:flex-start;background:#19B3A6;color:#fff;font-weight:800;border-radius:999px;padding:2px 10px;font-size:14px}.mb-song[aria-pressed=true] .tick{display:inline-block}
-.mb-full{position:fixed;inset:0;z-index:2147480000;background:#FFFDF8;overflow:auto;padding:14px;box-sizing:border-box}
-.mb-full .mb-stage{min-height:calc(100vh - 220px)}.mb-full .dz{max-width:min(60vh,560px)}.mb-full .mb-card .e{font-size:96px}.mb-full .mb-card .l{font-size:clamp(32px,6vw,56px)}
+.mb-full{position:fixed;inset:0;z-index:2147480000;background:#FFFDF8;box-sizing:border-box;display:flex!important;flex-direction:column;gap:8px;height:100vh;height:100dvh;overflow:hidden;padding:calc(env(safe-area-inset-top,0px) + 66px) calc(env(safe-area-inset-right,0px) + 12px) calc(env(safe-area-inset-bottom,0px) + 12px) calc(env(safe-area-inset-left,0px) + 12px)}
+.mb-full #mbTop{height:0;margin:0;overflow:visible}.mb-full #mbTitle,.mb-full #mbQ,.mb-full #mbPause,.mb-full #mbStop,.mb-full #mbSkip,.mb-full #mbNextSong,.mb-full #mbWordsOpt{display:none!important}
+.mb-full #mbFull{position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);right:calc(env(safe-area-inset-right,0px) + 12px);z-index:3;background:#fff}
+.mb-full .mb-stage{flex:1 1 auto;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;padding:12px;gap:10px}
+.mb-full .dz{height:100%;width:100%;max-width:none;min-height:0}
+.mb-full .mb-card{padding:10px 14px;gap:4px}.mb-full .mb-card .e{font-size:clamp(40px,9vh,96px)}.mb-full .mb-card .l{font-size:clamp(26px,min(7vw,6vh),56px)}
+.mb-full .mb-words{margin:0;font-size:clamp(18px,3vh,28px)}.mb-full .mb-bar{flex:0 0 10px}
+@media (min-aspect-ratio:1/1){.mb-full .mb-stage{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}}
+.mb-full #mbDone{position:absolute;left:calc(env(safe-area-inset-left,0px) + 12px);right:calc(env(safe-area-inset-right,0px) + 12px);bottom:calc(env(safe-area-inset-bottom,0px) + 12px);z-index:3;box-shadow:0 8px 30px rgba(30,27,58,.25)}
 </style>
 <section id="mbHero" style="background: #E6F7F5"><div class="nd-wrap" style="padding-top: 40px; padding-bottom: 32px; display: flex; flex-direction: column; gap: 10px">
 <h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: clamp(36px, 7vw, 56px); line-height: 1.05">Movement Break</h1>
@@ -165,7 +172,7 @@ a:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{
 <div id="mbList" class="mb-grid"><p>Loading the songs...</p></div>
 </div>
 <div id="mbPlayer" hidden style="display: flex; flex-direction: column; gap: 14px">
-<div class="nd-row" style="justify-content: space-between"><div><h2 id="mbTitle" style="margin: 0; font-family: Fredoka, sans-serif; font-size: 28px"></h2><span id="mbQ" class="mb-next"></span></div>
+<div id="mbTop" class="nd-row" style="justify-content: space-between"><div><h2 id="mbTitle" style="margin: 0; font-family: Fredoka, sans-serif; font-size: 28px"></h2><span id="mbQ" class="mb-next"></span></div>
 <div class="nd-row"><button id="mbPause" type="button" class="nd-btn">Pause</button><button id="mbStop" type="button" class="nd-btn alt">Stop</button><button id="mbSkip" type="button" class="nd-btn alt" hidden>Skip</button><button id="mbNextSong" type="button" class="nd-btn alt" hidden>Next song</button><button id="mbFull" type="button" class="nd-btn alt" aria-pressed="false">Full screen</button></div></div>
 <div id="mbStage" class="mb-stage"><svg class="dz m-ready" id="mbDancer" viewBox="0 0 200 240" role="img" aria-label="Doughby, the dancing dough ball">
 <ellipse cx="100" cy="226" rx="58" ry="8" fill="#1E1B3A" opacity=".12"></ellipse>
@@ -186,7 +193,7 @@ a:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{
 </div>
 <p id="mbWords" class="mb-words"></p>
 <div class="mb-bar" aria-hidden="true"><i id="mbBar"></i></div>
-<label class="nd-row" style="font-weight: 700; gap: 8px"><input id="mbShowWords" type="checkbox" checked style="width: 20px; height: 20px; accent-color: #19B3A6"> Show the words</label>
+<label id="mbWordsOpt" class="nd-row" style="font-weight: 700; gap: 8px"><input id="mbShowWords" type="checkbox" checked style="width: 20px; height: 20px; accent-color: #19B3A6"> Show the words</label>
 <div id="mbDone" hidden class="nd-card" style="text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center"><p style="margin: 0; font: 700 28px Fredoka, sans-serif">Great moving! 🎉</p><p id="mbUpNext" hidden style="margin: 0; font-size: 20px; font-weight: 800" role="status"></p><div class="nd-row"><button id="mbHome" type="button" class="nd-btn warm" hidden>Back to my game</button><button id="mbAgain" type="button" class="nd-btn warm">Dance again</button><button id="mbBack" type="button" class="nd-btn alt">Pick another song</button></div></div>
 <audio id="mbAudio" preload="auto"></audio>
 </div>
