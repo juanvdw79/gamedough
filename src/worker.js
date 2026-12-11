@@ -709,7 +709,56 @@ async function api(path, req, env, ctx) {
   return json({ error: 'Not found.' }, 404);
 }
 
-async function play(gid, env) {
+// Games call the browser's speechSynthesis. In NeuroDough games this helper sends the words to /api/tts
+// (an ElevenLabs voice, cached) instead, and falls back to the browser voice if that doesn't work.
+const SPEAK_SHIM = '<script>(function(){var S=window.speechSynthesis;if(!S||!window.Audio)return;' +
+  "var O={speak:S.speak.bind(S),cancel:S.cancel.bind(S),pause:S.pause.bind(S),resume:S.resume.bind(S)};var q=[],cur=null,a=new Audio(),tm=0,mode='';" +
+  "function fire(u,t){try{var e=new Event(t);e.utterance=u;u.dispatchEvent(e)}catch(x){}}" +
+  "function fin(){clearTimeout(tm);cur=null;mode='';next()}" +
+  "function back(u){if(mode!=='tts')return;mode='native';clearTimeout(tm);try{a.pause()}catch(x){}var g=function(ev){u.removeEventListener('end',g);u.removeEventListener('error',g);if(ev&&ev.type==='error')fire(u,'end');if(cur===u)fin()};u.addEventListener('end',g);u.addEventListener('error',g);try{O.speak(u)}catch(x){}var w=String(u.text||'').length*110+2500;tm=setTimeout(function(){if(cur===u&&mode==='native'){fire(u,'end');g()}},w)}" +
+  "function next(){if(cur||!q.length)return;var u=cur=q.shift(),t=String(u.text||'').replace(/\\s+/g,' ').trim().slice(0,300);if(!t){fire(u,'start');fire(u,'end');fin();return}" +
+  "mode='tts';var st=0;a.onplaying=function(){if(cur===u&&mode==='tts'&&!st){st=1;clearTimeout(tm);fire(u,'start')}};a.onended=function(){if(cur===u&&mode==='tts'){fire(u,'end');fin()}};a.onerror=function(){if(cur===u)back(u)};" +
+  "a.src='/api/tts?t='+encodeURIComponent(t);a.playbackRate=Math.max(.6,Math.min(1.6,u.rate||1));try{a.preservesPitch=true}catch(x){}a.volume=u.volume==null?1:Math.max(0,Math.min(1,u.volume));" +
+  "tm=setTimeout(function(){if(cur===u&&!st)back(u)},4000);var p=a.play();if(p&&p.catch)p.catch(function(){if(cur===u)back(u)})}" +
+  "S.speak=function(u){q.push(u);next()};" +
+  "S.cancel=function(){q=[];clearTimeout(tm);try{a.pause()}catch(x){}var u=cur;cur=null;mode='';O.cancel();if(u)fire(u,'end')};" +
+  "S.pause=function(){if(mode==='tts')a.pause();else O.pause()};S.resume=function(){if(mode==='tts')a.play();else O.resume()};" +
+  "try{Object.defineProperty(S,'speaking',{get:function(){return !!cur},configurable:true});Object.defineProperty(S,'pending',{get:function(){return q.length>0},configurable:true})}catch(x){}" +
+  "})();</script>";
+
+// A spoken phrase in the chosen ElevenLabs voice. Each phrase is made once and kept, so repeats cost nothing.
+const TTS_DEFAULT_VOICE = '21m00Tcm4TlvDq8ikWAM';
+async function ttsVoice(env) { return (env.ND && await env.ND.get('tts:voice')) || env.ELEVENLABS_VOICE_ID || TTS_DEFAULT_VOICE; }
+async function ttsMake(env, voice, text) {
+  try {
+    const r = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + voice + '?output_format=mp3_44100_64', { method: 'POST', headers: { 'xi-api-key': env.ELEVENLABS_API_KEY, 'content-type': 'application/json', accept: 'audio/mpeg' },
+      body: JSON.stringify({ text, model_id: 'eleven_flash_v2_5', voice_settings: { stability: 0.6, similarity_boost: 0.75 } }) });
+    if (!r.ok) { console.log(JSON.stringify({ nd: 'tts', status: r.status, body: (await r.text()).slice(0, 200) })); return new ArrayBuffer(0); }
+    return await r.arrayBuffer();
+  } catch (e) { return new ArrayBuffer(0); }
+}
+async function tts(req, env, url) {
+  const t = String(url.searchParams.get('t') || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  if (!t || !env.ND || !env.ELEVENLABS_API_KEY) return new Response('', { status: 404 });
+  const voice = await ttsVoice(env);
+  const model = 'eleven_flash_v2_5';
+  const h = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(voice + '|' + model + '|' + t.toLowerCase())))).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 40);
+  const head = { 'content-type': 'audio/mpeg', 'cache-control': 'public, max-age=31536000, immutable', 'access-control-allow-origin': '*' };
+  const hit = await env.ND.get('tts:' + h, 'arrayBuffer');
+  if (hit) return new Response(hit, { headers: head });
+  // New phrases only: limits so nobody can run up the ElevenLabs bill.
+  const ip = req.headers.get('cf-connecting-ip') || 'x', day = new Date().toISOString().slice(0, 10), hour = new Date().toISOString().slice(0, 13);
+  const nIp = parseInt((await env.ND.get('ttsip:' + ip + ':' + hour)) || '0', 10), nDay = parseInt((await env.ND.get('ttsday:' + day)) || '0', 10);
+  if (nIp >= 150 || nDay >= 4000) return new Response('', { status: 429 });
+  await env.ND.put('ttsip:' + ip + ':' + hour, String(nIp + 1), { expirationTtl: 7200 });
+  await env.ND.put('ttsday:' + day, String(nDay + 1), { expirationTtl: 3 * 86400 });
+  const a = await ttsMake(env, voice, t);
+  if (!a.byteLength) return new Response('', { status: 503 });
+  await env.ND.put('tts:' + h, a, { expirationTtl: 365 * 86400 });
+  return new Response(a, { headers: head });
+}
+
+async function play(gid, env, origin) { // origin: set for NeuroDough games, which speak with ElevenLabs voices
   if (!/^[a-z2-9]{10,40}$/.test(gid) || !env.ND) return new Response('Game not found', { status: 404 });
   const html = await env.ND.get('html:' + gid);
   if (!html) return new Response('Game not found', { status: 404, headers: { 'content-type': 'text/plain' } });
@@ -733,7 +782,8 @@ async function play(gid, env) {
     "aE.call(window,'unhandledrejection',function(e){rep('Promise: '+desc(e.reason),1)});" +
     "})();</script>";
   const m = html.match(/<head[^>]*>/i);
-  const out = m ? html.replace(m[0], m[0] + shim) : shim + html;
+  const all = shim + (origin ? SPEAK_SHIM : '');
+  const out = m ? html.replace(m[0], m[0] + all) : all + html;
   return new Response(out, {
     headers: {
       'content-type': 'text/html; charset=utf-8',
@@ -741,7 +791,7 @@ async function play(gid, env) {
       'x-robots-tag': 'noindex',
       'referrer-policy': 'no-referrer',
       'x-content-type-options': 'nosniff',
-      'content-security-policy': "sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'",
+      'content-security-policy': "sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:" + (origin ? ' ' + origin : '') + "; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'",
     },
   });
 }
@@ -1114,6 +1164,17 @@ async function adminApi(path, req, env) {
     if (ok && alert && !alert.fixed) { alert.fixed = Date.now(); await env.ND.put('alert:ai', JSON.stringify(alert)); }
     return json({ ok, status, detail, alert });
   }
+  if (path === 'tts-sample') {
+    if (!env.ELEVENLABS_API_KEY) return json({ error: 'Add your ElevenLabs API key in Cloudflare first.' }, 400);
+    const v = String(body.voice || '').trim() || await ttsVoice(env);
+    if (!/^[A-Za-z0-9]{10,40}$/.test(v)) return json({ error: 'That doesn\'t look like an ElevenLabs voice ID.' }, 400);
+    const a = await ttsMake(env, v, 'Hello! Great job! B is for bear. Let us count: one, two, three.');
+    return a.byteLength ? new Response(a, { headers: { 'content-type': 'audio/mpeg', 'cache-control': 'no-store' } }) : json({ error: 'That voice could not be made. Check the voice ID, and that your ElevenLabs key has Text to Speech access.' }, 502);
+  }
+  if (path === 'tts-voice') {
+    if (body.voice !== undefined) { const v = String(body.voice || '').trim(); if (v && !/^[A-Za-z0-9]{10,40}$/.test(v)) return json({ error: 'That doesn\'t look like an ElevenLabs voice ID.' }, 400); if (v) await env.ND.put('tts:voice', v); else await env.ND.delete('tts:voice'); }
+    return json({ voice: await ttsVoice(env), isDefault: !(await env.ND.get('tts:voice')) });
+  }
   if (path === 'mb-list') return json({ songs: await mbAdminList(env), keySet: !!env.ELEVENLABS_API_KEY });
   if (path === 'mb-make') return mbMake(env, String(body.id || ''));
   if (path === 'mb-status') { const r = await jobStatus(env, 'mb', String(body.id || ''), body.job); const st = await r.json(); return json(st.state === 'done' ? Object.assign(st, { songs: await mbAdminList(env) }) : st); }
@@ -1429,7 +1490,8 @@ export default {
     }
     // The old address for NeuroDough on gamedough.ca now lives at neurodough.ca.
     if (!ndHost && (p === '/neurodough' || p === '/neurodough/') && /gamedough\.ca$/.test(url.hostname)) return Response.redirect('https://neurodough.ca/', 301);
-    if (p.startsWith('/nd/play/')) return play(p.slice(9).replace(/\/$/, ''), env);
+    if (p.startsWith('/nd/play/')) return play(p.slice(9).replace(/\/$/, ''), env, url.origin);
+    if (p === '/api/tts') return tts(req, env, url);
     if (p.startsWith('/g/')) return play(p.slice(3).replace(/\/$/, ''), env);
     if (p === '/api/gallery') return galleryList(env);
     if (p === '/api/mb/songs') return mbSongs(env);

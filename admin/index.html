@@ -95,6 +95,12 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 <div class="nd-row"><button type="submit" class="nd-btn warm">Make codes</button><p id="bMsg" class="nd-small" style="font-size: 15px"></p></div>
 </form>
 <h3 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 22px">Code batches</h3><div id="bBatches" style="display: flex; flex-direction: column; gap: 12px"></div>
+<h2 style="margin: 24px 0 0; font-family: Fredoka, sans-serif; font-size: 28px">NeuroDough: game voice</h2>
+<div class="nd-card" style="display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0">NeuroDough games speak with this ElevenLabs voice. Find a voice in ElevenLabs (Voices, then the voice&#39;s menu, then Copy voice ID), paste its ID here and press Hear it. Save it when you like it. Leave it empty to use the standard voice.</p>
+<div class="nd-row"><input id="vId" class="nd-in" style="max-width: 320px" placeholder="Voice ID" aria-label="ElevenLabs voice ID"><button id="vHear" type="button" class="nd-btn alt">Hear it</button><button id="vSave" type="button" class="nd-btn">Save</button></div>
+<p id="vMsg" class="nd-small" role="status" style="margin: 0; font-size: 15px"></p><audio id="vAudio"></audio>
+</div>
 <h2 style="margin: 24px 0 0; font-family: Fredoka, sans-serif; font-size: 28px">NeuroDough: Movement Break songs</h2>
 <p class="nd-small" style="margin: 0; font-size: 15px">Press Make the music to have ElevenLabs make a song (it takes a minute or two and uses your ElevenLabs credits). Listen, then choose Use this one to put it on neurodough.ca/move/.</p>
 <p id="mbKey" class="nd-err" style="margin: 0"></p>
@@ -137,9 +143,12 @@ async function mbLoad(d){d=d||await call('mb-list');if(d.error)return;
     if(s.live){const off=document.createElement('button');off.type='button';off.className='nd-btn alt';off.textContent='Take it off the page';off.onclick=async()=>{if(off.dataset.sure!=='1'){off.dataset.sure='1';off.textContent='Take it off? Press again';return}const r=await call('mb-off',{id:s.id});if(!r.error)mbLoad(r)};row.appendChild(off)}
     const det=document.createElement('details');const sm=document.createElement('summary');sm.textContent='Words and moves';sm.style.cursor='pointer';const pre=document.createElement('pre');pre.style.cssText='white-space:pre-wrap;font:15px/1.5 inherit;margin:8px 0 0';pre.textContent=s.lyrics;det.append(sm,pre);
     c.append(row,msg,det);W.appendChild(c)})}
+async function vLoad(d){d=d||await call('tts-voice');if(d.error)return;$('vId').value=d.isDefault?'':d.voice;$('vMsg').textContent='Using '+(d.isDefault?'the standard voice':'voice '+d.voice)+'.'}
+$('vHear').onclick=async()=>{$('vMsg').textContent='Making a sample...';const r=await fetch('/api/admin/tts-sample',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key,voice:$('vId').value.trim()})});if(!r.ok){let d={};try{d=await r.json()}catch(e){}$('vMsg').textContent=d.error||'That voice could not be played.';return}const au=$('vAudio');au.src=URL.createObjectURL(await r.blob());$('vMsg').textContent='Playing the sample.';au.play().catch(()=>{})};
+$('vSave').onclick=async()=>{const d=await call('tts-voice',{voice:$('vId').value.trim()});if(d.error){$('vMsg').textContent=d.error;return}vLoad(d)};
 $('aAiCheck').onclick=aiStatus;$('aMailTest').onclick=async()=>{const m=$('aMailMsg');m.textContent='Sending...';const d=await call('mail-test');m.textContent=d.error?d.error:'Sent to '+d.to+'. Check that inbox (and its spam folder).'};$('aAiClear').onclick=async()=>{await call('ai-clear');aiStatus()};
 function show(d){
-  $('aGate').hidden=true;$('aApp').hidden=false;if(!show.ai){show.ai=1;aiStatus();mbLoad()}
+  $('aGate').hidden=true;$('aApp').hidden=false;if(!show.ai){show.ai=1;aiStatus();mbLoad();vLoad()}
   const P=$('aPend');P.textContent='';if(!d.pending.length){P.textContent='Nothing waiting. Nice!'}
   d.pending.forEach(g=>{const c=document.createElement('div');c.className='nd-card';c.style.cssText='display:flex;flex-direction:column;gap:10px';
     const h=document.createElement('strong');h.style.cssText='font:600 22px Fredoka,sans-serif';h.textContent=g.title+' (by '+g.maker+', sent '+new Date(g.submitted).toLocaleString()+')';
