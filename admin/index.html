@@ -76,7 +76,8 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 <div id="aGate" class="nd-row"><label for="aKey" style="font-weight: 800">Review key</label><input id="aKey" type="password" class="nd-in" style="max-width: 320px" autocomplete="off"><button id="aGo" class="nd-btn" type="button">Open</button><p id="aErr" class="nd-err" role="alert"></p></div>
 <div id="aApp" hidden style="display: flex; flex-direction: column; gap: 18px">
 <div id="aSubs" class="nd-card" style="display: flex; flex-direction: column; gap: 10px"><div class="nd-row" style="justify-content: space-between; align-items: center"><h2 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 24px">Subscribers</h2><button id="sRef" type="button" class="nd-btn alt">Refresh</button></div>
-<div id="sTot" class="nd-row" style="gap: 10px"></div><div id="sTable" style="overflow-x: auto"></div><p id="sNote" class="nd-small" style="margin: 0; font-size: 14px"></p></div>
+<div id="sTot" class="nd-row" style="gap: 10px"></div><div id="sTable" style="overflow-x: auto"></div><div class="nd-row" style="align-items: center"><button id="sShow" type="button" class="nd-btn alt" aria-expanded="false">Show subscribers</button><input id="sFind" class="nd-in" style="max-width: 260px" placeholder="Search name, email, place or code" aria-label="Search subscribers" hidden></div>
+<div id="sPeople" hidden style="overflow-x: auto"></div><p id="sNote" class="nd-small" style="margin: 0; font-size: 14px"></p></div>
 <div id="aAi" class="nd-card" role="status" style="display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 24px">AI status</h2><p id="aAiText" style="margin: 0; font-weight: 800">Checking...</p><p id="aAiMore" class="nd-small" style="margin: 0; font-size: 15px"></p><div class="nd-row"><button id="aAiCheck" type="button" class="nd-btn alt">Check again</button><button id="aAiClear" type="button" class="nd-btn alt" hidden>Clear the alert</button><button id="aMailTest" type="button" class="nd-btn alt">Send a test email</button></div><p id="aMailMsg" class="nd-small" role="status" style="margin: 0; font-size: 15px"></p></div>
 <p class="nd-small" style="font-size: 16px">Play each game before approving it. Check it's fun, works, has nothing unsuitable for young kids, no real names or personal details, and no famous characters or brands.</p>
 <h2 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 28px">Waiting for review</h2><div id="aPend" style="display: flex; flex-direction: column; gap: 16px"></div>
@@ -169,6 +170,26 @@ async function sLoad(){const b=$('sRef');b.disabled=true;$('sNote').textContent=
     d.rows.forEach(r=>{const tr=document.createElement('tr');[r.prod,r.plan,r.per,r.active,r.trialing,r.past_due,r.ending].forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;td.style.cssText='text-align:'+(i>2?'right':'left')+';padding:6px 8px;border-bottom:1px solid #eee6f5';tr.appendChild(td)});T.appendChild(tr)});tb.appendChild(T)}
   $('sNote').textContent=(d.error?d.error+' ':'')+'Live from Stripe at '+new Date(d.at).toLocaleTimeString()+'. Monthly income counts paying plans only (yearly divided by 12), before discounts and tax. Free codes from this page and school codes are not Stripe subscriptions, so they are not counted here.'+(d.capped?' Only the first 2,000 subscriptions were counted.':'')}
 $('sRef').onclick=sLoad;
+let sPeople=null;const ST={active:'Paying',trialing:'Free trial',past_due:'Payment problem'};
+function sDraw(){const q=$('sFind').value.trim().toLowerCase(),box=$('sPeople');box.textContent='';
+  const list=(sPeople||[]).filter(p=>!q||[p.name,p.email,p.place,p.code,p.plan].join(' ').toLowerCase().includes(q));
+  if(!list.length){box.textContent=sPeople&&sPeople.length?'No one matches.':'No subscribers yet.';return}
+  const T=document.createElement('table');T.style.cssText='border-collapse:collapse;width:100%;font-size:15px';const tr=document.createElement('tr');
+  ['Person','Where','Plan','Status','Since','Code',''].forEach(h=>{const th=document.createElement('th');th.textContent=h;th.style.cssText='text-align:left;padding:6px 8px;border-bottom:2px solid #d9cfe6;white-space:nowrap';tr.appendChild(th)});T.appendChild(tr);
+  const d=t=>new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+  list.forEach(p=>{const tr=document.createElement('tr');const cell=(x,ws)=>{const td=document.createElement('td');td.style.cssText='padding:6px 8px;border-bottom:1px solid #eee6f5;vertical-align:top'+(ws?';white-space:nowrap':'');if(typeof x==='string')td.textContent=x;else td.appendChild(x);tr.appendChild(td);return td};
+    const who=document.createElement('div');const n=document.createElement('strong');n.textContent=p.name||'(no name)';const e=document.createElement('div');e.className='nd-small';e.style.fontSize='14px';e.textContent=p.email||'';who.append(n,e);cell(who);
+    cell(p.place||'Not given');cell(p.prod+' '+(p.plan===p.prod?'':p.plan+' ')+'('+p.per+')');
+    cell((ST[p.status]||p.status)+(p.trialEnd?' until '+d(p.trialEnd):'')+(p.ending?', cancelling':''),true);cell(d(p.since),true);cell(p.code||'',true);
+    const a=document.createElement('a');a.href='https://dashboard.stripe.com/subscriptions/'+encodeURIComponent(p.sub);a.target='_blank';a.rel='noopener';a.textContent='Open in Stripe';cell(a,true);T.appendChild(tr)});
+  box.appendChild(T)}
+$('sShow').onclick=async()=>{const b=$('sShow'),open=b.getAttribute('aria-expanded')==='true';
+  if(open){b.setAttribute('aria-expanded','false');b.textContent='Show subscribers';$('sPeople').hidden=true;$('sFind').hidden=true;sPeople=null;$('sPeople').textContent='';return}
+  b.disabled=true;b.textContent='Loading...';const r=await call('subs',{details:true});b.disabled=false;
+  if(!r.people){b.textContent='Show subscribers';$('sNote').textContent=r.error||'Stripe did not answer.';return}
+  sPeople=r.people;b.setAttribute('aria-expanded','true');b.textContent='Hide subscribers';$('sPeople').hidden=false;$('sFind').hidden=false;sDraw()};
+$('sFind').oninput=sDraw;
+
 // ---- DoughPhonics sounds
 let phD=null,phCur=null,phTakes=[],phAC=null;const phAC0=()=>phAC||(phAC=new (window.AudioContext||window.webkitAudioContext)());
 async function phLoad(d){d=d||await call('ph-list');if(d.error)return;phD=d;$('phKey').textContent=d.keySet?'':'Add your ElevenLabs key in Cloudflare (a secret called ELEVENLABS_API_KEY) to make takes. Uploading recordings works without it.';
