@@ -26,6 +26,7 @@
   ],
   // NeuroDough Stripe prices (not secret), LIVE account. Sandbox ones: price_1UkqfUHCVI59PBLDFUBX3yYL / price_1UkqfVHCVI59PBLDxGTGWmD6
   "vars": {
+    "TRIAL_DAYS": "7",
     "STRIPE_PRICE_MONTHLY": "price_1UkrQrQXcyNN9A3fVeVDZNLV",
     "STRIPE_PRICE_YEARLY": "price_1UkrQsQXcyNN9A3fV93CSWnT",
     "STRIPE_PRICE_PLUS_MONTHLY": "price_1UksN6QXcyNN9A3fYOVHLngt",

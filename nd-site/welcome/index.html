@@ -49,10 +49,10 @@ a:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{
 <script>(function(){
 var id=new URLSearchParams(location.search).get('session_id')||'',n=0;
 var msg=document.getElementById('wMsg');
-function done(c){document.getElementById('wCode').textContent=c;document.getElementById('wBox').hidden=false;msg.textContent='Thank you! Your subscription is set up.';try{localStorage.setItem('nd-code',c.replace(/[^A-Z0-9]/g,''))}catch(e){}
+function done(c,d){d=d||{};document.getElementById('wCode').textContent=c;document.getElementById('wBox').hidden=false;var day=d.trialEnd?new Date(d.trialEnd).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}):'';msg.textContent=d.trialRefused?'Thank you! This '+({card:'card',email:'email address',device:'device'}[d.trialRefused]||'account')+' has already had a free trial, so your plan starts today.':d.trial?'Your 7-day free trial has started! You won’t be charged until '+(day||'it ends')+'. Cancel any time before then from your NeuroDough page.':'Thank you! Your subscription is set up.';try{localStorage.setItem('nd-code',c.replace(/[^A-Z0-9]/g,''))}catch(e){}
   document.getElementById('wCopy').onclick=function(){var b=this;(navigator.clipboard?navigator.clipboard.writeText(c):Promise.reject()).then(function(){b.textContent='Copied!'},function(){b.textContent='Select the code above to copy it'})}}
 function ask(){fetch('/api/nd/session',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:id})}).then(function(r){return r.json()}).then(function(d){
-  if(d.code)return done(d.code);
+  if(d.code)return done(d.code,d);
   if(d.error){msg.textContent=d.error+' If you paid, email hello@gamedough.ca and we will send your code.';return}
   if(++n<15){setTimeout(ask,2000)}else msg.textContent='Your payment is still being confirmed. Refresh this page in a minute. If it still does not show, email hello@gamedough.ca.'
 }).catch(function(){if(++n<15)setTimeout(ask,2000)})}

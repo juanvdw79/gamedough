@@ -14,7 +14,7 @@ export { GameHub };
 const MODEL = 'claude-sonnet-5-5';
 const API = 'https://api.anthropic.com/v1/messages';
 // NeuroDough plans: new games a month. Every game (in the plan, bought or swapped) comes with 3 changes and 10 helper messages.
-const PLAN_GAMES = { standard: 1, plus: 3, family: 6, max: 10 };
+const PLAN_GAMES = { trial: 1, standard: 1, plus: 3, family: 6, max: 10 }; // trial: a 7-day free trial on a monthly plan
 const PER_GAME = { tweaks: 3, msgs: 10 };
 const tierOk = t => (PLAN_GAMES[t] ? t : 'standard');
 const LIM = f => { const g = PLAN_GAMES[f.tier] || 1; return { builds: g, tweaks: PER_GAME.tweaks * g, msgs: PER_GAME.msgs * g }; };
@@ -36,7 +36,7 @@ async function loadFam(env, code) {
   const raw = await env.ND.get('fam:' + code);
   const f = raw ? JSON.parse(raw) : { v: 1, created: Date.now(), consented: false, messages: [], plan: null, planOk: false, games: [], usage: {} };
   const m = monthKey();
-  if (f.usage.m !== m) f.usage = { m, builds: 0, tweaks: 0, msgs: 0, traded: 0 };
+  if (f.usage.m !== m && f.tier !== 'trial') f.usage = { m, builds: 0, tweaks: 0, msgs: 0, traded: 0 };
   if (!f.usage.traded) f.usage.traded = 0;
   return f;
 }
@@ -50,7 +50,7 @@ function state(f) {
     kids: (f.kids || []).map(k => ({ id: k.id, label: k.label, emoji: k.emoji || KID_PICS[0], p: k.p })), auto: autoView(f), breaks: breaksOf(f), planGames: LIM(f).builds,
     chatBuilt: !!f.chatBuilt,
     left: { builds: Math.max(0, buildCap(f) - f.usage.builds) + cred(f).games, tweaks: Math.max(0, LIM(f).tweaks - f.usage.tweaks) + cred(f).tweaks, msgs: msgsLeft(f) },
-    tier: f.tier || 'standard', credits: cred(f), billing: !!f.billing, topups: { game: 399, changes: 299 },
+    tier: f.tier || 'standard', trial: f.tier === 'trial' ? { ends: f.trialEnds || null, plan: f.trialPlan || 'standard' } : null, credits: cred(f), billing: !!f.billing, topups: { game: 399, changes: 299 },
     canTrade: canTrade(f), tradeWhy: tradeWhy(f), trade: TRADE.tweaks,
     busy: !!(f.busy && Date.now() - f.busy < JOB_MAX), job: f.busy && Date.now() - f.busy < JOB_MAX && f.job ? f.job : null,
   };
@@ -58,7 +58,7 @@ function state(f) {
 const buildCap = f => LIM(f).builds + (f.usage.extra || 0);
 const tweaksLeft = f => Math.max(0, LIM(f).tweaks - f.usage.tweaks) + cred(f).tweaks;
 const tradeWhy = f => f.usage.traded >= TRADE.games ? 'used' : tweaksLeft(f) < TRADE.tweaks ? 'changes' : null;
-const canTrade = f => f.usage.builds >= buildCap(f) && !cred(f).games && !tradeWhy(f);
+const canTrade = f => f.tier !== 'trial' && f.usage.builds >= buildCap(f) && !cred(f).games && !tradeWhy(f);
 // A family planning another game: the helper first learns if it's for the same child or someone new.
 const RETURN_Q = 'Welcome back! Is this new game for the same child as before, or for someone new?';
 function returningNote(f) {
@@ -392,7 +392,7 @@ async function autoPlan(env, job) {
 async function famTier(env, code) {
   if (codes(env).includes(code)) return 'standard';
   const sub = await subOf(env, code);
-  if (sub) return sub.product !== 'gd' && SUB_OK.includes(sub.status) ? tierOk(sub.tier) : null;
+  if (sub) return sub.product !== 'gd' && SUB_OK.includes(sub.status) ? (inTrial(sub) ? 'trial' : tierOk(sub.tier)) : null;
   const org = await orgOf(env, code);
   return org && org.expires > Date.now() ? tierOk(org.tier) : null;
 }
@@ -615,8 +615,12 @@ async function api(path, req, env, ctx) {
   if (await env.ND.get('blocked:' + code)) return json({ error: 'This code has been paused. Please email hello@gamedough.ca.' }, 403);
   let devs = { n: 0 };
   if (!pilot) { devs = await deviceCheck(env, code, body, req); if (!devs.ok) return devs.res; }
-  const tier = sub ? tierOk(sub.tier) : org ? tierOk(org.tier) : 'standard';
-  if (f.tier !== tier || f.billing !== !!sub) { f.tier = tier; f.billing = !!sub; await saveFam(env, code, f); }
+  const tier = sub ? (inTrial(sub) ? 'trial' : tierOk(sub.tier)) : org ? tierOk(org.tier) : 'standard';
+  const tEnds = sub && inTrial(sub) ? sub.trialEnd || null : null;
+  if (f.tier !== tier || f.billing !== !!sub || (f.trialEnds || null) !== tEnds) {
+    if (f.tier === 'trial' && tier !== 'trial') f.usage.m = ''; // the plan has started and is paid: a fresh month's allowance from today
+    f.tier = tier; f.billing = !!sub; f.trialEnds = tEnds; f.trialPlan = sub ? tierOk(sub.tier) : null; await saveFam(env, code, f);
+  }
 
   if (path === 'start') {
     if (!f.consented) { if (body.consent !== true) return json({ error: 'Please tick the consent box to continue.' }, 400); f.consented = true; f.consentedAt = Date.now(); await saveFam(env, code, f); }
@@ -713,6 +717,7 @@ async function api(path, req, env, ctx) {
     if (rec) { const mine = rec.d[devs.dev]; rec.d = mine ? { [devs.dev]: mine } : {}; await env.ND.put('dev:' + code, JSON.stringify(rec), { expirationTtl: 400 * 86400 }); }
     return json(Object.assign(state(f), { devices: 1, maxDevices: MAX_DEVICES }));
   }
+  if (path === 'trade' && f.tier === 'trial') return json({ error: 'Swaps open when your trial ends and your plan starts.' }, 400);
   if (path === 'trade') { // swap changes for one more new game this month
     if (!canTrade(f)) return json({ error: "A swap isn't available right now." }, 400);
     const fromMonth = Math.min(TRADE.tweaks, Math.max(0, LIM(f).tweaks - f.usage.tweaks)); // this month's changes first, then top-ups
@@ -1398,6 +1403,35 @@ async function galleryList(env) {
 // A paid checkout creates an access code. The code works while the subscription is active.
 // KV: sub:<code> = { customer, subscription, status, plan }, sess:<checkout id> = code, subid:<subscription id> = code
 const SUB_OK = ['active', 'trialing', 'past_due'];
+// Free trial: monthly NeuroDough plans start with TRIAL_DAYS free days (0 turns it off), with trial limits (1 game,
+// 3 changes, 10 messages, no top-ups) until the first real payment. One trial per card, email and device:
+// a repeat is found after checkout, and its trial is ended at once, so the plan is charged that day.
+// KV trial:fp:<card fingerprint>, trial:em:<email hash>, trial:dev:<device id> = the code that had the trial.
+const trialDays = env => { const n = parseInt(env.TRIAL_DAYS === undefined ? '7' : env.TRIAL_DAYS, 10); return n > 0 && n <= 30 ? n : 0; };
+const inTrial = sub => !!sub && sub.product !== 'gd' && (sub.status === 'trialing' || (!!sub.trial && !sub.paidOnce));
+function emailKey(e) {
+  let [u, d] = String(e || '').trim().toLowerCase().split('@'); if (!u || !d) return '';
+  u = u.split('+')[0]; if (d === 'googlemail.com') d = 'gmail.com'; if (d === 'gmail.com') u = u.replace(/\./g, '');
+  return u + '@' + d;
+}
+const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 40);
+async function trialCheck(env, code, se, subId) {
+  const sub = await stripe(env, 'GET', 'subscriptions/' + subId + '?expand[]=default_payment_method');
+  if (!sub || sub.status !== 'trialing') return null;
+  let pm = sub.default_payment_method;
+  if (!pm && se.setup_intent) { const si = await stripe(env, 'GET', 'setup_intents/' + (typeof se.setup_intent === 'string' ? se.setup_intent : se.setup_intent.id) + '?expand[]=payment_method'); pm = si && si.payment_method; }
+  const fp = pm && pm.card && pm.card.fingerprint;
+  const em = emailKey(se.customer_details && se.customer_details.email);
+  const dev = /^[A-Za-z0-9-]{16,64}$/.test(String((se.metadata && se.metadata.dev) || '')) ? se.metadata.dev : '';
+  const keys = [fp && ['card', 'trial:fp:' + fp], em && ['email', 'trial:em:' + await sha('nd-trial|' + em)], dev && ['device', 'trial:dev:' + dev]].filter(Boolean);
+  let why = null;
+  for (const [what, k] of keys) { const had = await env.ND.get(k); if (had && had !== code) { why = what; break; } }
+  for (const [, k] of keys) await env.ND.put(k, code, { expirationTtl: 3 * 365 * 86400 });
+  if (!why) return { ok: true };
+  const r = await stripe(env, 'POST', 'subscriptions/' + subId, { trial_end: 'now', proration_behavior: 'none' });
+  console.log(JSON.stringify({ stripe: 'repeat_trial', by: why, ended: !!r }));
+  return { ok: false, why, ended: !!r };
+}
 const subOf = async (env, code) => { const r = await env.ND.get('sub:' + code); return r ? JSON.parse(r) : null; };
 async function codeFrom(env, sessionId, n) {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.STRIPE_WEBHOOK_SECRET || env.STRIPE_SECRET_KEY || 'nd'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -1456,6 +1490,12 @@ async function codeForSession(env, se) {
   await env.ND.put('sess:' + se.id, code, { expirationTtl: 60 * 60 * 24 * 90 });
   if (subId) await env.ND.put('subid:' + subId, code);
   if (cust) await env.ND.put('cust:' + cust, code);
+  if (subId && product === 'nd' && se.metadata && se.metadata.trial === '1') {
+    const t = await trialCheck(env, code, se, subId), s0 = await subOf(env, code);
+    s0.trial = true;
+    if (t && !t.ok) { s0.trialRefused = t.why; if (!t.ended) (s0.flags = s0.flags || []).push({ type: 'repeat trial (by ' + t.why + ') could not be ended: check the Stripe key can write subscriptions', at: Date.now() }); }
+    await env.ND.put('sub:' + code, JSON.stringify(s0));
+  }
   if (subId) await syncSub(env, subId); // take the real status from Stripe
   console.log(JSON.stringify({ stripe: 'new_code', plan: se.metadata && se.metadata.plan }));
   return code;
@@ -1482,6 +1522,8 @@ async function syncSub(env, subId) {
   const s = await subOf(env, code);
   if (!s) return;
   s.status = sub.status; s.cancelAt = sub.cancel_at || null; s.updated = Date.now();
+  s.trialEnd = sub.status === 'trialing' && sub.trial_end ? sub.trial_end * 1000 : null;
+  if (sub.status === 'active') s.paidOnce = true; // the first real payment went through
   const priceId = sub.items && sub.items.data && sub.items.data[0] && sub.items.data[0].price && sub.items.data[0].price.id;
   const inP = (...ids) => !!priceId && ids.includes(priceId);
   s.tier = inP(env.STRIPE_PRICE_MAX_MONTHLY, env.STRIPE_PRICE_MAX_YEARLY) ? 'max' : inP(env.STRIPE_PRICE_FAMILY_MONTHLY, env.STRIPE_PRICE_FAMILY_YEARLY) ? 'family'
@@ -1537,6 +1579,11 @@ async function billing(path, req, env, origin, gdOrigin) {
       allow_promotion_codes: 'true', 'automatic_tax[enabled]': 'true', integration_identifier: 'hosted_web_0001',
       'metadata[plan]': plan, 'metadata[product]': isGd ? 'gd' : 'nd', 'subscription_data[metadata][product]': isGd ? 'gamedough' : 'neurodough', 'subscription_data[metadata][plan]': plan,
     };
+    const days = !isGd && plan.endsWith('monthly') ? trialDays(env) : 0;
+    if (days) {
+      Object.assign(params, { 'subscription_data[trial_period_days]': String(days), payment_method_collection: 'always', 'metadata[trial]': '1' });
+      const dev = String(body.device || ''); if (/^[A-Za-z0-9-]{16,64}$/.test(dev)) params['metadata[dev]'] = dev;
+    }
     // One checkout per button press: a retried request gets the same session back.
     const rid = /^[A-Za-z0-9-]{16,64}$/.test(String(body.rid || '')) ? body.rid : null;
     const se = await stripe(env, 'POST', 'checkout/sessions', params, rid ? 'nd-checkout-' + plan + '-' + rid : undefined);
@@ -1549,7 +1596,7 @@ async function billing(path, req, env, origin, gdOrigin) {
     if (!code && env.STRIPE_SECRET_KEY) { const se = await stripe(env, 'GET', 'checkout/sessions/' + id); if (se && se.id === id) code = await codeForSession(env, se); }
     if (!code) return json({ pending: true });
     const s2 = await subOf(env, code);
-    return json({ code: showCode(code), product: (s2 && s2.product) || 'nd' });
+    return json({ code: showCode(code), product: (s2 && s2.product) || 'nd', trial: !!(s2 && s2.status === 'trialing'), trialEnd: (s2 && s2.trialEnd) || null, trialRefused: (s2 && s2.trialRefused) || null });
   }
   if (path === 'topup') {
     const item = body.item === 'game' ? 'game' : body.item === 'changes' ? 'changes' : null, isGd = gd(body);
@@ -1562,6 +1609,7 @@ async function billing(path, req, env, origin, gdOrigin) {
     const org = !isGd && !pilot && !sub ? await orgOf(env, code) : null;
     if (!pilot && !(sameBrand && SUB_OK.includes(sub.status)) && !(org && org.expires > Date.now())) return json({ error: "That access code didn't work." }, 403);
     if (!(await env.ND.get((isGd ? 'bfam:' : 'fam:') + code))) return json({ error: 'Start with your code first.' }, 400);
+    if (!isGd && inTrial(sub)) return json({ error: 'Top-ups open when your free trial ends and your plan starts.' }, 400);
     const back = isGd ? gdOrigin + '/build/' : origin + '/';
     const params = {
       mode: 'payment', 'line_items[0][price]': price, 'line_items[0][quantity]': '1',
