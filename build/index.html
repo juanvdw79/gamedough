@@ -74,7 +74,7 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 <div class="nd-wrap" style="padding-top: 48px; padding-bottom: 44px; display: flex; flex-direction: column; gap: 14px">
 <span style="align-self: flex-start; font-weight: 800; font-size: 14px; background: #FFFFFF; border: 2px solid #F6C9B8; border-radius: 999px; padding: 6px 14px; color: #B2452A">Set up by a grown-up</span>
 <h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 56px; line-height: 1.02">Game builder</h1>
-<p style="margin: 0; font-size: 19px; line-height: 1.5; max-width: 38em">Describe a game, then squish and shape it until it's just right. Each month you can make 1 new game and ask for 5 changes. Send your favourites to the <a href="/gallery/" style="font-weight: 800">gallery</a> for everyone to play.</p>
+<p style="margin: 0; font-size: 19px; line-height: 1.5; max-width: 38em">Describe a game, then squish and shape it until it's just right. Each month you can make 1 new game and ask for 3 changes. Send your favourites to the <a href="/gallery/" style="font-weight: 800">gallery</a> for everyone to play.</p>
 </div>
 </section>
 
@@ -89,7 +89,7 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 <h3 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 24px">Game Builder</h3>
 <p style="margin: 0"><span class="gd-price" data-m="C$7.50" data-y="C$75" style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 44px">C$7.50</span> <span class="nd-small gd-unit" style="font-size: 16px">a month</span></p>
 <p class="nd-small gd-note" data-m="Cancel any time." data-y="Works out to C$6.25 a month." style="font-size: 15px">Cancel any time.</p>
-<ul style="margin: 0; padding-left: 22px; line-height: 1.7"><li>1 new game a month, made from your child's idea</li><li>5 changes to shape it (or swap 2 for another game)</li><li>Share favourites to the gallery, after a check by us</li></ul>
+<ul style="margin: 0; padding-left: 22px; line-height: 1.7"><li>1 new game a month, made from your child's idea</li><li>3 changes to shape it (or swap 2 for another game)</li><li>Share favourites to the gallery, after a check by us</li></ul>
 <button type="button" class="nd-btn" data-gdplan="standard" style="align-self: flex-start; margin-top: auto">Choose Game Builder</button>
 </div>
 <div class="nd-card" style="display: flex; flex-direction: column; gap: 8px; border-color: #FF7A59; background: #FFF6F1; position: relative">
@@ -97,12 +97,12 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 <h3 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 24px">Game Builder Plus</h3>
 <p style="margin: 0"><span class="gd-price" data-m="C$12.50" data-y="C$125" style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 44px">C$12.50</span> <span class="nd-small gd-unit" style="font-size: 16px">a month</span></p>
 <p class="nd-small gd-note" data-m="Cancel any time." data-y="Works out to about C$10.42 a month." style="font-size: 15px">Cancel any time.</p>
-<ul style="margin: 0; padding-left: 22px; line-height: 1.7"><li>3 new games every month</li><li>15 changes to shape them</li><li>Great for brothers and sisters sharing</li></ul>
+<ul style="margin: 0; padding-left: 22px; line-height: 1.7"><li>3 new games every month</li><li>9 changes to shape them</li><li>Great for brothers and sisters sharing</li></ul>
 <button type="button" class="nd-btn warm" data-gdplan="plus" style="align-self: flex-start; margin-top: auto">Choose Plus</button>
 </div>
 </div>
 <div class="nd-card" style="max-width: 900px; background: #FFFDF8">
-<p style="margin: 0; line-height: 1.6">Need a little more some month? Top up any time: <strong>an extra game (with 2 changes) for C$3.99</strong>, or <strong>5 more changes for C$2.99</strong>. Top-ups never expire. All the games on GameDough stay free to play.</p>
+<p style="margin: 0; line-height: 1.6">Need a little more some month? Top up any time: <strong>an extra game (with 2 changes) for C$3.99</strong>, or <strong>3 more changes for C$1.99</strong>. Top-ups never expire. All the games on GameDough stay free to play.</p>
 <p class="nd-small" style="margin-top: 12px; font-size: 15px">Prices in Canadian dollars. A grown-up pays securely with Stripe; we never see the card number. You get your access code straight away, and can switch plans or cancel any time from this page. One code works on up to 4 devices.</p>
 <p id="gdPayErr" class="nd-err" role="alert" style="margin-top: 8px"></p>
 </div>
@@ -219,7 +219,7 @@ function render(){
     const sb=document.createElement('button');sb.className='nd-btn';sb.type='submit';sb.textContent='Change it';sb.disabled=busy||st.left.tweaks<=0;
     if(st.left.tweaks<=0)setTimeout(()=>{const o=document.createElement('div');o.className='nd-row';o.style.cssText='background:#FFF6D6;border:2px solid #F4D57A;border-radius:16px;padding:12px 16px';
       const t=document.createElement('span');t.style.cssText='flex:1 1 240px;font-weight:700';t.textContent="You've used this month's changes. A grown-up can get more:";
-      const bb=document.createElement('button');bb.type='button';bb.className='nd-btn';bb.textContent='Buy 5 changes \u2013 C$2.99';bb.onclick=()=>buy('changes',bb);o.append(t,bb);
+      const bb=document.createElement('button');bb.type='button';bb.className='nd-btn';bb.textContent='Buy 3 changes \u2013 C$1.99';bb.onclick=()=>buy('changes',bb);o.append(t,bb);
       if(st.tier!=='plus'){const ub=document.createElement('button');ub.type='button';ub.className='nd-btn alt';ub.textContent='Get Plus: 15 a month';ub.onclick=()=>upgrade();o.appendChild(ub)}
       c.appendChild(o)},0);
     fm.append(lab,sb);fm.onsubmit=e=>{e.preventDefault();const v=ta.value.trim();if(v)make('tweak',{gid:g.gid,text:v})};

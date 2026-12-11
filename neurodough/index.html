@@ -140,7 +140,7 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 </div>
 <div class="nd-card" style="max-width: 1100px; background: #FFFDF8">
 <h3 style="margin: 0 0 8px; font-family: Fredoka, sans-serif; font-size: 20px">Need a little more some month?</h3>
-<p style="margin: 0; line-height: 1.6">Top up any time from your NeuroDough page: <strong>an extra game (with 2 changes and 10 helper messages) for C$3.99</strong>, or <strong>5 more changes for C$2.99</strong>. Top-ups never expire. Every plan includes all the free calm games, and your games stay yours to play.</p>
+<p style="margin: 0; line-height: 1.6">Top up any time from your NeuroDough page: <strong>an extra game (with 2 changes and 10 helper messages) for C$3.99</strong>, or <strong>3 more changes for C$1.99</strong>. Top-ups never expire. Every plan includes all the free calm games, and your games stay yours to play.</p>
 <p style="margin: 12px 0 0; line-height: 1.6">Buying for a school, clinic or group? <a href="#bulk" style="font-weight: 800">Ask about codes for several families</a>.</p>
 <p class="nd-small" style="margin-top: 12px; font-size: 15px">Prices in Canadian dollars. Payment is handled securely by Stripe; we never see your card number. After paying you get your access code straight away. Switch plans, manage or cancel any time from your NeuroDough page.</p>
 <p id="ndPayErr" class="nd-err" role="alert" style="margin-top: 8px"></p>
@@ -466,7 +466,7 @@ function gameCard(g,showInfo){
     c.appendChild(fm);
     if(st.left.tweaks<=0){const o=document.createElement('div');o.className='nd-row';o.style.cssText='background:#FFF6D6;border:2px solid #F4D57A;border-radius:16px;padding:12px 16px';
       const t=document.createElement('span');t.style.cssText='flex:1 1 260px;font-weight:700';t.textContent="You've used this month's changes.";
-      const bb=document.createElement('button');bb.type='button';bb.className='nd-btn';bb.textContent='Buy 5 changes \u2013 C$2.99';bb.onclick=()=>buy('changes',bb);o.append(t,bb);
+      const bb=document.createElement('button');bb.type='button';bb.className='nd-btn';bb.textContent='Buy 3 changes \u2013 C$1.99';bb.onclick=()=>buy('changes',bb);o.append(t,bb);
       if(st.tier!=='max'){const ub=document.createElement('button');ub.type='button';ub.className='nd-btn alt';ub.textContent='See bigger plans';ub.onclick=()=>upgrade();o.appendChild(ub)}
       c.appendChild(o)}
     return c}

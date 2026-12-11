@@ -35,14 +35,14 @@
     "STRIPE_PRICE_MAX_MONTHLY": "price_1UlGSaQXcyNN9A3fdc2yGlKm",
     "STRIPE_PRICE_MAX_YEARLY": "price_1UlGSbQXcyNN9A3fXLwCND5m",
     "STRIPE_PRICE_EXTRA_GAME": "price_1UksN8QXcyNN9A3fErUAsQi6",
-    "STRIPE_PRICE_CHANGE_PACK": "price_1UksN8QXcyNN9A3flHxNWJ5k",
+    "STRIPE_PRICE_CHANGE_PACK": "price_1UlXG1QXcyNN9A3fOMxAhpUh",
     // GameDough Builder (live)
     "GD_PRICE_MONTHLY": "price_1UkuCVQXcyNN9A3fUS5E2qTY",
     "GD_PRICE_YEARLY": "price_1UkuCWQXcyNN9A3fRR0dybdm",
     "GD_PRICE_PLUS_MONTHLY": "price_1UkuCWQXcyNN9A3fBvBbYDTj",
     "GD_PRICE_PLUS_YEARLY": "price_1UkuCXQXcyNN9A3fPvIWBsLQ",
     "GD_PRICE_EXTRA_GAME": "price_1UkuCYQXcyNN9A3fppyiEsIj",
-    "GD_PRICE_CHANGE_PACK": "price_1UkuCYQXcyNN9A3frpFASWga",
+    "GD_PRICE_CHANGE_PACK": "price_1UlXG1QXcyNN9A3fhyvuphWQ",
     "STRIPE_PORTAL_GD": "bpc_1UkuCiQXcyNN9A3f9NyAQ8MV"
   },
   // Secrets are set in the Cloudflare dashboard, never here: ANTHROPIC_API_KEY, ND_CODES, BUILD_CODES, ADMIN_KEY,

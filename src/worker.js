@@ -16,7 +16,7 @@ const PLAN_GAMES = { standard: 1, plus: 3, family: 6, max: 10 };
 const PER_GAME = { tweaks: 3, msgs: 10 };
 const tierOk = t => (PLAN_GAMES[t] ? t : 'standard');
 const LIM = f => { const g = PLAN_GAMES[f.tier] || 1; return { builds: g, tweaks: PER_GAME.tweaks * g, msgs: PER_GAME.msgs * g }; };
-const TOPUP = { game: { games: 1, tweaks: 2, msgs: 10 }, changes: { games: 0, tweaks: 5, msgs: 0 } }; // credits, kept until used
+const TOPUP = { game: { games: 1, tweaks: 2, msgs: 10 }, changes: { games: 0, tweaks: 3, msgs: 0 } }; // credits, kept until used
 const msgCap = f => LIM(f).msgs + PER_GAME.msgs * (f.usage.extra || 0); // a swapped game brings its messages
 const msgsLeft = f => Math.max(0, msgCap(f) - f.usage.msgs) + (cred(f).msgs || 0);
 const cred = f => (f.credits = f.credits || { games: 0, tweaks: 0 });
@@ -743,8 +743,8 @@ async function play(gid, env) {
 // ---------------------------------------------------------------------------
 // GameDough game builder (kids, access-code pilot) and public gallery.
 // Secrets: BUILD_CODES (comma-separated access codes), ADMIN_KEY (review page).
-const B_LIMITS = { builds: 1, tweaks: 5 }; // per code, per calendar month (same as NeuroDough)
-const B_PLUS = { builds: 3, tweaks: 15 }; // GameDough Builder Plus
+const B_LIMITS = { builds: 1, tweaks: 3 }; // per code, per calendar month: 3 changes per game, as on NeuroDough
+const B_PLUS = { builds: 3, tweaks: 9 }; // GameDough Builder Plus
 const bLIM = f => (f.tier === 'plus' ? B_PLUS : B_LIMITS);
 const bCap = f => bLIM(f).builds + (f.usage.extra || 0);
 const bTweaksLeft = f => Math.max(0, bLIM(f).tweaks - f.usage.tweaks) + cred(f).tweaks;
