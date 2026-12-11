@@ -1,3 +1,4 @@
+import { SONGS, MOVES, timeline, songMs, compositionPlan } from './movement.js';
 // GameDough Worker: serves the static site, plus the NeuroDough API.
 // Secrets (set in Cloudflare, never in this repository):
 //   ANTHROPIC_API_KEY  the Claude API key
@@ -509,6 +510,11 @@ export class BuildJob {
     const job = await this.state.storage.get('job');
     if (!job) return;
     await this.state.storage.delete('job'); // never run the same build twice
+    if (job.music) {
+      let out; try { out = await mbRun(this.env, job.song); } catch (e) { out = { error: 'Something went wrong making the song. Try again.' }; }
+      await this.state.storage.put('st', { id: job.id, kind: 'music', at: Date.now(), state: out.ok ? 'done' : 'error', error: out.error || '' });
+      return;
+    }
     let st = (await this.state.storage.get('st')) || { id: job.id, kind: job.path, at: Date.now() }, put = 0;
     const emit = async (o, now) => {
       Object.assign(st, o);
@@ -1024,6 +1030,70 @@ async function watch(env, code, reason) {
   l.sort((a, b) => b.at - a.at); await listPut(env, 'sharing:list', l.slice(0, 300));
 }
 
+// ---------- Movement Break ----------
+async function mbSongs(env) {
+  const live = env.ND ? JSON.parse((await env.ND.get('mb:live')) || '{}') : {};
+  const songs = SONGS.filter(x => live[x.id]).map(x => ({ id: x.id, title: x.title, emoji: x.emoji, topic: x.topic, bpm: x.bpm, ms: songMs(x), audio: '/mb/audio/' + x.id + '/' + live[x.id] + '.mp3', timeline: timeline(x) }));
+  return new Response(JSON.stringify({ songs, moves: MOVES }), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=60' } });
+}
+// Plays a song's audio, with byte ranges (iPhones and iPads need them for audio).
+async function mbAudio(p, req, env) {
+  const m = p.match(/^\/mb\/audio\/([a-z]+)\/([a-z0-9]+)\.mp3$/);
+  if (!m || !env.ND) return new Response('Not found', { status: 404 });
+  const buf = await env.ND.get('mb:audio:' + m[1] + ':' + m[2], 'arrayBuffer');
+  if (!buf) return new Response('Not found', { status: 404 });
+  const size = buf.byteLength, head = { 'content-type': 'audio/mpeg', 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=31536000, immutable' };
+  const r = (req.headers.get('range') || '').match(/^bytes=(\d*)-(\d*)$/);
+  if (r && (r[1] || r[2])) {
+    let a = r[1] ? parseInt(r[1], 10) : size - parseInt(r[2], 10), b = r[1] && r[2] ? Math.min(parseInt(r[2], 10), size - 1) : size - 1;
+    if (a < 0) a = 0;
+    if (a >= size || a > b) return new Response(null, { status: 416, headers: { 'content-range': 'bytes */' + size } });
+    return new Response(buf.slice(a, b + 1), { status: 206, headers: { ...head, 'content-range': 'bytes ' + a + '-' + b + '/' + size, 'content-length': String(b - a + 1) } });
+  }
+  return new Response(buf, { headers: { ...head, 'content-length': String(size) } });
+}
+async function mbAdminList(env) {
+  const live = JSON.parse((await env.ND.get('mb:live')) || '{}'), drafts = JSON.parse((await env.ND.get('mb:drafts')) || '{}'), out = [];
+  for (const x of SONGS) {
+    out.push({ id: x.id, title: x.title, emoji: x.emoji, topic: x.topic, secs: Math.round(songMs(x) / 1000), live: live[x.id] ? '/mb/audio/' + x.id + '/' + live[x.id] + '.mp3' : null, draft: !!drafts[x.id], draftAt: drafts[x.id] || null,
+      lyrics: x.parts.filter(p => p.lines.length).map(p => '[' + p.name + ']\n' + p.lines.map(l => l[0] + '   (' + MOVES[l[1]][0] + ')').join('\n')).join('\n\n') });
+  }
+  return out;
+}
+// Starts making a song in the background (it can take a few minutes); the admin page checks on it.
+async function mbMake(env, id) {
+  const x = SONGS.find(s => s.id === id);
+  if (!x) return json({ error: 'Unknown song.' }, 400);
+  if (!env.ELEVENLABS_API_KEY) return json({ error: 'Add your ElevenLabs API key in Cloudflare first (a secret called ELEVENLABS_API_KEY).' }, 400);
+  if (!env.JOBS) return json({ error: 'The background builder is not switched on.' }, 503);
+  const st = await (await jobStub(env, 'mb', id).fetch('https://job/status')).json();
+  if (st.state === 'running' && Date.now() - st.at < JOB_MAX) return json({ job: st.id });
+  const job = { path: 'music', music: true, song: id };
+  await startJob(env, 'mb', id, job);
+  return json({ job: job.id });
+}
+async function mbRun(env, id) {
+  const x = SONGS.find(s => s.id === id);
+  let r;
+  try {
+    r = await fetch('https://api.elevenlabs.io/v1/music?output_format=mp3_44100_128', { method: 'POST', headers: { 'xi-api-key': env.ELEVENLABS_API_KEY, 'content-type': 'application/json' },
+      body: JSON.stringify({ model_id: 'music_v2_5', composition_plan: compositionPlan(x) }) });
+  } catch (e) { return { error: 'ElevenLabs could not be reached. Try again in a minute.' }; }
+  if (!r.ok) {
+    const t = (await r.text()).slice(0, 400);
+    console.log(JSON.stringify({ nd: 'mb_make', status: r.status, body: t.slice(0, 200) }));
+    const why = r.status === 401 ? 'The ElevenLabs API key was refused. Check the key, and that it has Music access.'
+      : r.status === 402 || /credit|quota/i.test(t) ? 'Your ElevenLabs plan is out of credits for music this month.'
+      : r.status === 429 ? 'ElevenLabs is busy. Try again in a minute.' : 'ElevenLabs said no (' + r.status + '): ' + t;
+    return { error: why };
+  }
+  const a = await r.arrayBuffer();
+  if (a.byteLength < 20000) return { error: 'ElevenLabs sent back something too small to be the song. Try again.' };
+  await env.ND.put('mb:draft:' + id, a);
+  const drafts = JSON.parse((await env.ND.get('mb:drafts')) || '{}'); drafts[id] = Date.now(); await env.ND.put('mb:drafts', JSON.stringify(drafts));
+  return { ok: true };
+}
+
 async function adminApi(path, req, env) {
   if (!env.ADMIN_KEY || !env.ND) return json({ error: 'The review page is not switched on yet.' }, 503);
   let body; try { body = await req.json(); } catch (e) { return json({ error: 'Bad request.' }, 400); }
@@ -1043,6 +1113,29 @@ async function adminApi(path, req, env) {
     const alert = JSON.parse((await env.ND.get('alert:ai')) || 'null');
     if (ok && alert && !alert.fixed) { alert.fixed = Date.now(); await env.ND.put('alert:ai', JSON.stringify(alert)); }
     return json({ ok, status, detail, alert });
+  }
+  if (path === 'mb-list') return json({ songs: await mbAdminList(env), keySet: !!env.ELEVENLABS_API_KEY });
+  if (path === 'mb-make') return mbMake(env, String(body.id || ''));
+  if (path === 'mb-status') { const r = await jobStatus(env, 'mb', String(body.id || ''), body.job); const st = await r.json(); return json(st.state === 'done' ? Object.assign(st, { songs: await mbAdminList(env) }) : st); }
+  if (path === 'mb-draft') {
+    const a = await env.ND.get('mb:draft:' + String(body.id || ''), 'arrayBuffer');
+    return a ? new Response(a, { headers: { 'content-type': 'audio/mpeg', 'cache-control': 'no-store' } }) : json({ error: 'No new version yet.' }, 404);
+  }
+  if (path === 'mb-use' || path === 'mb-off') {
+    const id = String(body.id || ''), live = JSON.parse((await env.ND.get('mb:live')) || '{}');
+    if (!SONGS.find(x => x.id === id)) return json({ error: 'Unknown song.' }, 400);
+    if (live[id]) await env.ND.delete('mb:audio:' + id + ':' + live[id]);
+    if (path === 'mb-use') {
+      const a = await env.ND.get('mb:draft:' + id, 'arrayBuffer');
+      if (!a) return json({ error: 'Make the music first.' }, 400);
+      const ver = Date.now().toString(36);
+      await env.ND.put('mb:audio:' + id + ':' + ver, a);
+      await env.ND.delete('mb:draft:' + id);
+      const drafts = JSON.parse((await env.ND.get('mb:drafts')) || '{}'); delete drafts[id]; await env.ND.put('mb:drafts', JSON.stringify(drafts));
+      live[id] = ver;
+    } else delete live[id];
+    await env.ND.put('mb:live', JSON.stringify(live));
+    return json({ songs: await mbAdminList(env) });
   }
   if (path === 'mail-test') {
     const r = await notify(env, 'Test email from your GameDough site', 'This is a test. Alerts for school and clinic requests and for AI problems will arrive like this.\n\nSent from https://gamedough.ca/admin/');
@@ -1322,11 +1415,12 @@ export default {
     }
     // neurodough.ca / .com: the NeuroDough site (its own pages under /nd-site/). The API and game player still work there.
     const ndHost = /(^|\.)neurodough\.(ca|com)$/.test(url.hostname);
-    if (ndHost && !p.startsWith('/api/') && !p.startsWith('/nd/play/') && !p.startsWith('/g/')) {
+    if (ndHost && !p.startsWith('/api/') && !p.startsWith('/nd/play/') && !p.startsWith('/g/') && !p.startsWith('/mb/audio/')) {
       let map = null, mm2;
       if (p === '/') map = '/nd-site/';
       else if (p === '/play' || p === '/play/') map = '/nd-site/play/';
       else if (p === '/privacy' || p === '/privacy/') map = '/nd-site/privacy/';
+      else if (p === '/move' || p === '/move/') map = '/nd-site/move/';
       else if (p === '/welcome' || p === '/welcome/') map = '/nd-site/welcome/';
       else if ((mm2 = p.match(/^\/games\/(bubble-garden|train-sort|breathing-balloon)\/?$/))) map = '/nd-site/games/' + mm2[1] + '/';
       else if (p === '/robots.txt' || p.startsWith('/nd-site/')) return env.ASSETS.fetch(req);
@@ -1338,6 +1432,8 @@ export default {
     if (p.startsWith('/nd/play/')) return play(p.slice(9).replace(/\/$/, ''), env);
     if (p.startsWith('/g/')) return play(p.slice(3).replace(/\/$/, ''), env);
     if (p === '/api/gallery') return galleryList(env);
+    if (p === '/api/mb/songs') return mbSongs(env);
+    if (p.startsWith('/mb/audio/')) return mbAudio(p, req, env);
     // Scoreboards and multiplayer rooms for the games on gamedough.ca
     let mm;
     if ((mm = p.match(/^\/api\/db\/([a-z-]+)$/))) {

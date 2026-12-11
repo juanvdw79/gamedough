@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Movement Break | NeuroDough</title>
+<meta name="description" content="Dance songs for kids to move along with: copy Doughby the dough ball, then cool down.">
+<link rel="icon" href="/nd-site/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#FFFDF8}
+a{color:#1E1B3A}a:hover{color:#0E6E66}
+a:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid #19B3A6;outline-offset:2px}
+.ndnav a{text-decoration:none;padding:10px 0}
+.ndsis{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.ndsis a{display:inline-flex;align-items:center;gap:7px;text-decoration:none;font-weight:800;font-size:15px;padding:7px 13px 7px 9px;border-radius:999px;background:#F3F1EA;color:#1E1B3A}
+.ndsis a:hover{background:#E6F7F5;color:#0E6E66}
+.ndsis svg{flex:none}
+.ndsis .soon{display:inline-flex;align-items:center;gap:7px;font-weight:800;font-size:15px;padding:7px 13px 7px 9px;border-radius:999px;background:#F3F1EA;color:#8A8698;cursor:default}
+.ndsis .soon svg{opacity:.55}
+.ndsis .soon em{font-style:normal;font-weight:800;font-size:11px;letter-spacing:.02em;background:#FFD166;color:#1E1B3A;border-radius:999px;padding:2px 7px;margin-left:2px}
+@media (max-width:640px){.ndsis{margin-left:0;width:100%}}
+@media (max-width:640px){h1{font-size:40px!important}h2{font-size:30px!important}}
+</style>
+</head>
+<body>
+<div style="font-family: Nunito, system-ui, sans-serif; color: #1E1B3A; background: #FFFDF8; min-height: 100vh; display: flex; flex-direction: column">
+<header style="background: #FFFDF8; border-bottom: 2px solid #E6F7F5"><div style="max-width: 1200px; margin: 0 auto; padding: 14px 24px; display: flex; flex-wrap: wrap; gap: 10px 40px; align-items: center">
+<a href="/" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #1E1B3A"><svg width="46" height="32" viewBox="0 0 120 80" aria-hidden="true"><path d="M10 50c0-22 16-36 34-36 16 0 24 14 34 26s18 20 32 20" fill="none" stroke="#FF7A59" stroke-width="10" stroke-linecap="round"></path><path d="M10 60c0-22 16-36 34-36 16 0 24 14 34 26s18 20 32 20" fill="none" stroke="#FFD23F" stroke-width="10" stroke-linecap="round" transform="translate(0 -8)"></path><path d="M10 70c0-22 16-36 34-36 16 0 24 14 34 26s18 20 32 20" fill="none" stroke="#19B3A6" stroke-width="10" stroke-linecap="round" transform="translate(0 -16)"></path></svg><span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 26px">NeuroDough</span></a>
+<nav class="ndnav" aria-label="NeuroDough" style="display: flex; flex-wrap: wrap; gap: 4px 24px; font-weight: 800; font-size: 17px"><a href="/play/">Play</a><a href="/move/">Movement Break</a><a href="/#start">Make a game</a><a href="/#how">How it works</a><a href="/#pricing">Pricing</a></nav>
+<nav class="ndsis" aria-label="DreamDough Studios"><a href="https://dreamdoughstudios.ca/"><svg width="22" height="22" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3c9 0 17 6 17 15 0 10-7 19-17 19S3 30 3 20C3 10 11 3 20 3z" fill="#FF7A59"/><path d="M24 11a9 9 0 1 0 5 15 7 7 0 0 1-5-15z" fill="#1B1430"/></svg>DreamDough Studios</a><span class="soon" aria-disabled="true" title="DreamCinema is coming soon"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="10" width="18" height="11" rx="2" fill="#6C5CE7"/><path d="M3.2 9.6 19.6 5.2l-1-3.4L2.2 6.2z" fill="#1E1B3A"/><path d="M6.5 4.9l2.6 3M11 3.7l2.6 3M15.5 2.5l2.6 3" stroke="#FFD166" stroke-width="1.6"/><path d="M10.5 13.2v5l4-2.5z" fill="#fff"/></svg>DreamCinema<em>Coming soon</em></span></nav>
+</div></header>
+<main style="flex: 1 1 auto">
+<style>
+.nd-wrap{max-width:1100px;margin:0 auto;padding:0 24px}
+.nd-card{background:#FFFFFF;border:2px solid #F1E9DD;border-radius:22px;padding:24px}
+.nd-btn{font:800 16px Nunito,system-ui,sans-serif;min-height:48px;padding:10px 22px;border-radius:999px;border:2px solid #1E1B3A;background:#1E1B3A;color:#FFFDF8;cursor:pointer}
+.nd-btn.alt{background:#FFFFFF;color:#1E1B3A}
+.nd-btn.warm{background:#FF7A59;border-color:#FF7A59;color:#1E1B3A}
+.nd-btn:disabled{opacity:.5;cursor:default}
+.nd-in{font:600 17px Nunito,system-ui,sans-serif;border:2px solid #E2D6C5;border-radius:14px;padding:12px 14px;background:#FFFDF8;color:#1E1B3A;width:100%}
+.nd-in:focus-visible{outline:3px solid #19B3A6;outline-offset:1px}
+.nd-chat{display:flex;flex-direction:column;gap:10px;padding:4px}
+.nd-pcard{display:flex;flex-direction:column;gap:10px;margin:6px 0}
+.nd-pcard.old{opacity:.6}
+.nd-pcard h3{margin:0;font-family:Fredoka,sans-serif;font-size:22px}
+.nd-opts{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 6px;padding:0;border:0}
+.nd-opt{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 16px 8px 12px;border:2px solid #BDE9E4;border-radius:999px;background:#FFFFFF;font-weight:700;font-size:16px;cursor:pointer}
+.nd-opt input{width:22px;height:22px;accent-color:#19B3A6;margin:0}
+.nd-opt:has(input:checked){background:#E6F7F5;border-color:#19B3A6}
+.nd-oldopts{font-size:14px;color:#5A5670;margin:-4px 0 4px 6px}
+.nd-tag{font-size:13px;font-weight:800;border-radius:999px;padding:3px 10px;background:#F1E9DD;color:#5A5670;margin-left:8px;vertical-align:middle}
+.nd-msg{max-width:80%;padding:12px 16px;border-radius:18px;font-size:16px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.nd-msg.ai{background:#E6F7F5;align-self:flex-start;border-bottom-left-radius:6px}
+.nd-msg.me{background:#FFE9DF;align-self:flex-end;border-bottom-right-radius:6px}
+.nd-plan{background:#FFF6D6;border:2px solid #F4D57A;border-radius:18px;padding:18px 20px;white-space:pre-wrap;font-size:16px;line-height:1.55}
+.nd-err{color:#B3261E;font-weight:800;margin:0}
+.nd-bar{height:16px;background:#F1E9DD;border-radius:999px;overflow:hidden}
+.nd-bar>div{height:100%;width:0;background:#19B3A6;border-radius:999px;transition:width .6s}
+.nd-opt{display:inline-flex;align-items:center;gap:6px;background:#F3F1EA;border-radius:999px;padding:7px 12px;font-weight:700;cursor:pointer;margin:0 6px 6px 0}.nd-opt input{accent-color:#19B3A6;width:18px;height:18px}
+.nd-fs{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}.nd-fs legend{font-weight:800;margin-bottom:6px;padding:0}
+.nd-badge{display:inline-block;background:#FFD166;color:#1E1B3A;font-weight:800;font-size:13px;border-radius:999px;padding:3px 10px}
+.nd-frame{width:100%;aspect-ratio:16/10;border:0;border-radius:16px;background:#1E1B3A;display:block}
+.nd-fwrap{position:relative;width:100%;aspect-ratio:16/10;border-radius:16px;overflow:hidden;background:#1E1B3A}.nd-fwrap .nd-frame{position:absolute;top:0;left:0;width:100%;height:100%;aspect-ratio:auto;border-radius:0;transform-origin:0 0}
+@media (max-width:640px){.nd-fwrap{aspect-ratio:9/15}}
+.nd-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.nd-small{font-size:14px;color:#5A5670;margin:0}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){.nd-bar>div{transition:none}#ndFactText{transition:none!important}}
+</style><style>
+[hidden]{display:none!important}
+.mb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:14px}
+.mb-song{all:unset;box-sizing:border-box;cursor:pointer;background:#FFFFFF;border:3px solid #F1E9DD;border-radius:22px;padding:16px 18px;display:flex;flex-direction:column;gap:6px;transition:border-color .15s,transform .15s}
+.mb-song:hover,.mb-song:focus-visible{border-color:#19B3A6;transform:translateY(-2px)}
+.mb-song:focus-visible{outline:3px solid #1E1B3A;outline-offset:3px}
+.mb-song .e{font-size:44px;line-height:1}.mb-song strong{font:600 21px Fredoka,sans-serif;color:#1E1B3A}.mb-song span{color:#5B5770;font-weight:700}
+.mb-stage{position:relative;background:linear-gradient(#E6F7F5,#FFF6E8);border-radius:28px;border:3px solid #D6F0EC;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:10px;padding:18px;min-height:360px;overflow:hidden}
+@media (max-width:700px){.mb-stage{grid-template-columns:1fr;min-height:0}}
+.mb-card{background:#FFFFFF;border-radius:24px;border:3px solid #1E1B3A;padding:18px;text-align:center;display:flex;flex-direction:column;gap:8px;align-items:center}
+.mb-card .e{font-size:72px;line-height:1}.mb-card .l{font:700 clamp(26px,5vw,40px)/1.1 Fredoka,sans-serif;color:#1E1B3A}
+.mb-next{font-weight:800;color:#5B5770}.mb-words{font-size:20px;font-weight:700;color:#1E1B3A;min-height:1.4em;text-align:center}
+.mb-bar{height:12px;background:#F1E9DD;border-radius:999px;overflow:hidden}.mb-bar i{display:block;height:100%;width:0;background:#19B3A6;border-radius:999px}
+.dz{width:100%;max-width:330px;justify-self:center;height:auto;overflow:visible}
+.dz g{transform-box:view-box}
+.dz .dn{transform-origin:100px 215px}.dz .arL{transform-origin:52px 122px}.dz .arR{transform-origin:148px 122px}
+.dz .lgL{transform-origin:82px 176px}.dz .lgR{transform-origin:118px 176px}
+.dz .ey{transform-origin:100px 102px;animation:mbBlink 4.5s infinite}
+@keyframes mbBlink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+.dz *{animation-duration:calc(var(--b,.5s)*2);animation-iteration-count:infinite;animation-timing-function:ease-in-out}
+/* each move: the dancer (dn), arms (arL/arR) and legs (lgL/lgR) */
+.m-ready .dn,.m-bounce .dn{animation-name:mbBounce;animation-duration:var(--b,.5s)}
+.m-bounce .arL{animation-name:mbArmUpDownL;animation-duration:var(--b,.5s)}.m-bounce .arR{animation-name:mbArmUpDownR;animation-duration:var(--b,.5s)}
+.m-ready .arL{transform:rotate(-20deg)}.m-ready .arR{transform:rotate(20deg)}
+.m-clap .arL{animation-name:mbClapL;animation-duration:var(--b,.5s)}.m-clap .arR{animation-name:mbClapR;animation-duration:var(--b,.5s)}.m-clap .dn{animation-name:mbBounceS;animation-duration:var(--b,.5s)}
+.m-march .lgL{animation-name:mbLift}.m-march .lgR{animation-name:mbLift;animation-delay:calc(var(--b,.5s)*-1)}
+.m-march .arL{animation-name:mbSwingL}.m-march .arR{animation-name:mbSwingR}
+.m-jump .dn{animation-name:mbJump}.m-jump .arL{animation-name:mbJumpArmL}.m-jump .arR{animation-name:mbJumpArmR}
+.m-spin .dn{animation-name:mbSpin;animation-duration:calc(var(--b,.5s)*4)}.m-spin .arL{transform:rotate(80deg)}.m-spin .arR{transform:rotate(-80deg)}
+.m-wave .arL{animation-name:mbWaveL}.m-wave .arR{animation-name:mbWaveR}.m-wave .dn{animation-name:mbSway;animation-duration:calc(var(--b,.5s)*4)}
+.m-reach .arL{animation-name:mbReachL}.m-reach .arR{animation-name:mbReachR}.m-reach .dn{animation-name:mbStretch}
+.m-toes .dn{animation-name:mbToes;animation-duration:calc(var(--b,.5s)*4)}.m-toes .arL{animation-name:mbToesArmL;animation-duration:calc(var(--b,.5s)*4)}.m-toes .arR{animation-name:mbToesArmR;animation-duration:calc(var(--b,.5s)*4)}
+.m-wiggle .dn{animation-name:mbWiggle;animation-duration:var(--b,.5s)}.m-wiggle .arL{animation-name:mbWigArmL;animation-duration:var(--b,.5s)}.m-wiggle .arR{animation-name:mbWigArmR;animation-duration:var(--b,.5s)}
+.m-side .dn{animation-name:mbSide;animation-duration:calc(var(--b,.5s)*4)}.m-side .arL{animation-name:mbSwingL;animation-duration:calc(var(--b,.5s)*4)}.m-side .arR{animation-name:mbSwingR;animation-duration:calc(var(--b,.5s)*4)}
+.m-circles .arL{animation-name:mbCircL;animation-timing-function:linear}.m-circles .arR{animation-name:mbCircR;animation-timing-function:linear}
+.m-star .dn{animation-name:mbJump}.m-star .arL{animation-name:mbStarArmL}.m-star .arR{animation-name:mbStarArmR}.m-star .lgL{animation-name:mbStarLegL}.m-star .lgR{animation-name:mbStarLegR}
+.m-freeze .arL{transform:rotate(110deg)}.m-freeze .arR{transform:rotate(-30deg)}.m-freeze .lgR{transform:rotate(-25deg)}
+.m-swim .arL{animation-name:mbCircL;animation-timing-function:linear}.m-swim .arR{animation-name:mbCircR;animation-timing-function:linear;animation-delay:calc(var(--b,.5s)*-1)}.m-swim .dn{animation-name:mbSway;animation-duration:calc(var(--b,.5s)*4)}
+.m-flap .arL{animation-name:mbFlapL;animation-duration:var(--b,.5s)}.m-flap .arR{animation-name:mbFlapR;animation-duration:var(--b,.5s)}.m-flap .dn{animation-name:mbBounceS;animation-duration:var(--b,.5s)}
+.m-stomp .lgL{animation-name:mbStomp}.m-stomp .lgR{animation-name:mbStomp;animation-delay:calc(var(--b,.5s)*-1)}.m-stomp .dn{animation-name:mbBounceS;animation-duration:var(--b,.5s)}.m-stomp .arL{transform:rotate(-30deg)}.m-stomp .arR{transform:rotate(30deg)}
+.m-shake .dn{animation-name:mbShake;animation-duration:calc(var(--b,.5s)/2)}.m-shake .arL{animation-name:mbWigArmL;animation-duration:calc(var(--b,.5s)/2)}.m-shake .arR{animation-name:mbWigArmR;animation-duration:calc(var(--b,.5s)/2)}
+.m-breathe .dn{animation-name:mbBreathe;animation-duration:5s}.m-breathe .arL{animation-name:mbBreatheArmL;animation-duration:5s}.m-breathe .arR{animation-name:mbBreatheArmR;animation-duration:5s}
+.m-balance .lgR{transform:rotate(-35deg) translateY(-8px)}.m-balance .arL{transform:rotate(100deg)}.m-balance .arR{transform:rotate(-100deg)}.m-balance .dn{animation-name:mbWobble;animation-duration:calc(var(--b,.5s)*4)}
+.m-rocket .arL{transform:rotate(172deg)}.m-rocket .arR{transform:rotate(-172deg)}.m-rocket .dn{animation-name:mbJump}
+@keyframes mbBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
+@keyframes mbBounceS{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes mbArmUpDownL{0%,100%{transform:rotate(-15deg)}50%{transform:rotate(25deg)}}@keyframes mbArmUpDownR{0%,100%{transform:rotate(15deg)}50%{transform:rotate(-25deg)}}
+@keyframes mbClapL{0%,100%{transform:rotate(10deg)}50%{transform:rotate(-62deg)}}@keyframes mbClapR{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(62deg)}}
+@keyframes mbLift{0%,50%,100%{transform:translateY(0)}25%{transform:translateY(-22px)}}
+@keyframes mbSwingL{0%,100%{transform:rotate(-30deg)}50%{transform:rotate(30deg)}}@keyframes mbSwingR{0%,100%{transform:rotate(30deg)}50%{transform:rotate(-30deg)}}
+@keyframes mbJump{0%,100%{transform:translateY(0) scaleY(1)}10%{transform:translateY(0) scaleY(.9)}45%{transform:translateY(-46px) scaleY(1.04)}80%{transform:translateY(0) scaleY(.95)}}
+@keyframes mbJumpArmL{0%,100%{transform:rotate(0)}45%{transform:rotate(150deg)}}@keyframes mbJumpArmR{0%,100%{transform:rotate(0)}45%{transform:rotate(-150deg)}}
+@keyframes mbSpin{0%{transform:scaleX(1)}25%{transform:scaleX(.08)}50%{transform:scaleX(-1)}75%{transform:scaleX(-.08)}100%{transform:scaleX(1)}}
+@keyframes mbWaveL{0%,100%{transform:rotate(150deg)}50%{transform:rotate(115deg)}}@keyframes mbWaveR{0%,100%{transform:rotate(-115deg)}50%{transform:rotate(-150deg)}}
+@keyframes mbSway{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+@keyframes mbReachL{0%,100%{transform:rotate(165deg)}50%{transform:rotate(178deg)}}@keyframes mbReachR{0%,100%{transform:rotate(-178deg)}50%{transform:rotate(-165deg)}}
+@keyframes mbStretch{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.07)}}
+@keyframes mbToes{0%,100%{transform:translateY(0) scaleY(1)}50%{transform:translateY(16px) scaleY(.82)}}
+@keyframes mbToesArmL{0%,100%{transform:rotate(0)}50%{transform:rotate(-24deg)}}@keyframes mbToesArmR{0%,100%{transform:rotate(0)}50%{transform:rotate(24deg)}}
+@keyframes mbWiggle{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
+@keyframes mbWigArmL{0%,100%{transform:rotate(40deg)}50%{transform:rotate(70deg)}}@keyframes mbWigArmR{0%,100%{transform:rotate(-70deg)}50%{transform:rotate(-40deg)}}
+@keyframes mbSide{0%,100%{transform:translateX(-28px)}50%{transform:translateX(28px)}}
+@keyframes mbCircL{from{transform:rotate(0)}to{transform:rotate(360deg)}}@keyframes mbCircR{from{transform:rotate(0)}to{transform:rotate(-360deg)}}
+@keyframes mbStarArmL{0%,100%{transform:rotate(10deg)}45%{transform:rotate(140deg)}}@keyframes mbStarArmR{0%,100%{transform:rotate(-10deg)}45%{transform:rotate(-140deg)}}
+@keyframes mbStarLegL{0%,100%{transform:rotate(0)}45%{transform:rotate(22deg)}}@keyframes mbStarLegR{0%,100%{transform:rotate(0)}45%{transform:rotate(-22deg)}}
+@keyframes mbFlapL{0%,100%{transform:rotate(55deg)}50%{transform:rotate(105deg)}}@keyframes mbFlapR{0%,100%{transform:rotate(-55deg)}50%{transform:rotate(-105deg)}}
+@keyframes mbStomp{0%,50%,100%{transform:translateY(0)}20%{transform:translateY(-28px)}}
+@keyframes mbShake{0%,100%{transform:translateX(-4px)}50%{transform:translateX(4px)}}
+@keyframes mbBreathe{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+@keyframes mbBreatheArmL{0%,100%{transform:rotate(15deg)}50%{transform:rotate(80deg)}}@keyframes mbBreatheArmR{0%,100%{transform:rotate(-15deg)}50%{transform:rotate(-80deg)}}
+@keyframes mbWobble{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+.mb-paused .dz *{animation-play-state:paused}
+</style>
+<section style="background: #E6F7F5"><div class="nd-wrap" style="padding-top: 40px; padding-bottom: 32px; display: flex; flex-direction: column; gap: 10px">
+<h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: clamp(36px, 7vw, 56px); line-height: 1.05">Movement Break</h1>
+<p style="margin: 0; font-size: 19px; line-height: 1.5; max-width: 36em">Time to wiggle! Pick a song, then copy Doughby&#39;s moves. Every song ends with a gentle cool-down.</p>
+<p class="nd-small" style="margin: 0; font-size: 15px; max-width: 42em">For grown-ups: set the sound to a comfortable level first. All the moves are done standing in one spot, so just check there&#39;s a little room around your child. Skip any move that doesn&#39;t suit them.</p>
+</div></section>
+<section class="nd-wrap" style="padding-top: 28px; padding-bottom: 48px; display: flex; flex-direction: column; gap: 18px">
+<div id="mbPick" style="display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 28px">Pick a song</h2>
+<div id="mbList" class="mb-grid"><p>Loading the songs...</p></div>
+</div>
+<div id="mbPlayer" hidden style="display: flex; flex-direction: column; gap: 14px">
+<div class="nd-row" style="justify-content: space-between"><h2 id="mbTitle" style="margin: 0; font-family: Fredoka, sans-serif; font-size: 28px"></h2>
+<div class="nd-row"><button id="mbPause" type="button" class="nd-btn">Pause</button><button id="mbStop" type="button" class="nd-btn alt">Stop</button></div></div>
+<div id="mbStage" class="mb-stage"><svg class="dz m-ready" id="mbDancer" viewBox="0 0 200 240" role="img" aria-label="Doughby, the dancing dough ball">
+<ellipse cx="100" cy="226" rx="58" ry="8" fill="#1E1B3A" opacity=".12"></ellipse>
+<g class="dn">
+ <g class="lgL"><rect x="70" y="168" width="24" height="46" rx="12" fill="#F4C27E" stroke="#1E1B3A" stroke-width="4"></rect><ellipse cx="78" cy="214" rx="18" ry="9" fill="#FF7A59" stroke="#1E1B3A" stroke-width="4"></ellipse></g>
+ <g class="lgR"><rect x="106" y="168" width="24" height="46" rx="12" fill="#F4C27E" stroke="#1E1B3A" stroke-width="4"></rect><ellipse cx="122" cy="214" rx="18" ry="9" fill="#FF7A59" stroke="#1E1B3A" stroke-width="4"></ellipse></g>
+ <path d="M100 52c34 0 60 26 60 64s-24 64-60 64-60-26-60-64 26-64 60-64z" fill="#F7D29A" stroke="#1E1B3A" stroke-width="4"></path>
+ <path d="M64 82c10-12 22-18 36-18s27 6 36 18" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" opacity=".55"></path>
+ <path d="M45 88c16-14 34-20 55-20s39 6 55 20l-4 12c-15-12-32-18-51-18s-36 6-51 18z" fill="#19B3A6" stroke="#1E1B3A" stroke-width="4" stroke-linejoin="round"></path>
+ <circle cx="152" cy="92" r="6" fill="#19B3A6" stroke="#1E1B3A" stroke-width="3"></circle>
+ <g class="ey"><ellipse cx="82" cy="110" rx="9" ry="11" fill="#1E1B3A"></ellipse><ellipse cx="118" cy="110" rx="9" ry="11" fill="#1E1B3A"></ellipse><circle cx="85" cy="106" r="3" fill="#FFFFFF"></circle><circle cx="121" cy="106" r="3" fill="#FFFFFF"></circle></g>
+ <ellipse cx="68" cy="128" rx="9" ry="6" fill="#FF9E8A" opacity=".8"></ellipse><ellipse cx="132" cy="128" rx="9" ry="6" fill="#FF9E8A" opacity=".8"></ellipse>
+ <g class="arL"><rect x="40" y="118" width="20" height="54" rx="10" fill="#F4C27E" stroke="#1E1B3A" stroke-width="4"></rect><circle cx="50" cy="174" r="11" fill="#F4C27E" stroke="#1E1B3A" stroke-width="4"></circle></g>
+ <g class="arR"><rect x="140" y="118" width="20" height="54" rx="10" fill="#F4C27E" stroke="#1E1B3A" stroke-width="4"></rect><circle cx="150" cy="174" r="11" fill="#F4C27E" stroke="#1E1B3A" stroke-width="4"></circle></g>
+ <path d="M84 132c8 10 24 10 32 0" fill="none" stroke="#1E1B3A" stroke-width="4" stroke-linecap="round"></path>
+</g></svg>
+<div class="mb-card" aria-live="polite"><span id="mbEmoji" class="e" aria-hidden="true"></span><span id="mbMove" class="l"></span><span id="mbNext" class="mb-next"></span></div>
+</div>
+<p id="mbWords" class="mb-words"></p>
+<div class="mb-bar" aria-hidden="true"><i id="mbBar"></i></div>
+<label class="nd-row" style="font-weight: 700; gap: 8px"><input id="mbShowWords" type="checkbox" checked style="width: 20px; height: 20px; accent-color: #19B3A6"> Show the words</label>
+<div id="mbDone" hidden class="nd-card" style="text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center"><p style="margin: 0; font: 700 28px Fredoka, sans-serif">Great moving! 🎉</p><div class="nd-row"><button id="mbAgain" type="button" class="nd-btn warm">Dance again</button><button id="mbBack" type="button" class="nd-btn alt">Pick another song</button></div></div>
+<audio id="mbAudio" preload="auto"></audio>
+</div>
+</section>
+<script>
+(function(){
+const $=id=>document.getElementById(id);let songs=[],moves={},cur=null,idx=-1,raf=0;
+const au=$('mbAudio'),dz=$('mbDancer');
+const fmt=ms=>{const s=Math.round(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+fetch('/api/mb/songs').then(r=>r.json()).then(d=>{songs=d.songs||[];moves=d.moves||{};const L=$('mbList');L.textContent='';
+  if(!songs.length){const p=document.createElement('p');p.textContent='The songs are on their way. Check back soon!';L.appendChild(p);return}
+  songs.forEach(s=>{const b=document.createElement('button');b.type='button';b.className='mb-song';
+    const e=document.createElement('span');e.className='e';e.textContent=s.emoji;e.setAttribute('aria-hidden','true');
+    const t=document.createElement('strong');t.textContent=s.title;const m=document.createElement('span');m.textContent=fmt(s.ms)+' \u00b7 '+s.topic;
+    b.append(e,t,m);b.onclick=()=>start(s);L.appendChild(b)})}).catch(()=>{$('mbList').textContent='The songs could not load. Please refresh the page.'});
+function setMove(i){idx=i;const tl=cur.timeline,s=tl[i],mv=moves[s.move]||['',''];
+  dz.setAttribute('class','dz m-'+s.move);
+  $('mbEmoji').textContent=mv[1];$('mbMove').textContent=mv[0];
+  const n=tl[i+1];$('mbNext').textContent=n?'Next: '+(moves[n.move]||[''])[0]:'Last one!';
+  $('mbWords').textContent=$('mbShowWords').checked?s.line:''}
+function tick(){if(!cur)return;const t=au.currentTime*1000;const tl=cur.timeline;let i=0;while(i+1<tl.length&&tl[i+1].t<=t)i++;
+  if(i!==idx)setMove(i);$('mbBar').style.width=Math.min(100,t/cur.ms*100)+'%';raf=requestAnimationFrame(tick)}
+function start(s){cur=s;idx=-1;$('mbPick').hidden=true;$('mbPlayer').hidden=false;$('mbDone').hidden=true;$('mbTitle').textContent=s.emoji+' '+s.title;
+  dz.style.setProperty('--b',(60/s.bpm).toFixed(3)+'s');$('mbStage').classList.remove('mb-paused');$('mbPause').textContent='Pause';
+  au.src=s.audio;au.currentTime=0;setMove(0);au.play().catch(()=>{$('mbPause').textContent='Play';$('mbStage').classList.add('mb-paused')});
+  cancelAnimationFrame(raf);raf=requestAnimationFrame(tick);$('mbPlayer').scrollIntoView({block:'start'})}
+function stop(){au.pause();cancelAnimationFrame(raf);cur=null;$('mbPlayer').hidden=true;$('mbPick').hidden=false}
+$('mbPause').onclick=()=>{if(au.paused){au.play();$('mbPause').textContent='Pause';$('mbStage').classList.remove('mb-paused')}else{au.pause();$('mbPause').textContent='Play';$('mbStage').classList.add('mb-paused')}};
+$('mbStop').onclick=stop;$('mbBack').onclick=stop;$('mbAgain').onclick=()=>start(cur);
+$('mbShowWords').onchange=()=>{if(cur&&idx>=0)setMove(idx)};
+au.onended=()=>{cancelAnimationFrame(raf);$('mbBar').style.width='100%';dz.setAttribute('class','dz m-ready');$('mbEmoji').textContent='🎉';$('mbMove').textContent='All done!';$('mbNext').textContent='';$('mbWords').textContent='';$('mbDone').hidden=false};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&cur&&!au.paused){au.pause();$('mbPause').textContent='Play';$('mbStage').classList.add('mb-paused')}});
+})();
+</script>
+</main>
+<footer style="background: #123F3B; color: #F1FBF9"><div style="max-width: 1200px; margin: 0 auto; padding: 28px 24px; display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: center; justify-content: space-between">
+<span style="display: flex; flex-direction: column; gap: 4px"><span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 20px">NeuroDough</span><span style="font-size: 14px">Made by <a href="https://dreamdoughstudios.ca" style="color: #F1FBF9">DreamDough Studios</a>. Games are made with help from AI. Fun and practice, not therapy.</span></span>
+<span style="display: flex; flex-wrap: wrap; gap: 4px 20px; font-weight: 700; font-size: 15px"><a href="/play/" style="color: #F1FBF9; text-decoration: none; padding: 8px 0">Play</a><a href="/#bulk" style="color: #F1FBF9; text-decoration: none; padding: 8px 0">Schools and clinics</a><a href="/privacy/" style="color: #F1FBF9; text-decoration: none; padding: 8px 0">Privacy</a><a href="mailto:hello@gamedough.ca" style="color: #F1FBF9; text-decoration: none; padding: 8px 0">Contact</a></span>
+</div></footer>
+</div>
+</body>
+</html>

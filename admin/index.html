@@ -95,6 +95,10 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 <div class="nd-row"><button type="submit" class="nd-btn warm">Make codes</button><p id="bMsg" class="nd-small" style="font-size: 15px"></p></div>
 </form>
 <h3 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 22px">Code batches</h3><div id="bBatches" style="display: flex; flex-direction: column; gap: 12px"></div>
+<h2 style="margin: 24px 0 0; font-family: Fredoka, sans-serif; font-size: 28px">NeuroDough: Movement Break songs</h2>
+<p class="nd-small" style="margin: 0; font-size: 15px">Press Make the music to have ElevenLabs make a song (it takes a minute or two and uses your ElevenLabs credits). Listen, then choose Use this one to put it on neurodough.ca/move/.</p>
+<p id="mbKey" class="nd-err" style="margin: 0"></p>
+<div id="mbAdmin" style="display: flex; flex-direction: column; gap: 12px"></div>
 <h2 style="margin: 24px 0 0; font-family: Fredoka, sans-serif; font-size: 28px">NeuroDough: possible code sharing</h2>
 <p class="nd-small" style="font-size: 15px">Codes on all 4 devices, used from 3 or more places in a week, or with devices changed again and again. Families travel and get new phones, so look before acting: email them first.</p>
 <div id="sList" style="display: flex; flex-direction: column; gap: 12px"></div>
@@ -113,9 +117,29 @@ async function aiStatus(){
   tx.textContent=d.ok?'The AI is working.':'The AI is not working right now. '+d.detail;
   mo.textContent=al?(d.ok&&al.fixed?'Last problem: '+when(al.first)+' to '+when(al.fixed)+'. '+(al.count>1?al.count+' alerts. ':''):'Problem since '+when(al.first)+'. ')+'Error '+al.status+': '+al.msg:'';
   $('aAiClear').hidden=!al}
+async function mbLoad(d){d=d||await call('mb-list');if(d.error)return;
+  $('mbKey').textContent=d.keySet===false?'Add your ElevenLabs API key in Cloudflare first: a secret called ELEVENLABS_API_KEY.':'';
+  const W=$('mbAdmin');W.textContent='';
+  d.songs.forEach(s=>{const c=document.createElement('div');c.className='nd-card';c.style.cssText='display:flex;flex-direction:column;gap:10px';
+    const h=document.createElement('strong');h.style.cssText='font:600 21px Fredoka,sans-serif';h.textContent=s.emoji+' '+s.title+' ('+s.secs+' seconds)';
+    const st=document.createElement('span');st.style.fontWeight='800';st.textContent=s.live?(s.draft?'On the page. A new version is ready to hear.':'On the page.'):(s.draft?'Ready to hear. Not on the page yet.':'Not made yet.');
+    c.append(h,st);
+    if(s.live){const l=document.createElement('p');l.className='nd-small';l.style.margin='0';l.textContent='On the page now:';const a=document.createElement('audio');a.controls=true;a.preload='none';a.src=s.live;a.style.width='100%';c.append(l,a)}
+    const row=document.createElement('div');row.className='nd-row';const msg=document.createElement('p');msg.className='nd-small';msg.style.margin='0';msg.setAttribute('role','status');
+    if(s.draft){const l=document.createElement('p');l.className='nd-small';l.style.margin='0';l.textContent='New version'+(s.draftAt?' (made '+new Date(s.draftAt).toLocaleString()+')':'')+':';
+      const a=document.createElement('audio');a.controls=true;a.style.width='100%';c.append(l,a);
+      fetch('/api/admin/mb-draft',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key,id:s.id})}).then(r=>r.ok?r.blob():null).then(b=>{if(b)a.src=URL.createObjectURL(b)});
+      const use=document.createElement('button');use.type='button';use.className='nd-btn warm';use.textContent='Use this one';use.onclick=async()=>{use.disabled=true;const r=await call('mb-use',{id:s.id});if(r.error){msg.textContent=r.error;use.disabled=false;return}mbLoad(r)};row.appendChild(use)}
+    const mk=document.createElement('button');mk.type='button';mk.className='nd-btn'+(s.draft||s.live?' alt':'');mk.textContent=s.draft||s.live?'Make it again':'Make the music';
+    mk.onclick=async()=>{mk.disabled=true;msg.textContent='Making the song... this takes a few minutes. You can leave this page and come back.';const r=await call('mb-make',{id:s.id});if(r.error){mk.disabled=false;msg.textContent=r.error;return}
+      const t0=Date.now();for(;;){await new Promise(z=>setTimeout(z,4000));const q=await call('mb-status',{id:s.id,job:r.job});if(q.state==='done'){mbLoad({songs:q.songs,keySet:true});return}if(q.state==='error'||q.error){mk.disabled=false;msg.textContent=q.error||'Something went wrong.';return}msg.textContent='Making the song... '+Math.round((Date.now()-t0)/1000)+' seconds so far.'}};
+    row.appendChild(mk);
+    if(s.live){const off=document.createElement('button');off.type='button';off.className='nd-btn alt';off.textContent='Take it off the page';off.onclick=async()=>{if(off.dataset.sure!=='1'){off.dataset.sure='1';off.textContent='Take it off? Press again';return}const r=await call('mb-off',{id:s.id});if(!r.error)mbLoad(r)};row.appendChild(off)}
+    const det=document.createElement('details');const sm=document.createElement('summary');sm.textContent='Words and moves';sm.style.cursor='pointer';const pre=document.createElement('pre');pre.style.cssText='white-space:pre-wrap;font:15px/1.5 inherit;margin:8px 0 0';pre.textContent=s.lyrics;det.append(sm,pre);
+    c.append(row,msg,det);W.appendChild(c)})}
 $('aAiCheck').onclick=aiStatus;$('aMailTest').onclick=async()=>{const m=$('aMailMsg');m.textContent='Sending...';const d=await call('mail-test');m.textContent=d.error?d.error:'Sent to '+d.to+'. Check that inbox (and its spam folder).'};$('aAiClear').onclick=async()=>{await call('ai-clear');aiStatus()};
 function show(d){
-  $('aGate').hidden=true;$('aApp').hidden=false;if(!show.ai){show.ai=1;aiStatus()}
+  $('aGate').hidden=true;$('aApp').hidden=false;if(!show.ai){show.ai=1;aiStatus();mbLoad()}
   const P=$('aPend');P.textContent='';if(!d.pending.length){P.textContent='Nothing waiting. Nice!'}
   d.pending.forEach(g=>{const c=document.createElement('div');c.className='nd-card';c.style.cssText='display:flex;flex-direction:column;gap:10px';
     const h=document.createElement('strong');h.style.cssText='font:600 22px Fredoka,sans-serif';h.textContent=g.title+' (by '+g.maker+', sent '+new Date(g.submitted).toLocaleString()+')';
