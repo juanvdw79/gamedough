@@ -207,8 +207,24 @@ if(x.ok){f.reset();m.style.color="#0E6E66";m.textContent="Thank you! We'll be in
 <div id="ndApp" hidden style="display: flex; flex-direction: column; gap: 18px">
 <div class="nd-row" style="justify-content: space-between"><h2 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 30px">Your NeuroDough</h2><span class="nd-row"><span id="ndLeft" class="nd-small"></span><button id="ndHow" type="button" hidden style="font: 800 14px Nunito, sans-serif; background: none; border: 0; color: #0E6E66; text-decoration: underline; cursor: pointer; padding: 6px 0">How NeuroDough works</button></span></div>
 
+<details id="ndKidsBox" class="nd-card" style="background: #FFFDF8">
+<summary style="cursor: pointer; font-family: Fredoka, sans-serif; font-size: 22px; font-weight: 600">Your children</summary>
+<div id="ndKids" style="display: flex; flex-direction: column; gap: 14px; margin-top: 12px"></div>
+</details>
 <div id="ndCheck" hidden role="status" style="background: #E6F7F5; border: 2px solid #9ADFD7; border-radius: 18px; padding: 14px 18px; font-weight: 800"></div>
 <div id="ndGames" hidden style="display: flex; flex-direction: column; gap: 14px"></div>
+<details id="ndAutoBox" class="nd-card" style="background: #FFFDF8">
+<summary style="cursor: pointer; font-family: Fredoka, sans-serif; font-size: 22px; font-weight: 600"><span id="ndAutoSum">Auto Build</span></summary>
+<div id="ndAuto" style="display: flex; flex-direction: column; gap: 14px; margin-top: 12px"></div>
+</details>
+<details id="ndBreakBox" class="nd-card" style="background: #FFFDF8">
+<summary style="cursor: pointer; font-family: Fredoka, sans-serif; font-size: 22px; font-weight: 600"><span id="ndBreakSum">Movement breaks</span></summary>
+<div id="ndBreaks" style="display: flex; flex-direction: column; gap: 14px; margin-top: 12px"></div>
+</details>
+<details id="ndReportBox" class="nd-card" style="background: #FFFDF8">
+<summary style="cursor: pointer; font-family: Fredoka, sans-serif; font-size: 22px; font-weight: 600">Play reports</summary>
+<div id="ndReport" style="display: flex; flex-direction: column; gap: 14px; margin-top: 12px"></div>
+</details>
 <div id="ndBuild" hidden style="display: flex; flex-direction: column; gap: 8px">
 <p id="ndBuildMsg" style="margin: 0; font-weight: 800">Mixing the dough...</p>
 <div class="nd-bar"><div id="ndBarFill"></div></div>
@@ -232,22 +248,6 @@ if(x.ok){f.reset();m.style.color="#0E6E66";m.textContent="Thank you! We'll be in
 </form>
 </div>
 
-<details id="ndKidsBox" class="nd-card" style="background: #FFFDF8">
-<summary style="cursor: pointer; font-family: Fredoka, sans-serif; font-size: 22px; font-weight: 600">Your children</summary>
-<div id="ndKids" style="display: flex; flex-direction: column; gap: 14px; margin-top: 12px"></div>
-</details>
-<details id="ndReportBox" class="nd-card" style="background: #FFFDF8">
-<summary style="cursor: pointer; font-family: Fredoka, sans-serif; font-size: 22px; font-weight: 600">Play reports</summary>
-<div id="ndReport" style="display: flex; flex-direction: column; gap: 14px; margin-top: 12px"></div>
-</details>
-<details id="ndBreakBox" class="nd-card" style="background: #FFFDF8">
-<summary style="cursor: pointer; font-family: Fredoka, sans-serif; font-size: 22px; font-weight: 600"><span id="ndBreakSum">Movement breaks</span></summary>
-<div id="ndBreaks" style="display: flex; flex-direction: column; gap: 14px; margin-top: 12px"></div>
-</details>
-<details id="ndAutoBox" class="nd-card" style="background: #FFFDF8">
-<summary style="cursor: pointer; font-family: Fredoka, sans-serif; font-size: 22px; font-weight: 600"><span id="ndAutoSum">Auto Build</span></summary>
-<div id="ndAuto" style="display: flex; flex-direction: column; gap: 14px; margin-top: 12px"></div>
-</details>
 <div class="nd-row" style="border-top: 2px solid #F6EFE5; padding-top: 14px; justify-content: space-between">
 <div class="nd-row"><button id="ndNew" class="nd-btn alt" type="button">Plan a new game</button><button id="ndBill" class="nd-btn alt" type="button" hidden>Manage subscription</button><button id="ndDevs" class="nd-btn alt" type="button" hidden>Sign out other devices</button><button id="ndOut" class="nd-btn alt" type="button">Sign out on this device</button></div>
 <div class="nd-row"><button id="ndDel" class="nd-btn alt" type="button" style="border-color: #B3261E; color: #B3261E">Delete everything</button><button id="ndDelYes" class="nd-btn" type="button" hidden style="background: #B3261E; border-color: #B3261E">Yes, delete all my games and answers</button></div>
