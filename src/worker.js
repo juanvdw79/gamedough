@@ -1740,7 +1740,9 @@ export default {
       else if (p === '/phonics' || p === '/phonics/') map = '/nd-site/phonics/';
       else if (p === '/welcome' || p === '/welcome/') map = '/nd-site/welcome/';
       else if ((mm2 = p.match(/^\/games\/(bubble-garden|train-sort|breathing-balloon)\/?$/))) map = '/nd-site/games/' + mm2[1] + '/';
-      else if (p === '/robots.txt' || p.startsWith('/nd-site/')) return env.ASSETS.fetch(req);
+      else if (p === '/robots.txt') map = '/nd-site/robots.txt';
+      else if (p === '/sitemap.xml') map = '/nd-site/sitemap.xml';
+      else if (p.startsWith('/nd-site/')) return env.ASSETS.fetch(req);
       if (map) return env.ASSETS.fetch(new Request(url.origin + map, req));
       return Response.redirect(url.origin + '/', 302);
     }

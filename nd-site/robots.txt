@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /welcome/
+Disallow: /play/game/
+Disallow: /api/
+
+Sitemap: https://neurodough.ca/sitemap.xml
