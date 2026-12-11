@@ -78,6 +78,9 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 <div id="aSubs" class="nd-card" style="display: flex; flex-direction: column; gap: 10px"><div class="nd-row" style="justify-content: space-between; align-items: center"><h2 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 24px">Subscribers</h2><button id="sRef" type="button" class="nd-btn alt">Refresh</button></div>
 <div id="sTot" class="nd-row" style="gap: 10px"></div><div id="sTable" style="overflow-x: auto"></div><div class="nd-row" style="align-items: center"><button id="sShow" type="button" class="nd-btn alt" aria-expanded="false">Show subscribers</button><input id="sFind" class="nd-in" style="max-width: 260px" placeholder="Search name, email, place or code" aria-label="Search subscribers" hidden></div>
 <div id="sPeople" hidden style="overflow-x: auto"></div><p id="sNote" class="nd-small" style="margin: 0; font-size: 14px"></p></div>
+<div id="aIdeas" class="nd-card" style="display: flex; flex-direction: column; gap: 10px"><div class="nd-row" style="justify-content: space-between; align-items: center"><h2 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 24px">Ideas and problems from families</h2><label class="nd-row" style="gap: 6px; font-weight: 700"><input id="iAll" type="checkbox"> Show read ones too</label></div>
+<div id="iList" style="display: flex; flex-direction: column; gap: 8px"></div>
+<h3 style="margin: 8px 0 0; font-family: Fredoka, sans-serif; font-size: 20px">Why people cancelled</h3><div id="iCancel" style="display: flex; flex-direction: column; gap: 8px"></div></div>
 <div id="aAi" class="nd-card" role="status" style="display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 24px">AI status</h2><p id="aAiText" style="margin: 0; font-weight: 800">Checking...</p><p id="aAiMore" class="nd-small" style="margin: 0; font-size: 15px"></p><div class="nd-row"><button id="aAiCheck" type="button" class="nd-btn alt">Check again</button><button id="aAiClear" type="button" class="nd-btn alt" hidden>Clear the alert</button><button id="aMailTest" type="button" class="nd-btn alt">Send a test email</button></div><p id="aMailMsg" class="nd-small" role="status" style="margin: 0; font-size: 15px"></p></div>
 <p class="nd-small" style="font-size: 16px">Play each game before approving it. Check it's fun, works, has nothing unsuitable for young kids, no real names or personal details, and no famous characters or brands.</p>
 <h2 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 28px">Waiting for review</h2><div id="aPend" style="display: flex; flex-direction: column; gap: 16px"></div>
@@ -170,6 +173,24 @@ async function sLoad(){const b=$('sRef');b.disabled=true;$('sNote').textContent=
     d.rows.forEach(r=>{const tr=document.createElement('tr');[r.prod,r.plan,r.per,r.active,r.trialing,r.past_due,r.ending].forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;td.style.cssText='text-align:'+(i>2?'right':'left')+';padding:6px 8px;border-bottom:1px solid #eee6f5';tr.appendChild(td)});T.appendChild(tr)});tb.appendChild(T)}
   $('sNote').textContent=(d.error?d.error+' ':'')+'Live from Stripe at '+new Date(d.at).toLocaleTimeString()+'. Monthly income counts paying plans only (yearly divided by 12), before discounts and tax. Free codes from this page and school codes are not Stripe subscriptions, so they are not counted here.'+(d.capped?' Only the first 2,000 subscriptions were counted.':'')}
 $('sRef').onclick=sLoad;
+// ---- Ideas and cancel reasons
+const CXL={too_expensive:'Too expensive',missing_features:'Missing something they needed',switched_service:'Switched to something else',unused:'Not using it enough',customer_service:'Unhappy with support',too_complex:'Too hard to use',low_quality:'Quality not good enough',other:'Other'};
+let iData=null;async function iLoad(){const d=await call('ideas-list');if(d.error)return;iData=d;iDraw()}
+function iDraw(){const all=$('iAll').checked,box=$('iList');box.textContent='';const when=t=>new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  const list=iData.ideas.filter(x=>all||!x.seen);if(!list.length){box.textContent=iData.ideas.length?'No new notes.':'No notes yet.'}
+  list.forEach(x=>{const c=document.createElement('div');c.style.cssText='border:2px solid '+(x.kind==='problem'?'#F2B8A8':'#d9cfe6')+';border-radius:14px;padding:10px 14px;display:flex;flex-direction:column;gap:6px'+(x.seen?';opacity:.65':'');
+    const h=document.createElement('div');h.className='nd-small';h.style.fontSize='14px';h.textContent=(x.kind==='problem'?'Problem':'Idea')+' · '+when(x.at)+' · code '+x.code+' ('+x.tier+')'+(x.email?' · '+x.email:'');
+    const t=document.createElement('div');t.style.whiteSpace='pre-wrap';t.textContent=x.text;const r=document.createElement('div');r.className='nd-row';
+    const b1=document.createElement('button');b1.type='button';b1.className='nd-btn alt';b1.textContent=x.seen?'Mark as new':'Mark as read';b1.onclick=async()=>{await call('ideas-seen',{id:x.id});x.seen=!x.seen;iDraw()};r.appendChild(b1);
+    if(x.email){const a=document.createElement('a');a.className='nd-btn alt';a.href='mailto:'+encodeURIComponent(x.email)+'?subject='+encodeURIComponent('Your NeuroDough note');a.textContent='Reply by email';r.appendChild(a)}
+    const b2=document.createElement('button');b2.type='button';b2.className='nd-btn alt';b2.textContent='Delete';b2.onclick=async()=>{if(!confirm('Delete this note?'))return;await call('ideas-delete',{id:x.id});iData.ideas=iData.ideas.filter(y=>y.id!==x.id);iDraw()};r.appendChild(b2);
+    c.append(h,t,r);box.appendChild(c)});
+  const cb=$('iCancel');cb.textContent='';if(!iData.cancels.length){cb.textContent='No cancel reasons yet. They come from the cancel question in Stripe’s customer portal.';return}
+  iData.cancels.forEach(x=>{const c=document.createElement('div');c.style.cssText='border:2px solid #eee6f5;border-radius:14px;padding:10px 14px';const h=document.createElement('div');h.style.fontWeight='800';h.textContent=CXL[x.feedback]||x.feedback||'No reason picked';
+    const m=document.createElement('div');m.className='nd-small';m.style.fontSize='14px';m.textContent=when(x.at)+' · '+(x.plan||'')+' · code '+x.code+(x.since?' · subscribed '+Math.max(0,Math.round((x.at-x.since)/86400000))+' days':'');c.append(h,m);
+    if(x.comment){const t=document.createElement('div');t.style.cssText='white-space:pre-wrap;margin-top:4px';t.textContent='“'+x.comment+'”';c.appendChild(t)}cb.appendChild(c)})}
+$('iAll').onchange=()=>iData&&iDraw();
+
 let sPeople=null;const ST={active:'Paying',trialing:'Free trial',past_due:'Payment problem'};
 function sDraw(){const q=$('sFind').value.trim().toLowerCase(),box=$('sPeople');box.textContent='';
   const list=(sPeople||[]).filter(p=>!q||[p.name,p.email,p.place,p.code,p.plan].join(' ').toLowerCase().includes(q));
@@ -259,7 +280,7 @@ function phWav(t){const R=22050,f=t.sr/R,seg=t.d.subarray(t.s0,t.s1),m=Math.max(
   const by=new Uint8Array(b.buffer);let s='';for(let i=0;i<by.length;i+=8192)s+=String.fromCharCode.apply(null,by.subarray(i,i+8192));return btoa(s)}
 $('aAiCheck').onclick=aiStatus;$('aMailTest').onclick=async()=>{const m=$('aMailMsg');m.textContent='Sending...';const d=await call('mail-test');m.textContent=d.error?d.error:'Sent to '+d.to+'. Check that inbox (and its spam folder).'};$('aAiClear').onclick=async()=>{await call('ai-clear');aiStatus()};
 function show(d){
-  $('aGate').hidden=true;$('aApp').hidden=false;if(!show.ai){show.ai=1;aiStatus();mbLoad();vLoad();phLoad();sLoad()}
+  $('aGate').hidden=true;$('aApp').hidden=false;if(!show.ai){show.ai=1;aiStatus();mbLoad();vLoad();phLoad();sLoad();iLoad()}
   const P=$('aPend');P.textContent='';if(!d.pending.length){P.textContent='Nothing waiting. Nice!'}
   d.pending.forEach(g=>{const c=document.createElement('div');c.className='nd-card';c.style.cssText='display:flex;flex-direction:column;gap:10px';
     const h=document.createElement('strong');h.style.cssText='font:600 22px Fredoka,sans-serif';h.textContent=g.title+' (by '+g.maker+', sent '+new Date(g.submitted).toLocaleString()+')';

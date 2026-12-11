@@ -210,7 +210,17 @@ if(x.ok){f.reset();m.style.color="#0E6E66";m.textContent="Thank you! We'll be in
 </div>
 
 <div id="ndApp" hidden style="display: flex; flex-direction: column; gap: 18px">
-<div class="nd-row" style="justify-content: space-between"><h2 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 30px">Your NeuroDough</h2><span class="nd-row"><span id="ndLeft" class="nd-small"></span><button id="ndHow" type="button" hidden style="font: 800 14px Nunito, sans-serif; background: none; border: 0; color: #0E6E66; text-decoration: underline; cursor: pointer; padding: 6px 0">How NeuroDough works</button></span></div>
+<div class="nd-row" style="justify-content: space-between"><h2 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 30px">Your NeuroDough</h2><span class="nd-row"><span id="ndLeft" class="nd-small"></span><button id="ndHow" type="button" hidden style="font: 800 14px Nunito, sans-serif; background: none; border: 0; color: #0E6E66; text-decoration: underline; cursor: pointer; padding: 6px 0">How NeuroDough works</button><button id="ndIdeaBtn" type="button" aria-expanded="false" style="font: 800 14px Nunito, sans-serif; background: none; border: 0; color: #0E6E66; text-decoration: underline; cursor: pointer; padding: 6px 0">Share an idea or a problem</button></span></div>
+<form id="ndIdea" hidden class="nd-card" style="display: flex; flex-direction: column; gap: 10px; background: #FFFDF8">
+<h3 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 21px">Share an idea or a problem</h3>
+<p style="margin: 0; line-height: 1.5">We read every note. Ideas from families shape what NeuroDough does next.</p>
+<div class="nd-row" role="radiogroup" aria-label="What kind of note"><label class="nd-row" style="gap: 6px; font-weight: 700"><input type="radio" name="ndIdeaKind" value="idea" checked> An idea</label><label class="nd-row" style="gap: 6px; font-weight: 700"><input type="radio" name="ndIdeaKind" value="problem"> Something went wrong</label></div>
+<label style="display: flex; flex-direction: column; gap: 4px; font-weight: 700">Your note<textarea id="ndIdeaText" class="nd-in" rows="4" maxlength="1500" placeholder="For example: a game idea, something your child loved, or something that was hard or confusing."></textarea></label>
+<label style="display: flex; flex-direction: column; gap: 4px; font-weight: 700">Email, if you'd like a reply (optional)<input id="ndIdeaEmail" class="nd-in" type="email" maxlength="120" autocomplete="email"></label>
+<p class="nd-small" style="margin: 0; font-size: 14px">Please don't include your child's full name or medical details.</p>
+<div class="nd-row"><button type="submit" class="nd-btn">Send</button><button id="ndIdeaClose" type="button" class="nd-btn alt">Close</button></div>
+<p id="ndIdeaMsg" role="status" style="margin: 0; font-weight: 700"></p>
+</form>
 <div id="ndTrial" hidden role="status" style="background: #EEF4FF; border: 2px solid #B9CDF5; border-radius: 18px; padding: 14px 18px; display: flex; flex-direction: column; gap: 6px"><strong id="ndTrialH" style="font-family: Fredoka, sans-serif; font-size: 21px; font-weight: 600"></strong><span id="ndTrialP" style="line-height: 1.5"></span></div>
 
 <details id="ndKidsBox" class="nd-card" style="background: #FFFDF8">
@@ -303,6 +313,12 @@ const Music=(()=>{
 try{code=localStorage.getItem('nd-code')||''}catch(e){}
 const GREETING="Hi! I'm the NeuroDough helper. I'll ask a few quick questions about your child, then suggest a game made just for them. To start: how old is your child, and what do they love most right now?";
 let device='';try{device=localStorage.getItem('nd-device')||'';if(!device){device=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2));localStorage.setItem('nd-device',device)}}catch(e){}
+function ideaOpen(o){$('ndIdea').hidden=!o;$('ndIdeaBtn').setAttribute('aria-expanded',String(!!o));if(o){$('ndIdeaMsg').textContent='';$('ndIdeaText').focus()}}
+setTimeout(()=>{const b=$('ndIdeaBtn');if(!b)return;b.onclick=()=>ideaOpen($('ndIdea').hidden);$('ndIdeaClose').onclick=()=>{ideaOpen(false);b.focus()};
+  $('ndIdea').onsubmit=async e=>{e.preventDefault();const t=$('ndIdeaText').value.trim(),m=$('ndIdeaMsg');if(t.length<3){m.textContent='Write a few words first.';return}
+    const btn=e.target.querySelector('[type=submit]');btn.disabled=true;m.textContent='Sending...';
+    const d=await post('idea',{text:t,email:$('ndIdeaEmail').value.trim(),kind:(document.querySelector('[name=ndIdeaKind]:checked')||{}).value});btn.disabled=false;
+    if(d.error){m.textContent=d.error;return}$('ndIdeaText').value='';m.textContent='Thank you! Your note was sent.'}},0);
 async function post(path,body){
   const r=await fetch('/api/nd/'+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({code,device},body||{}))});
   let d={};try{d=await r.json()}catch(e){d={error:'Something went wrong. Please try again.'}}

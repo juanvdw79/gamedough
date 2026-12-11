@@ -631,6 +631,21 @@ async function api(path, req, env, ctx) {
   if (path === 'cfg') return json({ kids: (f.kids || []).map(k => ({ id: k.id, label: k.label, emoji: k.emoji || KID_PICS[0] })), breaks: breaksOf(f), games: f.games.map(g => ({ gid: g.gid, title: g.title })) });
   if (path === 'stats-add') return statsAdd(env, code, f, body);
   if (path === 'stats') return statsReport(env, code, f, body);
+  if (path === 'idea') {
+    // "Share an idea or a problem" from the parent page. Kept in KV 'ideas' (newest first, at most 500) for the admin page.
+    const text = String(body.text || '').replace(/\s+\n/g, '\n').trim().slice(0, 1500);
+    if (text.length < 3) return json({ error: 'Write a few words first.' }, 400);
+    const email = String(body.email || '').trim().slice(0, 120);
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'That email address doesn\'t look right. You can also leave it empty.' }, 400);
+    const day = new Date().toISOString().slice(0, 10), rk = 'ideaday:' + code + ':' + day, n = parseInt((await env.ND.get(rk)) || '0', 10);
+    if (n >= 10) return json({ error: 'Thank you! That\'s 10 notes today, which is our daily limit. Please send more tomorrow.' }, 429);
+    await env.ND.put(rk, String(n + 1), { expirationTtl: 2 * 86400 });
+    const list = JSON.parse((await env.ND.get('ideas')) || '[]');
+    list.unshift({ id: rid(), at: Date.now(), code, kind: body.kind === 'problem' ? 'problem' : 'idea', text, email, tier: f.tier || 'standard', seen: false });
+    await env.ND.put('ideas', JSON.stringify(list.slice(0, 500)));
+    return json({ ok: true });
+  }
+
   if (path === 'breaks-save') {
     const b = body.breaks || {};
     f.breaks = { on: !!b.on, every: [10, 15, 20, 30, 45, 60].includes(+b.every) ? +b.every : 20, skip: ['yes', '30s', 'no'].includes(b.skip) ? b.skip : '30s' };
@@ -1289,6 +1304,16 @@ async function adminApi(path, req, env) {
   if (!same) return json({ error: 'Wrong review key.' }, 403);
   const pend = await listGet(env, 'gallery:pending'), list = await listGet(env, 'gallery:list');
   const setStatus = async (entry, status) => { if (!entry || !entry.code) return; const f = await loadB(env, entry.code); const it = f.games.find(g => g.gid === entry.gid); if (it) { it.gallery = status; await saveB(env, entry.code, f); } };
+  if (path === 'ideas-list') {
+    const ideas = JSON.parse((await env.ND.get('ideas')) || '[]'), cancels = JSON.parse((await env.ND.get('cancels')) || '[]');
+    return json({ ideas: ideas.map(x => Object.assign({}, x, { code: showCode(x.code) })), cancels: cancels.map(x => Object.assign({}, x, { code: showCode(x.code) })) });
+  }
+  if (path === 'ideas-seen' || path === 'ideas-delete') {
+    const ideas = JSON.parse((await env.ND.get('ideas')) || '[]'), id = String(body.id || '');
+    const out = path === 'ideas-delete' ? ideas.filter(x => x.id !== id) : ideas.map(x => x.id === id ? Object.assign(x, { seen: !x.seen }) : x);
+    await env.ND.put('ideas', JSON.stringify(out));
+    return json({ ok: true });
+  }
   if (path === 'subs') {
     // Live from Stripe: every subscription, grouped by product, plan and status. Money is before discounts and tax.
     if (!env.STRIPE_SECRET_KEY) return json({ error: 'Stripe is not set up.' }, 400);
@@ -1557,6 +1582,16 @@ async function syncSub(env, subId) {
   if (!sub) throw new Error('subscription read failed'); // Stripe will retry the webhook
   const s = await subOf(env, code);
   if (!s) return;
+  // Why they cancelled: the answer to the cancel question in Stripe's customer portal, kept once per subscription.
+  const cd = sub.cancellation_details || {};
+  if ((cd.feedback || cd.comment) && (sub.cancel_at_period_end || sub.cancel_at || sub.status === 'canceled') && !(await env.ND.get('cxl:' + subId))) {
+    await env.ND.put('cxl:' + subId, '1', { expirationTtl: 400 * 86400 });
+    const it = sub.items && sub.items.data && sub.items.data[0], pid = it && it.price && it.price.id;
+    const plan = Object.keys(env).find(k => /^(STRIPE|GD)_PRICE_/.test(k) && env[k] === pid) || '';
+    const cx = JSON.parse((await env.ND.get('cancels')) || '[]');
+    cx.unshift({ at: Date.now(), code, plan: plan.replace(/^STRIPE_PRICE_/, 'NeuroDough ').replace(/^GD_PRICE_/, 'GameDough ').replace(/_/g, ' ').toLowerCase(), feedback: cd.feedback || '', comment: String(cd.comment || '').slice(0, 1500), since: (sub.created || 0) * 1000 });
+    await env.ND.put('cancels', JSON.stringify(cx.slice(0, 500)));
+  }
   s.status = sub.status; s.cancelAt = sub.cancel_at || null; s.updated = Date.now();
   s.trialEnd = sub.status === 'trialing' && sub.trial_end ? sub.trial_end * 1000 : null;
   if (sub.status === 'active') s.paidOnce = true; // the first real payment went through
