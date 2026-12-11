@@ -1289,6 +1289,35 @@ async function adminApi(path, req, env) {
   if (!same) return json({ error: 'Wrong review key.' }, 403);
   const pend = await listGet(env, 'gallery:pending'), list = await listGet(env, 'gallery:list');
   const setStatus = async (entry, status) => { if (!entry || !entry.code) return; const f = await loadB(env, entry.code); const it = f.games.find(g => g.gid === entry.gid); if (it) { it.gallery = status; await saveB(env, entry.code, f); } };
+  if (path === 'subs') {
+    // Live from Stripe: every subscription, grouped by product, plan and status. Money is before discounts and tax.
+    if (!env.STRIPE_SECRET_KEY) return json({ error: 'Stripe is not set up.' }, 400);
+    const names = {}, P = (k, prod, plan, per) => { if (env[k]) names[env[k]] = { prod, plan, per }; };
+    [['', 'NeuroDough'], ['PLUS_', 'Plus'], ['FAMILY_', 'Family'], ['MAX_', 'Max']].forEach(([k, n]) => { P('STRIPE_PRICE_' + k + 'MONTHLY', 'NeuroDough', n, 'monthly'); P('STRIPE_PRICE_' + k + 'YEARLY', 'NeuroDough', n, 'yearly'); });
+    [['', 'GameDough'], ['PLUS_', 'Plus']].forEach(([k, n]) => { P('GD_PRICE_' + k + 'MONTHLY', 'GameDough', n, 'monthly'); P('GD_PRICE_' + k + 'YEARLY', 'GameDough', n, 'yearly'); });
+    const rows = {}, tot = { active: 0, trialing: 0, past_due: 0, ending: 0, mrr: 0, new30: 0, ended30: 0 };
+    const since = Date.now() / 1000 - 30 * 86400;
+    let after = '', pages = 0, more = true, err = null;
+    while (more && pages < 20) {
+      const r = await stripe(env, 'GET', 'subscriptions?status=all&limit=100' + (after ? '&starting_after=' + after : ''));
+      if (!r || !r.data) { err = 'Stripe did not answer. Check that the Stripe key can read subscriptions.'; break; }
+      for (const sub of r.data) {
+        const it = sub.items && sub.items.data && sub.items.data[0], pr = it && it.price, nm = (pr && names[pr.id]) || { prod: 'Other', plan: (pr && (pr.nickname || pr.id)) || '?', per: (pr && pr.recurring && pr.recurring.interval === 'year') ? 'yearly' : 'monthly' };
+        const live = ['active', 'trialing', 'past_due'].includes(sub.status);
+        if (sub.status === 'canceled' && sub.ended_at && sub.ended_at > since) tot.ended30++;
+        if (!live) continue;
+        if (sub.created > since) tot.new30++;
+        const k = nm.prod + '|' + nm.plan + '|' + nm.per, row = rows[k] = rows[k] || { prod: nm.prod, plan: nm.plan, per: nm.per, active: 0, trialing: 0, past_due: 0, ending: 0 };
+        row[sub.status]++; tot[sub.status]++;
+        if (sub.cancel_at_period_end || sub.cancel_at) { row.ending++; tot.ending++; }
+        if (sub.status === 'active' && pr && pr.unit_amount) tot.mrr += (pr.unit_amount * (it.quantity || 1)) / (pr.recurring && pr.recurring.interval === 'year' ? 12 : 1) / 100;
+      }
+      more = !!r.has_more; after = r.data.length ? r.data[r.data.length - 1].id : ''; pages++;
+    }
+    const order = { NeuroDough: 0, GameDough: 1, Other: 2 }, po = { NeuroDough: 0, GameDough: 0, Plus: 1, Family: 2, Max: 3 };
+    const list = Object.values(rows).sort((x, y) => (order[x.prod] - order[y.prod]) || ((po[x.plan] ?? 9) - (po[y.plan] ?? 9)) || x.per.localeCompare(y.per));
+    return json({ error: err, rows: list, tot: Object.assign(tot, { mrr: Math.round(tot.mrr * 100) / 100 }), capped: more, at: Date.now() });
+  }
   if (path === 'ai-health') {
     // A tiny test call (about a hundredth of a cent) to see whether the AI works right now.
     let ok = false, status = 0, kind = null, detail = '';

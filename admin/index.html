@@ -75,6 +75,8 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 <h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 44px">Gallery review</h1>
 <div id="aGate" class="nd-row"><label for="aKey" style="font-weight: 800">Review key</label><input id="aKey" type="password" class="nd-in" style="max-width: 320px" autocomplete="off"><button id="aGo" class="nd-btn" type="button">Open</button><p id="aErr" class="nd-err" role="alert"></p></div>
 <div id="aApp" hidden style="display: flex; flex-direction: column; gap: 18px">
+<div id="aSubs" class="nd-card" style="display: flex; flex-direction: column; gap: 10px"><div class="nd-row" style="justify-content: space-between; align-items: center"><h2 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 24px">Subscribers</h2><button id="sRef" type="button" class="nd-btn alt">Refresh</button></div>
+<div id="sTot" class="nd-row" style="gap: 10px"></div><div id="sTable" style="overflow-x: auto"></div><p id="sNote" class="nd-small" style="margin: 0; font-size: 14px"></p></div>
 <div id="aAi" class="nd-card" role="status" style="display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 24px">AI status</h2><p id="aAiText" style="margin: 0; font-weight: 800">Checking...</p><p id="aAiMore" class="nd-small" style="margin: 0; font-size: 15px"></p><div class="nd-row"><button id="aAiCheck" type="button" class="nd-btn alt">Check again</button><button id="aAiClear" type="button" class="nd-btn alt" hidden>Clear the alert</button><button id="aMailTest" type="button" class="nd-btn alt">Send a test email</button></div><p id="aMailMsg" class="nd-small" role="status" style="margin: 0; font-size: 15px"></p></div>
 <p class="nd-small" style="font-size: 16px">Play each game before approving it. Check it's fun, works, has nothing unsuitable for young kids, no real names or personal details, and no famous characters or brands.</p>
 <h2 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 28px">Waiting for review</h2><div id="aPend" style="display: flex; flex-direction: column; gap: 16px"></div>
@@ -156,6 +158,17 @@ async function mbLoad(d){d=d||await call('mb-list');if(d.error)return;
 async function vLoad(d){d=d||await call('tts-voice');if(d.error)return;$('vId').value=d.isDefault?'':d.voice;$('vMsg').textContent='Using '+(d.isDefault?'the standard voice':'voice '+d.voice)+'.'}
 $('vHear').onclick=async()=>{$('vMsg').textContent='Making a sample...';const r=await fetch('/api/admin/tts-sample',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key,voice:$('vId').value.trim()})});if(!r.ok){let d={};try{d=await r.json()}catch(e){}$('vMsg').textContent=d.error||'That voice could not be played.';return}const au=$('vAudio');au.src=URL.createObjectURL(await r.blob());$('vMsg').textContent='Playing the sample.';au.play().catch(()=>{})};
 $('vSave').onclick=async()=>{const d=await call('tts-voice',{voice:$('vId').value.trim()});if(d.error){$('vMsg').textContent=d.error;return}vLoad(d)};
+// ---- Subscribers (live from Stripe)
+async function sLoad(){const b=$('sRef');b.disabled=true;$('sNote').textContent='Asking Stripe...';const d=await call('subs');b.disabled=false;
+  if(d.error&&!d.rows){$('sNote').textContent=d.error;return}const t=d.tot,box=$('sTot');box.textContent='';
+  [['Paying',t.active],['On free trial',t.trialing],['Payment problem',t.past_due],['Cancelling',t.ending],['New, last 30 days',t.new30],['Ended, last 30 days',t.ended30],['Monthly income','C$'+t.mrr.toFixed(2)]].forEach(([l,v])=>{
+    const c=document.createElement('div');c.style.cssText='background:#F6F2FB;border-radius:14px;padding:10px 14px;min-width:112px';const n=document.createElement('div');n.style.cssText='font:600 26px Fredoka,sans-serif';n.textContent=v;
+    const k=document.createElement('div');k.className='nd-small';k.style.fontSize='14px';k.textContent=l;c.append(n,k);box.appendChild(c)});
+  const tb=$('sTable');tb.textContent='';if(!d.rows.length){tb.textContent='No subscribers yet.'}else{const T=document.createElement('table');T.style.cssText='border-collapse:collapse;width:100%;font-size:15px';
+    const H=['Site','Plan','Billing','Paying','Trial','Payment problem','Cancelling'];const tr=document.createElement('tr');H.forEach((h,i)=>{const th=document.createElement('th');th.textContent=h;th.style.cssText='text-align:'+(i>2?'right':'left')+';padding:6px 8px;border-bottom:2px solid #d9cfe6';tr.appendChild(th)});T.appendChild(tr);
+    d.rows.forEach(r=>{const tr=document.createElement('tr');[r.prod,r.plan,r.per,r.active,r.trialing,r.past_due,r.ending].forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;td.style.cssText='text-align:'+(i>2?'right':'left')+';padding:6px 8px;border-bottom:1px solid #eee6f5';tr.appendChild(td)});T.appendChild(tr)});tb.appendChild(T)}
+  $('sNote').textContent=(d.error?d.error+' ':'')+'Live from Stripe at '+new Date(d.at).toLocaleTimeString()+'. Monthly income counts paying plans only (yearly divided by 12), before discounts and tax. Free codes from this page and school codes are not Stripe subscriptions, so they are not counted here.'+(d.capped?' Only the first 2,000 subscriptions were counted.':'')}
+$('sRef').onclick=sLoad;
 // ---- DoughPhonics sounds
 let phD=null,phCur=null,phTakes=[],phAC=null;const phAC0=()=>phAC||(phAC=new (window.AudioContext||window.webkitAudioContext)());
 async function phLoad(d){d=d||await call('ph-list');if(d.error)return;phD=d;$('phKey').textContent=d.keySet?'':'Add your ElevenLabs key in Cloudflare (a secret called ELEVENLABS_API_KEY) to make takes. Uploading recordings works without it.';
@@ -225,7 +238,7 @@ function phWav(t){const R=22050,f=t.sr/R,seg=t.d.subarray(t.s0,t.s1),m=Math.max(
   const by=new Uint8Array(b.buffer);let s='';for(let i=0;i<by.length;i+=8192)s+=String.fromCharCode.apply(null,by.subarray(i,i+8192));return btoa(s)}
 $('aAiCheck').onclick=aiStatus;$('aMailTest').onclick=async()=>{const m=$('aMailMsg');m.textContent='Sending...';const d=await call('mail-test');m.textContent=d.error?d.error:'Sent to '+d.to+'. Check that inbox (and its spam folder).'};$('aAiClear').onclick=async()=>{await call('ai-clear');aiStatus()};
 function show(d){
-  $('aGate').hidden=true;$('aApp').hidden=false;if(!show.ai){show.ai=1;aiStatus();mbLoad();vLoad();phLoad()}
+  $('aGate').hidden=true;$('aApp').hidden=false;if(!show.ai){show.ai=1;aiStatus();mbLoad();vLoad();phLoad();sLoad()}
   const P=$('aPend');P.textContent='';if(!d.pending.length){P.textContent='Nothing waiting. Nice!'}
   d.pending.forEach(g=>{const c=document.createElement('div');c.className='nd-card';c.style.cssText='display:flex;flex-direction:column;gap:10px';
     const h=document.createElement('strong');h.style.cssText='font:600 22px Fredoka,sans-serif';h.textContent=g.title+' (by '+g.maker+', sent '+new Date(g.submitted).toLocaleString()+')';
