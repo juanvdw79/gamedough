@@ -1650,7 +1650,7 @@ async function billing(path, req, env, origin, gdOrigin) {
       allow_promotion_codes: 'true', 'automatic_tax[enabled]': 'true', integration_identifier: 'hosted_web_0001',
       'metadata[plan]': plan, 'metadata[product]': isGd ? 'gd' : 'nd', 'subscription_data[metadata][product]': isGd ? 'gamedough' : 'neurodough', 'subscription_data[metadata][plan]': plan,
     };
-    const days = !isGd && plan.endsWith('monthly') ? trialDays(env) : 0;
+    const days = !isGd && !body.signedIn && plan.endsWith('monthly') ? trialDays(env) : 0; // signed-in families already have NeuroDough: no trial
     if (days) {
       Object.assign(params, { 'subscription_data[trial_period_days]': String(days), payment_method_collection: 'always', 'metadata[trial]': '1' });
       const dev = String(body.device || ''); if (/^[A-Za-z0-9-]{16,64}$/.test(dev)) params['metadata[dev]'] = dev;
@@ -1708,7 +1708,10 @@ async function billing(path, req, env, origin, gdOrigin) {
     const isGdSub = sub.product === 'gd';
     const pp = { customer: sub.customer, return_url: isGdSub ? gdOrigin + '/build/' : origin + '/#start' };
     if (isGdSub && env.STRIPE_PORTAL_GD) pp.configuration = env.STRIPE_PORTAL_GD;
-    const ps = await stripe(env, 'POST', 'billing_portal/sessions', pp);
+    // From the pricing cards: open straight on Stripe's "change your plan" page.
+    if (body.change && sub.subscription && sub.status !== 'canceled') Object.assign(pp, { 'flow_data[type]': 'subscription_update', 'flow_data[subscription_update][subscription]': sub.subscription });
+    let ps = await stripe(env, 'POST', 'billing_portal/sessions', pp);
+    if (!(ps && ps.url) && pp['flow_data[type]']) { delete pp['flow_data[type]']; delete pp['flow_data[subscription_update][subscription]']; ps = await stripe(env, 'POST', 'billing_portal/sessions', pp); }
     return ps && ps.url ? json({ url: ps.url }) : json({ error: 'Could not open subscription settings. Please try again.' }, 502);
   }
   return json({ error: 'Not found.' }, 404);

@@ -150,7 +150,7 @@ a:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{
 <button type="button" class="nd-btn" data-plan="max" style="align-self: flex-start; margin-top: auto"><span class="nd-cta" data-m="Start 7-day free trial" data-y="Choose Max">Choose Max</span></button>
 </div>
 </div>
-<div class="nd-card" style="max-width: 1100px; background: #EEF4FF; border-color: #B9CDF5">
+<div id="ndTrialBox" class="nd-card" style="max-width: 1100px; background: #EEF4FF; border-color: #B9CDF5">
 <h3 style="margin: 0 0 8px; font-family: Fredoka, sans-serif; font-size: 20px">Try any monthly plan free for 7 days</h3>
 <p style="margin: 0; line-height: 1.6">The trial includes 1 game, 3 changes and 10 helper messages; the plan&#39;s full games start when the trial ends. Cancel before then from your NeuroDough page and you won&#39;t be charged. Stripe asks for a card when the trial starts. One free trial per family.</p>
 </div>
@@ -166,11 +166,16 @@ function paint(){document.querySelectorAll(".nd-per").forEach(function(b){var on
 document.querySelectorAll(".nd-price").forEach(function(e){e.textContent=per==="yearly"?e.dataset.y:e.dataset.m});
 document.querySelectorAll(".nd-unit").forEach(function(e){e.textContent=per==="yearly"?"a year":"a month"});
 document.querySelectorAll(".nd-note").forEach(function(e){e.textContent=per==="yearly"?e.dataset.y:e.dataset.m});
-document.querySelectorAll(".nd-cta").forEach(function(e){e.textContent=per==="yearly"?e.dataset.y:e.dataset.m})}
+document.querySelectorAll(".nd-cta").forEach(function(e){e.textContent=per==="yearly"?e.dataset.y:e.dataset.m});
+var me=window.ndPlan,ORD=["standard","plus","family","max"],NM={standard:"NeuroDough",plus:"Plus",family:"Family",max:"Max"},tb=document.getElementById("ndTrialBox");if(tb)tb.hidden=!!me;
+if(me){document.querySelectorAll(".nd-note").forEach(function(e){if(per!=="yearly")e.textContent="Billed monthly. Cancel any time."});
+  document.querySelectorAll("[data-plan]").forEach(function(b){var p=b.dataset.plan,c=b.querySelector(".nd-cta");if(!c)return;var cur=p===me.tier;
+    c.textContent=cur?"Your plan":(ORD.indexOf(p)>ORD.indexOf(me.tier)?"Upgrade to ":"Switch to ")+NM[p];b.disabled=cur;b.style.opacity=cur?".6":""})}}
+window.ndPricingPaint=paint;
 document.querySelectorAll(".nd-per").forEach(function(b){b.onclick=function(){per=b.dataset.per;paint()}});paint();
-document.querySelectorAll("[data-plan]").forEach(function(b){b.onclick=function(){var all=document.querySelectorAll("[data-plan]");all.forEach(function(x){x.disabled=true});var e=document.getElementById("ndPayErr");e.textContent="";var t=b.innerHTML;b.textContent="Opening checkout...";
+document.querySelectorAll("[data-plan]").forEach(function(b){b.onclick=function(){if(window.ndPlan&&window.ndPlan.billing&&window.ndChangePlan){window.ndChangePlan(b);return}var all=document.querySelectorAll("[data-plan]");all.forEach(function(x){x.disabled=true});var e=document.getElementById("ndPayErr");e.textContent="";var t=b.innerHTML;b.textContent="Opening checkout...";
 var plan=(b.dataset.plan==="standard"?"":b.dataset.plan+"_")+per;
-fetch("/api/nd/checkout",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({plan:plan,device:(function(){try{return localStorage.getItem("nd-device")||""}catch(x){return ""}})(),rid:(window.crypto&&crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2,12))})}).then(function(r){return r.json()}).then(function(d){if(d.url){location.href=d.url;return}throw new Error(d.error||"Checkout could not start.")})
+fetch("/api/nd/checkout",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({plan:plan,signedIn:!!window.ndPlan,device:(function(){try{return localStorage.getItem("nd-device")||""}catch(x){return ""}})(),rid:(window.crypto&&crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2,12))})}).then(function(r){return r.json()}).then(function(d){if(d.url){location.href=d.url;return}throw new Error(d.error||"Checkout could not start.")})
 .catch(function(err){e.textContent=err.message||"Checkout could not start. Please try again.";b.innerHTML=t;paint();all.forEach(function(x){x.disabled=false})})}})})();</script>
 </section>
 
@@ -378,6 +383,7 @@ function renderTrial(){const t=st.trial;$('ndTrial').hidden=!t;if(!t)return;
   $('ndTrialP').textContent=t.ends?'Your trial includes 1 game, 3 changes and 10 helper messages. Your '+nm+' plan starts on '+trialDay()+', with its full games and changes. To cancel before then, use Manage subscription below; you won’t be charged.':'Your trial includes 1 game, 3 changes and 10 helper messages. Your '+nm+' plan starts once the first payment goes through.'}
 function render(){
   $('ndGate').hidden=true;$('ndApp').hidden=false;renderTrial();
+  window.ndPlan={tier:st.trial?(st.trial.plan||'standard'):(st.tier||'standard'),billing:!!st.billing};if(window.ndPricingPaint)ndPricingPaint();
   intro(['#how','#pricing','#bulk'].includes(location.hash)); // signed in: hide the intro, How it works and Pricing
   const planning=st.games.length>0&&!st.chatBuilt&&st.messages.length>0;
   const fold=st.games.length>0&&(!chatOpen||st.chatBuilt);$('ndChatBox').hidden=fold;$('ndChatToggle').hidden=!planning;$('ndChatToggle').textContent=fold?'Show the chat for your next game':'Hide the chat';
@@ -694,6 +700,7 @@ $('ndSwapLater').onclick=()=>newPlan();
 async function buy(item,btn){const t=btn.textContent;btn.disabled=true;btn.textContent='Opening checkout...';$('ndErr').textContent='';
   const d=await post('topup',{item,rid:(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2,12))});
   if(d.url){location.href=d.url;return}btn.disabled=false;btn.textContent=t;$('ndErr').textContent=d.error}
+window.ndChangePlan=async b=>{const t=b.innerHTML;b.disabled=true;b.textContent='Opening your plan...';const d=await post('portal',{change:true});if(d.url){location.href=d.url;return}b.innerHTML=t;b.disabled=false;const e=document.getElementById('ndPayErr');if(e)e.textContent=d.error||'Your plan page could not open. Please try again.';if(window.ndPricingPaint)ndPricingPaint()};
 async function upgrade(){if(st.billing){const d=await post('portal');if(d.url){location.href=d.url;return}$('ndErr').textContent=d.error}else{intro(true);location.hash='#pricing';const t=$('pricing');if(t)t.scrollIntoView({behavior:'smooth'})}}
 $('ndBuyGame').onclick=()=>buy('game',$('ndBuyGame'));
 $('ndUpgrade').onclick=()=>upgrade();
@@ -703,7 +710,7 @@ $('ndMusic').onclick=()=>Music.toggle();
 $('ndDevs').onclick=async()=>{const d=await post('devices-reset');if(d.error){$('ndErr').textContent=d.error;return}st=d;$('ndDevs').hidden=true;$('ndErr').style.color='#0E6E66';$('ndErr').textContent='Other devices are signed out. They can sign in again with your code.';setTimeout(()=>{$('ndErr').textContent='';$('ndErr').style.color=''},6000)};
 $('ndChatToggle').onclick=()=>{chatOpen=!chatOpen;render();if(chatOpen)$('ndChatBox').scrollIntoView({behavior:'smooth',block:'start'})};
 $('ndHow').onclick=()=>{intro(true);$('how').scrollIntoView({behavior:'smooth',block:'start'})};
-$('ndOut').onclick=()=>{selGid=null;intro(true);chatOpen=false;try{localStorage.removeItem('nd-code')}catch(e){}code='';st=null;$('ndApp').hidden=true;$('ndGate').hidden=false;$('ndCode').value='';$('ndConsent').checked=false};
+$('ndOut').onclick=()=>{window.ndPlan=null;if(window.ndPricingPaint)ndPricingPaint();selGid=null;intro(true);chatOpen=false;try{localStorage.removeItem('nd-code')}catch(e){}code='';st=null;$('ndApp').hidden=true;$('ndGate').hidden=false;$('ndCode').value='';$('ndConsent').checked=false};
 $('ndDel').onclick=()=>{$('ndDelYes').hidden=false;$('ndDel').hidden=true;setTimeout(()=>{$('ndDelYes').hidden=true;$('ndDel').hidden=false},8000)};
 $('ndDelYes').onclick=async()=>{const d=await post('delete');if(d.error){$('ndErr').textContent=d.error;return}$('ndOut').click();$('ndGateErr').textContent='Everything has been deleted.'};
 addEventListener('message',e=>{
