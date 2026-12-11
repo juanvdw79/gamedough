@@ -47,6 +47,8 @@
   },
   // Secrets are set in the Cloudflare dashboard, never here: ANTHROPIC_API_KEY, ND_CODES, BUILD_CODES, ADMIN_KEY,
   // STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET.
+  // Email alerts (school and clinic requests, AI problems), sent from alerts@gamedough.ca
+  "send_email": [{ "name": "MAIL" }],
   // Hourly check for Auto Build games that are due
   "triggers": { "crons": ["7 * * * *"] }
 }

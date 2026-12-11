@@ -75,7 +75,7 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 <h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 44px">Gallery review</h1>
 <div id="aGate" class="nd-row"><label for="aKey" style="font-weight: 800">Review key</label><input id="aKey" type="password" class="nd-in" style="max-width: 320px" autocomplete="off"><button id="aGo" class="nd-btn" type="button">Open</button><p id="aErr" class="nd-err" role="alert"></p></div>
 <div id="aApp" hidden style="display: flex; flex-direction: column; gap: 18px">
-<div id="aAi" class="nd-card" role="status" style="display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 24px">AI status</h2><p id="aAiText" style="margin: 0; font-weight: 800">Checking...</p><p id="aAiMore" class="nd-small" style="margin: 0; font-size: 15px"></p><div class="nd-row"><button id="aAiCheck" type="button" class="nd-btn alt">Check again</button><button id="aAiClear" type="button" class="nd-btn alt" hidden>Clear the alert</button></div></div>
+<div id="aAi" class="nd-card" role="status" style="display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 24px">AI status</h2><p id="aAiText" style="margin: 0; font-weight: 800">Checking...</p><p id="aAiMore" class="nd-small" style="margin: 0; font-size: 15px"></p><div class="nd-row"><button id="aAiCheck" type="button" class="nd-btn alt">Check again</button><button id="aAiClear" type="button" class="nd-btn alt" hidden>Clear the alert</button><button id="aMailTest" type="button" class="nd-btn alt">Send a test email</button></div><p id="aMailMsg" class="nd-small" role="status" style="margin: 0; font-size: 15px"></p></div>
 <p class="nd-small" style="font-size: 16px">Play each game before approving it. Check it's fun, works, has nothing unsuitable for young kids, no real names or personal details, and no famous characters or brands.</p>
 <h2 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 28px">Waiting for review</h2><div id="aPend" style="display: flex; flex-direction: column; gap: 16px"></div>
 <h2 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 28px">In the gallery</h2><div id="aLive" style="display: flex; flex-direction: column; gap: 10px"></div>
@@ -113,7 +113,7 @@ async function aiStatus(){
   tx.textContent=d.ok?'The AI is working.':'The AI is not working right now. '+d.detail;
   mo.textContent=al?(d.ok&&al.fixed?'Last problem: '+when(al.first)+' to '+when(al.fixed)+'. '+(al.count>1?al.count+' alerts. ':''):'Problem since '+when(al.first)+'. ')+'Error '+al.status+': '+al.msg:'';
   $('aAiClear').hidden=!al}
-$('aAiCheck').onclick=aiStatus;$('aAiClear').onclick=async()=>{await call('ai-clear');aiStatus()};
+$('aAiCheck').onclick=aiStatus;$('aMailTest').onclick=async()=>{const m=$('aMailMsg');m.textContent='Sending...';const d=await call('mail-test');m.textContent=d.error?d.error:'Sent to '+d.to+'. Check that inbox (and its spam folder).'};$('aAiClear').onclick=async()=>{await call('ai-clear');aiStatus()};
 function show(d){
   $('aGate').hidden=true;$('aApp').hidden=false;if(!show.ai){show.ai=1;aiStatus()}
   const P=$('aPend');P.textContent='';if(!d.pending.length){P.textContent='Nothing waiting. Nice!'}

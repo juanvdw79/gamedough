@@ -958,10 +958,14 @@ const clean = (v, n) => String(v || '').replace(/[\u0000-\u001f]/g, ' ').trim().
 
 // Email alerts to you (needs the MAIL email binding; does nothing without it)
 async function notify(env, subject, text, replyTo) {
-  if (!env.MAIL) return;
+  if (!env.MAIL) return { ok: false, error: 'Email sending is not connected to the site yet.' };
   try {
     await env.MAIL.send({ from: { email: 'alerts@gamedough.ca', name: 'NeuroDough' }, to: env.ALERT_TO || 'hello@gamedough.ca', subject: subject.slice(0, 200), text, ...(replyTo ? { replyTo } : {}) });
-  } catch (e) { console.log(JSON.stringify({ nd: 'alert_failed', code: e && (e.code || e.name), msg: String(e && e.message || e).slice(0, 200) })); }
+    return { ok: true };
+  } catch (e) {
+    console.log(JSON.stringify({ nd: 'alert_failed', code: e && (e.code || e.name), msg: String(e && e.message || e).slice(0, 200) }));
+    return { ok: false, error: 'The email was not sent: ' + String((e && (e.code || e.message)) || e).slice(0, 160) };
+  }
 }
 
 async function bulkRequest(req, env) {
@@ -1039,6 +1043,10 @@ async function adminApi(path, req, env) {
     const alert = JSON.parse((await env.ND.get('alert:ai')) || 'null');
     if (ok && alert && !alert.fixed) { alert.fixed = Date.now(); await env.ND.put('alert:ai', JSON.stringify(alert)); }
     return json({ ok, status, detail, alert });
+  }
+  if (path === 'mail-test') {
+    const r = await notify(env, 'Test email from your GameDough site', 'This is a test. Alerts for school and clinic requests and for AI problems will arrive like this.\n\nSent from https://gamedough.ca/admin/');
+    return json(r.ok ? { ok: true, to: env.ALERT_TO || 'hello@gamedough.ca' } : { error: r.error }, r.ok ? 200 : 502);
   }
   if (path === 'ai-clear') { await env.ND.delete('alert:ai'); return json({ ok: true }); }
   if (path === 'list') return json({ pending: pend.map(({ code, ...x }) => x), live: list.map(({ code, ...x }) => x) });
