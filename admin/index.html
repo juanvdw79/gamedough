@@ -75,6 +75,7 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 <h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 44px">Gallery review</h1>
 <div id="aGate" class="nd-row"><label for="aKey" style="font-weight: 800">Review key</label><input id="aKey" type="password" class="nd-in" style="max-width: 320px" autocomplete="off"><button id="aGo" class="nd-btn" type="button">Open</button><p id="aErr" class="nd-err" role="alert"></p></div>
 <div id="aApp" hidden style="display: flex; flex-direction: column; gap: 18px">
+<div id="aAi" class="nd-card" role="status" style="display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 24px">AI status</h2><p id="aAiText" style="margin: 0; font-weight: 800">Checking...</p><p id="aAiMore" class="nd-small" style="margin: 0; font-size: 15px"></p><div class="nd-row"><button id="aAiCheck" type="button" class="nd-btn alt">Check again</button><button id="aAiClear" type="button" class="nd-btn alt" hidden>Clear the alert</button></div></div>
 <p class="nd-small" style="font-size: 16px">Play each game before approving it. Check it's fun, works, has nothing unsuitable for young kids, no real names or personal details, and no famous characters or brands.</p>
 <h2 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 28px">Waiting for review</h2><div id="aPend" style="display: flex; flex-direction: column; gap: 16px"></div>
 <h2 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 28px">In the gallery</h2><div id="aLive" style="display: flex; flex-direction: column; gap: 10px"></div>
@@ -104,8 +105,17 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 (function(){
 const $=id=>document.getElementById(id);let key='';try{key=localStorage.getItem('gd-admin')||''}catch(e){}
 async function call(path,body){const r=await fetch('/api/admin/'+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({key},body||{}))});let d={};try{d=await r.json()}catch(e){d={error:'Something went wrong.'}}return d}
+async function aiStatus(){
+  const b=$('aAi'),tx=$('aAiText'),mo=$('aAiMore');tx.textContent='Checking...';mo.textContent='';
+  const d=await call('ai-health');if(d.error){tx.textContent=d.error;return}
+  const al=d.alert,when=x=>new Date(x).toLocaleString();
+  b.style.background=d.ok?'#E9F8EE':'#FFF0EE';b.style.borderColor=d.ok?'#9FDDB4':'#F3B2A8';
+  tx.textContent=d.ok?'The AI is working.':'The AI is not working right now. '+d.detail;
+  mo.textContent=al?(d.ok&&al.fixed?'Last problem: '+when(al.first)+' to '+when(al.fixed)+'. '+(al.count>1?al.count+' alerts. ':''):'Problem since '+when(al.first)+'. ')+'Error '+al.status+': '+al.msg:'';
+  $('aAiClear').hidden=!al}
+$('aAiCheck').onclick=aiStatus;$('aAiClear').onclick=async()=>{await call('ai-clear');aiStatus()};
 function show(d){
-  $('aGate').hidden=true;$('aApp').hidden=false;
+  $('aGate').hidden=true;$('aApp').hidden=false;if(!show.ai){show.ai=1;aiStatus()}
   const P=$('aPend');P.textContent='';if(!d.pending.length){P.textContent='Nothing waiting. Nice!'}
   d.pending.forEach(g=>{const c=document.createElement('div');c.className='nd-card';c.style.cssText='display:flex;flex-direction:column;gap:10px';
     const h=document.createElement('strong');h.style.cssText='font:600 22px Fredoka,sans-serif';h.textContent=g.title+' (by '+g.maker+', sent '+new Date(g.submitted).toLocaleString()+')';

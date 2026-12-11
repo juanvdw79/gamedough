@@ -356,7 +356,7 @@ function renderCheck(){
   const n=st.games.filter(g=>!g.checked).length,b=$('ndCheck');
   const making=st.busy&&st.job&&st.job.auto;
   b.hidden=!n&&!making;
-  b.textContent=(n?(n===1?'1 new game from Auto Build is ready for you to check.':n+' new games from Auto Build are ready for you to check.')+' It shows on the Play page once you say it looks good.':'')+(making?(n?' ':'')+'Auto Build is making a new game right now.':'');
+  b.textContent=(n?(n===1?'1 new game from Auto Build is ready for you to check.':n+' new games from Auto Build are ready for you to check.')+(n===1?' It shows':' They show')+' on the Play page once you say '+(n===1?'it looks':'they look')+' good.':'')+(making?(n?' ':'')+'Auto Build is making a new game right now.':'');
 }
 function choices(name,legend,list,val,multi){
   const fs=el('fieldset');fs.className='nd-fs';const lg=el('legend',null,legend);fs.appendChild(lg);const wrap=el('div');

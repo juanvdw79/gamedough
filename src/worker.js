@@ -199,7 +199,36 @@ async function factsFor(env, plan) {
 }
 
 async function claude(env, body) {
-  return fetch(API, { method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const r = await fetch(API, { method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok && [400, 401, 403].includes(r.status)) {
+    try { const t = await r.clone().text(); const k = aiProblem(r.status, t); if (k) await aiAlert(env, k, r.status, t); } catch (e) {}
+  }
+  return r;
+}
+// Billing or key problems with the AI: the site can't build anything until they're fixed, so tell the owner.
+function aiProblem(status, text) {
+  if (/credit balance|billing|purchase credits|insufficient/i.test(text)) return 'credits';
+  if (status === 401) return 'key';
+  if (status === 403) return 'access';
+  return null;
+}
+const AI_FIX = {
+  credits: 'Your Claude API credits have run out. Add credits, and turn on auto-reload, at platform.claude.com/settings/billing.',
+  key: 'The Claude API key was refused. It may have been deleted or changed: make a new key in the Claude Console and save it as ANTHROPIC_API_KEY in Cloudflare.',
+  access: 'The Claude API refused access for this account. Check the Claude Console for any notice on your organisation.',
+};
+async function aiAlert(env, kind, status, text) {
+  if (!env.ND) return;
+  const now = Date.now(), a = JSON.parse((await env.ND.get('alert:ai')) || 'null');
+  if (a && a.kind === kind && now - a.last < 10 * 60 * 1000) return; // already known; don't write on every failure
+  const msg = String(text || '').replace(/sk-ant-[\w-]+/g, '[key]').slice(0, 300);
+  const n = { kind, status, msg, first: a && !a.fixed ? a.first : now, last: now, count: (a && !a.fixed ? a.count : 0) + 1, mailed: a && !a.fixed ? a.mailed || 0 : 0 };
+  if (now - n.mailed > 6 * 3600 * 1000) {
+    await notify(env, 'NeuroDough and GameDough: the AI has stopped working', 'Game building, the helper chat and Auto Build are not working right now.\n\n' + AI_FIX[kind] + '\n\nError from the Claude API (' + status + '):\n' + msg + '\n\nSee the status at https://gamedough.ca/admin/');
+    n.mailed = now;
+  }
+  await env.ND.put('alert:ai', JSON.stringify(n));
+  console.log(JSON.stringify({ nd: 'ai_alert', kind, status }));
 }
 function extractHtml(t) {
   const lower = t.toLowerCase();
@@ -999,6 +1028,19 @@ async function adminApi(path, req, env) {
   if (!same) return json({ error: 'Wrong review key.' }, 403);
   const pend = await listGet(env, 'gallery:pending'), list = await listGet(env, 'gallery:list');
   const setStatus = async (entry, status) => { if (!entry || !entry.code) return; const f = await loadB(env, entry.code); const it = f.games.find(g => g.gid === entry.gid); if (it) { it.gallery = status; await saveB(env, entry.code, f); } };
+  if (path === 'ai-health') {
+    // A tiny test call (about a hundredth of a cent) to see whether the AI works right now.
+    let ok = false, status = 0, kind = null, detail = '';
+    try {
+      const r = await claude(env, { model: SCREEN_MODEL, max_tokens: 1, messages: [{ role: 'user', content: 'Hi' }] });
+      ok = r.ok; status = r.status;
+      if (!ok) { const t = await r.text(); kind = aiProblem(status, t); detail = kind ? AI_FIX[kind] : 'The Claude API answered with error ' + status + '. If it keeps happening, check status.claude.com.'; }
+    } catch (e) { detail = 'The Claude API could not be reached.'; }
+    const alert = JSON.parse((await env.ND.get('alert:ai')) || 'null');
+    if (ok && alert && !alert.fixed) { alert.fixed = Date.now(); await env.ND.put('alert:ai', JSON.stringify(alert)); }
+    return json({ ok, status, detail, alert });
+  }
+  if (path === 'ai-clear') { await env.ND.delete('alert:ai'); return json({ ok: true }); }
   if (path === 'list') return json({ pending: pend.map(({ code, ...x }) => x), live: list.map(({ code, ...x }) => x) });
   if (path === 'sharing' || path === 'sharing-reset' || path === 'sharing-block' || path === 'sharing-seen') {
     const c = normCode(body.code);
