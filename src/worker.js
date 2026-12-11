@@ -1,4 +1,5 @@
 import { SONGS, MOVES, timeline, songMs, compositionPlan } from './movement.js';
+import { PH_SOUNDS, PH_STEPS, PH_IDS } from './phonics.js';
 // GameDough Worker: serves the static site, plus the NeuroDough API.
 // Secrets (set in Cloudflare, never in this repository):
 //   ANTHROPIC_API_KEY  the Claude API key
@@ -1167,6 +1168,72 @@ async function mbAudio(p, req, env) {
   }
   return new Response(buf, { headers: { ...head, 'content-length': String(size) } });
 }
+// DoughPhonics sounds: one short clip per sound, chosen on the admin page and kept in KV.
+const PH_MODELS = { flash: 'eleven_flash_v2_5', multi: 'eleven_multilingual_v2', v3: 'eleven_v3' };
+async function phMeta(env) { return JSON.parse((await env.ND.get('ph:meta')) || '{}'); }
+async function phVoice(env) { return (await env.ND.get('ph:voice')) || await ttsVoice(env); }
+async function phList(env) {
+  const meta = await phMeta(env);
+  return PH_SOUNDS.map(x => Object.assign({}, x, { step: PH_STEPS.findIndex(st => st.includes(x.id)) + 1, audio: meta[x.id] ? '/ph/audio/' + x.id + '/' + meta[x.id].v + '.wav' : null, from: meta[x.id] ? meta[x.id].src : null, at: meta[x.id] ? meta[x.id].at : null, said: meta[x.id] ? meta[x.id].text : null }));
+}
+async function phSounds(env) {
+  if (!env.ND) return json({ sounds: [] });
+  const list = (await phList(env)).map(x => ({ id: x.id, show: x.show, like: x.like, step: x.step, audio: x.audio }));
+  return new Response(JSON.stringify({ steps: PH_STEPS, sounds: list }), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=60' } });
+}
+async function phAudio(p, env) {
+  const m = p.match(/^\/ph\/audio\/([a-z0-9]+)\/([a-z0-9]+)\.wav$/);
+  if (!m || !env.ND) return new Response('Not found', { status: 404 });
+  const buf = await env.ND.get('ph:audio:' + m[1] + ':' + m[2], 'arrayBuffer');
+  if (!buf) return new Response('Not found', { status: 404 });
+  return new Response(buf, { headers: { 'content-type': 'audio/wav', 'content-length': String(buf.byteLength), 'cache-control': 'public, max-age=31536000, immutable', 'access-control-allow-origin': '*' } });
+}
+async function phAdmin(path, body, env) {
+  if (path === 'ph-list') return json({ sounds: await phList(env), steps: PH_STEPS, keySet: !!env.ELEVENLABS_API_KEY, voice: (await env.ND.get('ph:voice')) || '', gameVoice: await ttsVoice(env) });
+  if (path === 'ph-voice') {
+    const v = String(body.voice || '').trim();
+    if (v && !/^[A-Za-z0-9]{10,40}$/.test(v)) return json({ error: 'That doesn\'t look like an ElevenLabs voice ID.' }, 400);
+    if (v) await env.ND.put('ph:voice', v); else await env.ND.delete('ph:voice');
+    return json({ ok: true });
+  }
+  if (path === 'ph-take') {
+    if (!env.ELEVENLABS_API_KEY) return json({ error: 'Add your ElevenLabs API key in Cloudflare first (a secret called ELEVENLABS_API_KEY).' }, 400);
+    const text = String(body.text || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    if (!text) return json({ error: 'Type what the voice should say.' }, 400);
+    const model = PH_MODELS[body.model] || PH_MODELS.multi;
+    const day = new Date().toISOString().slice(0, 10), n = parseInt((await env.ND.get('phday:' + day)) || '0', 10);
+    if (n >= 400) return json({ error: 'That is 400 takes today, the daily limit. Try again tomorrow.' }, 429);
+    await env.ND.put('phday:' + day, String(n + 1), { expirationTtl: 3 * 86400 });
+    const settings = model === 'eleven_v3' ? { stability: 0.5 } : { stability: 0.7, similarity_boost: 0.8, style: 0 };
+    try {
+      const r = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + await phVoice(env) + '?output_format=mp3_44100_128', { method: 'POST',
+        headers: { 'xi-api-key': env.ELEVENLABS_API_KEY, 'content-type': 'application/json', accept: 'audio/mpeg' },
+        body: JSON.stringify({ text, model_id: model, voice_settings: settings }) });
+      if (!r.ok) { const t = (await r.text()).slice(0, 300); console.log(JSON.stringify({ nd: 'ph-take', status: r.status, body: t })); return json({ error: 'ElevenLabs said no (error ' + r.status + '). ' + (r.status === 401 ? 'Check that your key has Text to Speech access.' : t.slice(0, 160)) }, 502); }
+      return new Response(await r.arrayBuffer(), { headers: { 'content-type': 'audio/mpeg', 'cache-control': 'no-store' } });
+    } catch (e) { return json({ error: 'ElevenLabs could not be reached.' }, 502); }
+  }
+  if (path === 'ph-save') {
+    const id = String(body.id || '');
+    if (!PH_IDS.has(id)) return json({ error: 'Unknown sound.' }, 400);
+    let bytes;
+    try { bytes = Uint8Array.from(atob(String(body.wav || '')), c => c.charCodeAt(0)); } catch (e) { return json({ error: 'That recording could not be read.' }, 400); }
+    const tag = String.fromCharCode(...bytes.slice(0, 4)) + String.fromCharCode(...bytes.slice(8, 12));
+    if (bytes.length < 100 || bytes.length > 400000 || tag !== 'RIFFWAVE') return json({ error: 'That recording could not be saved (it must be a short WAV clip).' }, 400);
+    const meta = await phMeta(env), old = meta[id], v = Date.now().toString(36);
+    await env.ND.put('ph:audio:' + id + ':' + v, bytes.buffer);
+    meta[id] = { v, at: Date.now(), src: body.src === 'upload' ? 'upload' : 'elevenlabs', text: String(body.text || '').slice(0, 60) };
+    await env.ND.put('ph:meta', JSON.stringify(meta));
+    if (old) await env.ND.delete('ph:audio:' + id + ':' + old.v);
+    return json({ ok: true, sounds: await phList(env) });
+  }
+  if (path === 'ph-off') {
+    const id = String(body.id || ''), meta = await phMeta(env);
+    if (meta[id]) { await env.ND.delete('ph:audio:' + id + ':' + meta[id].v); delete meta[id]; await env.ND.put('ph:meta', JSON.stringify(meta)); }
+    return json({ ok: true, sounds: await phList(env) });
+  }
+  return null;
+}
 async function mbAdminList(env) {
   const live = JSON.parse((await env.ND.get('mb:live')) || '{}'), drafts = JSON.parse((await env.ND.get('mb:drafts')) || '{}'), out = [];
   for (const x of SONGS) {
@@ -1240,6 +1307,7 @@ async function adminApi(path, req, env) {
     if (body.voice !== undefined) { const v = String(body.voice || '').trim(); if (v && !/^[A-Za-z0-9]{10,40}$/.test(v)) return json({ error: 'That doesn\'t look like an ElevenLabs voice ID.' }, 400); if (v) await env.ND.put('tts:voice', v); else await env.ND.delete('tts:voice'); }
     return json({ voice: await ttsVoice(env), isDefault: !(await env.ND.get('tts:voice')) });
   }
+  if (path.startsWith('ph-')) { const r = await phAdmin(path, body, env); if (r) return r; }
   if (path === 'mb-list') return json({ songs: await mbAdminList(env), keySet: !!env.ELEVENLABS_API_KEY });
   if (path === 'mb-make') return mbMake(env, String(body.id || ''));
   if (path === 'mb-status') { const r = await jobStatus(env, 'mb', String(body.id || ''), body.job); const st = await r.json(); return json(st.state === 'done' ? Object.assign(st, { songs: await mbAdminList(env) }) : st); }
@@ -1543,7 +1611,7 @@ export default {
     if (/(^|\.)doughphonics\.(ca|com)$/.test(url.hostname)) return Response.redirect('https://neurodough.ca/phonics/', 301);
     // neurodough.ca / .com: the NeuroDough site (its own pages under /nd-site/). The API and game player still work there.
     const ndHost = /(^|\.)neurodough\.(ca|com)$/.test(url.hostname);
-    if (ndHost && !p.startsWith('/api/') && !p.startsWith('/nd/play/') && !p.startsWith('/g/') && !p.startsWith('/mb/audio/')) {
+    if (ndHost && !p.startsWith('/api/') && !p.startsWith('/nd/play/') && !p.startsWith('/g/') && !p.startsWith('/mb/audio/') && !p.startsWith('/ph/audio/')) {
       let map = null, mm2;
       if (p === '/') map = '/nd-site/';
       else if (p === '/play/game' || p === '/play/game/') map = '/nd-site/play/game/';
@@ -1564,6 +1632,8 @@ export default {
     if (p.startsWith('/g/')) return play(p.slice(3).replace(/\/$/, ''), env);
     if (p === '/api/gallery') return galleryList(env);
     if (p === '/api/mb/songs') return mbSongs(env);
+    if (p === '/api/ph/sounds') return phSounds(env);
+    if (p.startsWith('/ph/audio/')) return phAudio(p, env);
     if (p.startsWith('/mb/audio/')) return mbAudio(p, req, env);
     // Scoreboards and multiplayer rooms for the games on gamedough.ca
     let mm;

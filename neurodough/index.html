@@ -208,8 +208,24 @@ if(x.ok){f.reset();m.style.color="#0E6E66";m.textContent="Thank you! We'll be in
 <div id="ndApp" hidden style="display: flex; flex-direction: column; gap: 18px">
 <div class="nd-row" style="justify-content: space-between"><h2 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 30px">Your NeuroDough</h2><span class="nd-row"><span id="ndLeft" class="nd-small"></span><button id="ndHow" type="button" hidden style="font: 800 14px Nunito, sans-serif; background: none; border: 0; color: #0E6E66; text-decoration: underline; cursor: pointer; padding: 6px 0">How NeuroDough works</button></span></div>
 
+<details id="ndKidsBox" class="nd-card" style="background: #FFFDF8">
+<summary style="cursor: pointer; font-family: Fredoka, sans-serif; font-size: 22px; font-weight: 600">Your children</summary>
+<div id="ndKids" style="display: flex; flex-direction: column; gap: 14px; margin-top: 12px"></div>
+</details>
 <div id="ndCheck" hidden role="status" style="background: #E6F7F5; border: 2px solid #9ADFD7; border-radius: 18px; padding: 14px 18px; font-weight: 800"></div>
 <div id="ndGames" hidden style="display: flex; flex-direction: column; gap: 14px"></div>
+<details id="ndAutoBox" class="nd-card" style="background: #FFFDF8">
+<summary style="cursor: pointer; font-family: Fredoka, sans-serif; font-size: 22px; font-weight: 600"><span id="ndAutoSum">Auto Build</span></summary>
+<div id="ndAuto" style="display: flex; flex-direction: column; gap: 14px; margin-top: 12px"></div>
+</details>
+<details id="ndBreakBox" class="nd-card" style="background: #FFFDF8">
+<summary style="cursor: pointer; font-family: Fredoka, sans-serif; font-size: 22px; font-weight: 600"><span id="ndBreakSum">Movement breaks</span></summary>
+<div id="ndBreaks" style="display: flex; flex-direction: column; gap: 14px; margin-top: 12px"></div>
+</details>
+<details id="ndReportBox" class="nd-card" style="background: #FFFDF8">
+<summary style="cursor: pointer; font-family: Fredoka, sans-serif; font-size: 22px; font-weight: 600">Play reports</summary>
+<div id="ndReport" style="display: flex; flex-direction: column; gap: 14px; margin-top: 12px"></div>
+</details>
 <div id="ndBuild" hidden style="display: flex; flex-direction: column; gap: 8px">
 <p id="ndBuildMsg" style="margin: 0; font-weight: 800">Mixing the dough...</p>
 <div class="nd-bar"><div id="ndBarFill"></div></div>
@@ -233,10 +249,6 @@ if(x.ok){f.reset();m.style.color="#0E6E66";m.textContent="Thank you! We'll be in
 </form>
 </div>
 
-<details id="ndAutoBox" class="nd-card" style="background: #FFFDF8">
-<summary style="cursor: pointer; font-family: Fredoka, sans-serif; font-size: 22px; font-weight: 600"><span id="ndAutoSum">Auto Build</span></summary>
-<div id="ndAuto" style="display: flex; flex-direction: column; gap: 14px; margin-top: 12px"></div>
-</details>
 <div class="nd-row" style="border-top: 2px solid #F6EFE5; padding-top: 14px; justify-content: space-between">
 <div class="nd-row"><button id="ndNew" class="nd-btn alt" type="button">Plan a new game</button><button id="ndBill" class="nd-btn alt" type="button" hidden>Manage subscription</button><button id="ndDevs" class="nd-btn alt" type="button" hidden>Sign out other devices</button><button id="ndOut" class="nd-btn alt" type="button">Sign out on this device</button></div>
 <div class="nd-row"><button id="ndDel" class="nd-btn alt" type="button" style="border-color: #B3261E; color: #B3261E">Delete everything</button><button id="ndDelYes" class="nd-btn" type="button" hidden style="background: #B3261E; border-color: #B3261E">Yes, delete all my games and answers</button></div>
@@ -340,11 +352,71 @@ function render(){
     if(m.plan){ver++;$('ndChat').appendChild(planCard(m.plan,ver,i===last))}});
   showForm();
   renderGames();
+  if(!render.rw){render.rw=1;$('ndReportBox').addEventListener('toggle',()=>{if($('ndReportBox').open)renderReport()})}
   renderCheck();
+  renderKids();
   renderAuto();
+  renderBreaks();
+  if($('ndReportBox').open)renderReport();
 }
 
+
+// ---------- Movement breaks ----------
+function renderBreaks(){
+  const box=$('ndBreaks');if(!box)return;box.textContent='';const b=st.breaks||{on:false,every:20,skip:'30s'};
+  $('ndBreakSum').textContent='Movement breaks: '+(b.on?'every '+b.every+' minutes':'off');
+  box.appendChild(el('p','margin:0;line-height:1.6','When this is on, NeuroDough stops play after a set time and starts a Movement Break song for your child to dance along to, then goes back to their game. It counts active play time on NeuroDough on each device.'));
+  const f=el('form','display:flex;flex-direction:column;gap:14px');
+  const onl=el('label');onl.className='nd-opt';onl.style.alignSelf='flex-start';const on=document.createElement('input');on.type='checkbox';on.checked=!!b.on;onl.append(on,document.createTextNode('Turn on movement breaks'));f.appendChild(onl);
+  const el2=el('label','display:flex;flex-direction:column;gap:4px;font-weight:800;max-width:320px','A break after every');const es=document.createElement('select');es.className='nd-in';
+  [10,15,20,30,45,60].forEach(m=>{const o=document.createElement('option');o.value=m;o.textContent=m+' minutes of play';es.appendChild(o)});es.value=b.every;el2.appendChild(es);f.appendChild(el2);
+  f.appendChild(choices('skip','Can your child skip a break?',['Yes, any time','After 30 seconds','No, the song plays to the end'],{yes:'Yes, any time','30s':'After 30 seconds',no:'No, the song plays to the end'}[b.skip]));
+  const err=el('p');err.className='nd-err';err.setAttribute('role','alert');const ok=el('p','margin:0;font-weight:800;color:#0E6E66');ok.setAttribute('role','status');
+  const sv=el('button',null,'Save');sv.type='submit';sv.className='nd-btn';sv.style.alignSelf='flex-start';f.append(err,ok,sv);
+  f.onsubmit=async e=>{e.preventDefault();err.textContent='';const lab=(f.querySelector('input[name="skip"]:checked')||{}).value;
+    const skip=lab==='Yes, any time'?'yes':lab==='No, the song plays to the end'?'no':'30s';sv.disabled=true;
+    const d=await post('breaks-save',{breaks:{on:on.checked,every:+es.value,skip}});sv.disabled=false;if(d.error){err.textContent=d.error;return}st=d;
+    try{sessionStorage.removeItem('nd-cfg')}catch(x){}renderBreaks();const o2=$('ndBreaks').querySelector('[role=status]');if(o2)o2.textContent='Saved.'};
+  box.appendChild(f)}
+// ---------- Play reports ----------
+let rep={days:7,kid:'all'};
+const hm=s=>{if(s>0&&s<60)return 'Under 1 min';const m=Math.round(s/60);return m<60?m+' min':Math.floor(m/60)+' h '+(m%60)+' min'};
+const localDay=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+async function renderReport(){
+  const box=$('ndReport');if(!box)return;const kids=st.kids||[];
+  if(!box.dataset.ready){box.dataset.ready='1';
+    const row=el('div','display:flex;flex-wrap:wrap;gap:12px');
+    const kl=el('label','display:flex;flex-direction:column;gap:4px;font-weight:800','Who');const ks=document.createElement('select');ks.className='nd-in';ks.id='ndRepKid';kl.appendChild(ks);
+    const dl=el('label','display:flex;flex-direction:column;gap:4px;font-weight:800','When');const ds=document.createElement('select');ds.className='nd-in';ds.id='ndRepDays';
+    [[7,'The last 7 days'],[30,'The last 30 days'],[90,'The last 90 days']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;ds.appendChild(o)});dl.appendChild(ds);
+    ks.onchange=()=>{rep.kid=ks.value;renderReport()};ds.onchange=()=>{rep.days=+ds.value;renderReport()};
+    row.append(kl,dl);const out=el('div','display:flex;flex-direction:column;gap:14px');out.id='ndRepOut';
+    box.append(el('p','margin:0;line-height:1.6','Time counts only while a game is open on screen and being played (it stops after 2 minutes without a tap). Reports keep daily totals for 90 days.'),row,out)}
+  const ks=$('ndRepKid'),cur=ks.value||rep.kid;ks.textContent='';
+  [['all','All children']].concat(kids.map(k=>[k.id,(k.emoji||'')+' '+k.label]),[['_','Someone else']]).forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;ks.appendChild(o)});
+  ks.value=[...ks.options].some(o=>o.value===cur)?cur:'all';rep.kid=ks.value;$('ndRepDays').value=rep.days;
+  const out=$('ndRepOut');out.textContent='Loading...';
+  const d=await post('stats',{days:rep.days,kid:rep.kid,today:localDay()});out.textContent='';
+  if(d.error){out.appendChild(el('p',null,d.error));return}
+  const tiles=el('div','display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px');
+  [['Play time',hm(d.total)],['Times played',d.plays],['Days played',d.activeDays+' of '+d.days],['Movement breaks',d.breaks]].forEach(([l,v])=>{const t=el('div','background:#FFFFFF;border:2px solid #E3EFEC;border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:2px');
+    t.append(el('span','font-size:14px;font-weight:800;color:#5B5770',l),el('span','font:700 26px Fredoka,sans-serif',String(v)));tiles.appendChild(t)});
+  out.appendChild(tiles);
+  if(!d.total&&!d.breaks){out.appendChild(el('p','margin:0','No play in this time yet.'));return}
+  // minutes played each day
+  const max=Math.max(60,...d.perDay.map(x=>x.secs));const ch=el('div','display:flex;align-items:flex-end;gap:'+(d.days>30?1:4)+'px;height:120px;background:#FFFFFF;border:2px solid #E3EFEC;border-radius:16px;padding:12px');
+  ch.setAttribute('role','img');ch.setAttribute('aria-label','Minutes played each day');
+  d.perDay.forEach(x=>{const b=el('div','flex:1;min-width:2px;background:'+(x.secs?'#19B3A6':'#EFEAE0')+';border-radius:4px 4px 0 0;height:'+Math.max(3,Math.round(x.secs/max*100))+'%');
+    b.title=new Date(x.day+'T12:00:00').toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})+': '+hm(x.secs);ch.appendChild(b)});
+  out.append(el('h4','margin:0;font-family:Fredoka,sans-serif;font-size:19px','Minutes played each day'),ch);
+  // games, most played first
+  out.appendChild(el('h4','margin:0;font-family:Fredoka,sans-serif;font-size:19px','Games, most played first'));
+  const tb=document.createElement('table');tb.style.cssText='width:100%;border-collapse:collapse;background:#FFFFFF;border-radius:14px;overflow:hidden';
+  const th=document.createElement('tr');['Game','Time','Times played','Last played'].forEach((h,i)=>{const c=el('th','text-align:'+(i?'right':'left')+';padding:10px 12px;background:#F3FBFA;font-size:15px',h);c.scope='col';th.appendChild(c)});tb.appendChild(th);
+  d.games.forEach(g=>{const tr=document.createElement('tr');[g.name,hm(g.secs),String(g.plays),new Date(g.last+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'})].forEach((v,i)=>{const c=el('td','padding:10px 12px;border-top:1px solid #F1E9DD;text-align:'+(i?'right':'left'),v);tr.appendChild(c)});tb.appendChild(tr)});
+  const wrap=el('div','overflow-x:auto');wrap.appendChild(tb);out.appendChild(wrap)}
 // ---------- Auto Build ----------
+const PICS=['🦊','🐼','🦁','🐸','🐙','🦄','🐢','🦖','🐝','🐧','🚀','🌈'];
 const KQ={reads:['Reads short words','Knows letters and their sounds','Prefers pictures and sounds'],sound:['Music and sounds','Soft sounds, no music','No sound'],
   look:['Calm, soft colours','Bright, cheerful colours'],speed:['Slow and gentle','Medium'],controls:['Tapping on a tablet or phone','Mouse','Keyboard'],
   upsets:['Losing or "game over"','Timers','Loud or sudden sounds','Flashing or busy screens','Too many choices','Small, fiddly buttons'],
@@ -369,6 +441,7 @@ function kidForm(k){
   f.appendChild(el('p','margin:0','A few quick questions, the same things the helper asks. Auto Build plans every game from these answers.'));
   const lab=el('label','display:flex;flex-direction:column;gap:4px;font-weight:800','What to call this child here (not their real name)');
   const li=document.createElement('input');li.className='nd-in';li.maxLength=30;li.placeholder='For example: Older son';li.value=k.label||'';li.required=true;lab.appendChild(li);f.appendChild(lab);
+  {const fs=choices('pic','Their picture (they tap it on the Play page)',PICS,k.emoji||PICS[0]);fs.querySelectorAll('.nd-opt').forEach(o=>{o.style.fontSize='26px'});f.appendChild(fs)}
   const al=el('label','display:flex;flex-direction:column;gap:4px;font-weight:800;max-width:160px','Age');const as=document.createElement('select');as.className='nd-in';
   for(let a=2;a<=17;a++){const o=document.createElement('option');o.value=a;o.textContent=a;as.appendChild(o)}as.value=p.age||6;al.appendChild(as);f.appendChild(al);
   f.appendChild(choices('reads','Reading',KQ.reads,p.reads));
@@ -385,27 +458,30 @@ function kidForm(k){
   const vt=document.createElement('textarea');vt.className='nd-in';vt.rows=2;vt.maxLength=300;vt.placeholder='For example: include our dog, a brown spaniel. No spiders.';vt.value=p.avoid||'';vl.appendChild(vt);f.appendChild(vl);
   const err=el('p');err.className='nd-err';err.setAttribute('role','alert');
   const row=el('div');row.className='nd-row';const sv=el('button',null,'Save');sv.className='nd-btn';sv.type='submit';const cn=el('button',null,'Cancel');cn.className='nd-btn alt';cn.type='button';
-  cn.onclick=()=>{kidEdit=null;renderAuto()};row.append(sv,cn);f.append(err,row);
+  cn.onclick=()=>{kidEdit=null;renderKids()};row.append(sv,cn);f.append(err,row);
   const one=n=>{const x=f.querySelector('input[name="'+n+'"]:checked');return x?x.value:''},many=n=>[...f.querySelectorAll('input[name="'+n+'"]:checked')].map(x=>x.value);
   f.onsubmit=async e=>{e.preventDefault();err.textContent='';if(!li.value.trim()||!lt.value.trim()){err.textContent='Please give a name to call them here, and what they love.';return}
-    sv.disabled=true;const d=await post('kid-save',{kid:{id:k.id||'',label:li.value,p:{age:+as.value,reads:one('reads'),loves:lt.value,sound:one('sound'),look:one('look'),speed:one('speed'),controls:one('controls'),upsets:many('upsets'),goals:many('goals'),length:one('length'),avoid:vt.value}}});
-    sv.disabled=false;if(d.error){err.textContent=d.error;return}st=d;kidEdit=null;renderAuto();$('ndAutoBox').scrollIntoView({behavior:RMf?'auto':'smooth',block:'start'})};
+    sv.disabled=true;const d=await post('kid-save',{kid:{id:k.id||'',label:li.value,emoji:one('pic'),p:{age:+as.value,reads:one('reads'),loves:lt.value,sound:one('sound'),look:one('look'),speed:one('speed'),controls:one('controls'),upsets:many('upsets'),goals:many('goals'),length:one('length'),avoid:vt.value}}});
+    sv.disabled=false;if(d.error){err.textContent=d.error;return}st=d;kidEdit=null;renderKids();renderAuto();$('ndKidsBox').scrollIntoView({behavior:RMf?'auto':'smooth',block:'start'})};
   return f}
+function renderKids(){
+  const box=$('ndKids');if(!box)return;box.textContent='';const kids=st.kids||[];
+  if(kidEdit){box.appendChild(kidForm(kidEdit));return}
+  box.appendChild(el('p','margin:0;line-height:1.6','Add each child once. They tap their picture on the Play page, so Play reports show who played what, and Auto Build plans games from their answers.'));
+  if(!kids.length)box.appendChild(el('p','margin:0','No children added yet.'));
+  kids.forEach(k=>{const r=el('div','display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:#FFFFFF;border:2px solid #F1E9DD;border-radius:14px;padding:10px 14px');
+    const t=el('span','flex:1 1 220px');const pic=el('span','font-size:28px;margin-right:6px',k.emoji||'🦊');pic.setAttribute('aria-hidden','true');const b=el('strong',null,k.label);t.append(pic,b,document.createTextNode(' · age '+k.p.age+(k.p.loves?' · loves '+k.p.loves:'')));
+    const ed=el('button',null,'Edit');ed.type='button';ed.className='nd-btn alt';ed.style.cssText='min-height:38px;padding:6px 14px;font-size:15px';ed.onclick=()=>{kidEdit=k;renderKids()};
+    const rm=el('button',null,'Remove');rm.type='button';rm.className='nd-btn alt';rm.style.cssText='min-height:38px;padding:6px 14px;font-size:15px';
+    rm.onclick=async()=>{if(rm.dataset.sure!=='1'){rm.dataset.sure='1';rm.textContent='Remove '+k.label+'?';return}const d=await post('kid-delete',{id:k.id});if(!d.error){st=d;renderKids();renderAuto()}};
+    r.append(t,ed,rm);box.appendChild(r)});
+  if(kids.length<6){const ad=el('button',null,'Add a child');ad.type='button';ad.className='nd-btn alt';ad.style.alignSelf='flex-start';ad.onclick=()=>{kidEdit={};renderKids()};box.appendChild(ad)}
+}
 function renderAuto(){
   const box=$('ndAuto');if(!box)return;box.textContent='';const a=st.auto||{},kids=st.kids||[];
   $('ndAutoSum').textContent='Auto Build: '+(a.on?'on':'off');
-  if(kidEdit){box.appendChild(kidForm(kidEdit));return}
-  box.appendChild(el('p','margin:0;line-height:1.6','Let NeuroDough plan and build new games for you, from a short questionnaire about each child. Auto Build uses your plan’s new games for the month (never top-ups you bought), and each new game waits for you to check it before it shows on the Play page.'));
-  box.appendChild(el('h4','margin:0;font-family:Fredoka,sans-serif;font-size:19px','Your children'));
-  if(!kids.length)box.appendChild(el('p','margin:0','Add a child to get started.'));
-  kids.forEach(k=>{const r=el('div','display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:#FFFFFF;border:2px solid #F1E9DD;border-radius:14px;padding:10px 14px');
-    const t=el('span','flex:1 1 220px');const b=el('strong',null,k.label);t.append(b,document.createTextNode(' · age '+k.p.age+(k.p.loves?' · loves '+k.p.loves:'')));
-    const ed=el('button',null,'Edit');ed.type='button';ed.className='nd-btn alt';ed.style.cssText='min-height:38px;padding:6px 14px;font-size:15px';ed.onclick=()=>{kidEdit=k;renderAuto()};
-    const rm=el('button',null,'Remove');rm.type='button';rm.className='nd-btn alt';rm.style.cssText='min-height:38px;padding:6px 14px;font-size:15px';
-    rm.onclick=async()=>{if(rm.dataset.sure!=='1'){rm.dataset.sure='1';rm.textContent='Remove '+k.label+'?';return}const d=await post('kid-delete',{id:k.id});if(!d.error){st=d;renderAuto()}};
-    r.append(t,ed,rm);box.appendChild(r)});
-  if(kids.length<6){const ad=el('button',null,'Add a child');ad.type='button';ad.className='nd-btn alt';ad.style.alignSelf='flex-start';ad.onclick=()=>{kidEdit={};renderAuto()};box.appendChild(ad)}
-  if(!kids.length)return;
+  box.appendChild(el('p','margin:0;line-height:1.6','Let NeuroDough plan and build new games for you, from the answers about each child. Auto Build uses your plan’s new games for the month (never top-ups you bought), and each new game waits for you to check it before it shows on the Play page.'));
+  if(!kids.length){const go=el('button',null,'Add your children first');go.type='button';go.className='nd-btn alt';go.style.alignSelf='flex-start';go.onclick=()=>{$('ndKidsBox').open=true;kidEdit={};renderKids();$('ndKidsBox').scrollIntoView({block:'start'})};box.appendChild(go);return}
   const f=el('form','display:flex;flex-direction:column;gap:14px;border-top:2px solid #F6EFE5;padding-top:14px');
   f.appendChild(el('h4','margin:0;font-family:Fredoka,sans-serif;font-size:19px','Settings'));
   const onl=el('label');onl.className='nd-opt';onl.style.alignSelf='flex-start';const on=document.createElement('input');on.type='checkbox';on.checked=!!a.on;onl.append(on,document.createTextNode('Turn on Auto Build'));f.appendChild(onl);
@@ -447,7 +523,7 @@ function gameCard(g,showInfo){
     const c=document.createElement('div');c.className='nd-card';c.style.cssText='display:flex;flex-direction:column;gap:12px;background:#FFFDF8';c.dataset.gid=g.gid;
     const t=document.createElement('div');t.className='nd-row';t.style.justifyContent='space-between';
     const n=document.createElement('strong');n.style.cssText='font-family:Fredoka,sans-serif;font-size:22px;font-weight:600';n.textContent=g.title;
-    const a=document.createElement('a');a.href='/nd/play/'+g.gid;a.target='_blank';a.rel='noopener';a.className='nd-btn warm';a.style.textDecoration='none';a.textContent='Open full screen for my child';
+    const a=document.createElement('a');a.href='play/game/?g='+g.gid;a.className='nd-btn warm';a.style.textDecoration='none';a.textContent='Open full screen for my child';
     const ib=document.createElement('button');ib.type='button';ib.className='nd-btn alt';ib.textContent='Plan and chat';
     t.append(n);const tr=document.createElement('div');tr.className='nd-row';tr.append(ib,a);t.appendChild(tr);c.appendChild(t);
     if(!g.checked){a.hidden=true;const kid=(st.kids||[]).find(k=>k.id===g.kid);const cb=document.createElement('div');cb.className='nd-row';cb.style.cssText='background:#FFF6D6;border:2px solid #F4D57A;border-radius:16px;padding:12px 16px';
@@ -487,7 +563,7 @@ function renderGames(){
     if(!g.checked){const bd=document.createElement('span');bd.className='nd-badge';bd.style.alignSelf='flex-start';bd.textContent='New from Auto Build: check first';open.append(thumb(g),bd,n,d)}else open.append(thumb(g),n,d);open.onclick=()=>{selGid=g.gid;renderGames();$('ndGames').scrollIntoView({behavior:RMf?'auto':'smooth',block:'start'})};
     open.onfocus=()=>{open.style.outline='3px solid #19B3A6';open.style.outlineOffset='3px'};open.onblur=()=>{open.style.outline='none'};
     const row=document.createElement('div');row.className='nd-row';
-    const play=document.createElement('a');play.href='/nd/play/'+g.gid;play.target='_blank';play.rel='noopener';play.className='nd-btn warm';play.style.cssText='text-decoration:none;min-height:40px;padding:8px 16px;font-size:15px';play.textContent='Play';
+    const play=document.createElement('a');play.href='play/game/?g='+g.gid;play.className='nd-btn warm';play.style.cssText='text-decoration:none;min-height:40px;padding:8px 16px;font-size:15px';play.textContent='Play';
     const more=document.createElement('button');more.type='button';more.className='nd-btn alt';more.style.cssText='min-height:40px;padding:8px 16px;font-size:15px';more.textContent='Open';more.onclick=open.onclick;
     const pc=document.createElement('button');pc.type='button';pc.className='nd-btn alt';pc.style.cssText='min-height:40px;padding:8px 14px;font-size:15px';pc.textContent='Plan and chat';
     pc.onclick=()=>{selGid=g.gid;selInfo=true;renderGames()};

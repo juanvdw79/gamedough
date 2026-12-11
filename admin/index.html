@@ -105,6 +105,16 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 <p class="nd-small" style="margin: 0; font-size: 15px">Press Make the music to have ElevenLabs make a song (it takes a minute or two and uses your ElevenLabs credits). Listen, then choose Use this one to put it on neurodough.ca/move/.</p>
 <p id="mbKey" class="nd-err" style="margin: 0"></p>
 <div id="mbAdmin" style="display: flex; flex-direction: column; gap: 12px"></div>
+<h2 style="margin: 24px 0 0; font-family: Fredoka, sans-serif; font-size: 28px">DoughPhonics: sounds</h2>
+<div class="nd-card" style="display: flex; flex-direction: column; gap: 12px">
+<p style="margin: 0">Each sound needs one short, clean clip: &quot;sss&quot;, not &quot;suh&quot;; &quot;t&quot;, not &quot;tuh&quot;. Pick a sound, press Make a take, then drag the blue edges so only the sound is left, and press Keep this one. Long sounds (sss, mmm) usually work as they are. For short sounds (t, p, b) ElevenLabs says a word like &quot;tap&quot;: keep just the start, before the vowel. You can also upload a recording, for example from a voice actor, and trim it the same way.</p>
+<p id="phCount" style="margin: 0; font-weight: 800"></p>
+<p id="phKey" class="nd-err" style="margin: 0"></p>
+<div class="nd-row"><input id="phVoice" class="nd-in" style="max-width: 320px" placeholder="Voice ID (empty: the game voice)" aria-label="ElevenLabs voice ID for sounds"><button id="phVoiceSave" type="button" class="nd-btn alt">Save voice</button></div>
+<p id="phVoiceMsg" class="nd-small" role="status" style="margin: 0; font-size: 15px"></p>
+<div id="phGrid" style="display: flex; flex-direction: column; gap: 10px"></div>
+<div id="phEd" hidden style="display: flex; flex-direction: column; gap: 12px; border-top: 2px dashed #d9cfe6; padding-top: 14px"></div>
+</div>
 <h2 style="margin: 24px 0 0; font-family: Fredoka, sans-serif; font-size: 28px">NeuroDough: possible code sharing</h2>
 <p class="nd-small" style="font-size: 15px">Codes on all 4 devices, used from 3 or more places in a week, or with devices changed again and again. Families travel and get new phones, so look before acting: email them first.</p>
 <div id="sList" style="display: flex; flex-direction: column; gap: 12px"></div>
@@ -146,9 +156,76 @@ async function mbLoad(d){d=d||await call('mb-list');if(d.error)return;
 async function vLoad(d){d=d||await call('tts-voice');if(d.error)return;$('vId').value=d.isDefault?'':d.voice;$('vMsg').textContent='Using '+(d.isDefault?'the standard voice':'voice '+d.voice)+'.'}
 $('vHear').onclick=async()=>{$('vMsg').textContent='Making a sample...';const r=await fetch('/api/admin/tts-sample',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key,voice:$('vId').value.trim()})});if(!r.ok){let d={};try{d=await r.json()}catch(e){}$('vMsg').textContent=d.error||'That voice could not be played.';return}const au=$('vAudio');au.src=URL.createObjectURL(await r.blob());$('vMsg').textContent='Playing the sample.';au.play().catch(()=>{})};
 $('vSave').onclick=async()=>{const d=await call('tts-voice',{voice:$('vId').value.trim()});if(d.error){$('vMsg').textContent=d.error;return}vLoad(d)};
+// ---- DoughPhonics sounds
+let phD=null,phCur=null,phTakes=[],phAC=null;const phAC0=()=>phAC||(phAC=new (window.AudioContext||window.webkitAudioContext)());
+async function phLoad(d){d=d||await call('ph-list');if(d.error)return;phD=d;$('phKey').textContent=d.keySet?'':'Add your ElevenLabs key in Cloudflare (a secret called ELEVENLABS_API_KEY) to make takes. Uploading recordings works without it.';
+  if(document.activeElement!==$('phVoice'))$('phVoice').value=d.voice||'';$('phVoiceMsg').textContent='Using '+(d.voice?'voice '+d.voice:'the game voice ('+d.gameVoice+')')+'.';
+  const done=d.sounds.filter(x=>x.audio).length;$('phCount').textContent=done+' of '+d.sounds.length+' sounds done.';
+  const g=$('phGrid');g.textContent='';d.steps.forEach((st,i)=>{const row=document.createElement('div');row.className='nd-row';row.style.alignItems='center';
+    const lb=document.createElement('strong');lb.style.cssText='min-width:64px';lb.textContent='Step '+(i+1);row.appendChild(lb);
+    st.forEach(id=>{const x=d.sounds.find(y=>y.id===id);const b=document.createElement('button');b.type='button';b.className='nd-btn'+(x.audio?'':' alt');
+      b.style.cssText='min-width:64px;font-size:20px'+(phCur===id?';outline:4px solid #5B8DEF;outline-offset:2px':'');b.textContent=x.show.split(',')[0]+(x.id==='oo2'?' (book)':x.id==='oo'?' (moon)':'')+(x.audio?' ✓':'');
+      b.setAttribute('aria-label',x.like+(x.audio?', done':', not done yet'));b.onclick=()=>phOpen(id);row.appendChild(b)});g.appendChild(row)});
+  if(phCur)phHead()}
+$('phVoiceSave').onclick=async()=>{const d=await call('ph-voice',{voice:$('phVoice').value.trim()});if(d.error){$('phVoiceMsg').textContent=d.error;return}phLoad()};
+function phSnd(){return phD.sounds.find(x=>x.id===phCur)}
+function phOpen(id){phCur=id;phTakes=[];const x=phSnd(),e=$('phEd');e.hidden=false;e.innerHTML=
+  '<div id="phHead"></div>'+
+  '<div class="nd-row" style="align-items:center"><label class="nd-small" style="font-size:15px">ElevenLabs says <input id="phText" class="nd-in" style="max-width:220px;display:inline-block" maxlength="60"></label>'+
+  '<label class="nd-small" style="font-size:15px">Model <select id="phModel" class="nd-in" style="max-width:190px;display:inline-block"><option value="multi">Multilingual v2</option><option value="v3">Eleven v3</option><option value="flash">Flash v2.5</option></select></label>'+
+  '<button id="phMake" type="button" class="nd-btn">Make a take</button>'+
+  '<label class="nd-btn alt" style="cursor:pointer">Upload a recording<input id="phFile" type="file" accept="audio/*" hidden></label></div>'+
+  '<p class="nd-small" style="margin:0;font-size:14px">Ideas if a take sounds wrong: stretch the letters (Ssssss), add an ellipsis (t...), try another model, or say a word and trim it.</p>'+
+  '<p id="phMsg" class="nd-small" role="status" style="margin:0;font-size:15px"></p><div id="phTakes" style="display:flex;flex-direction:column;gap:12px"></div>';
+  $('phText').value=x.said&&x.from==='elevenlabs'?x.said:x.tryText;$('phMake').onclick=phMake;$('phFile').onchange=phUpload;phHead();phLoad(phD);e.scrollIntoView({behavior:'smooth',block:'nearest'})}
+function phHead(){const x=phSnd(),h=$('phHead');if(!h)return;const hint={all:'Keep the whole sound, cut the silence.',start:'Keep only the start of the word.',end:'Keep only the end of the word.'}[x.trim];
+  h.innerHTML='<div style="font:600 30px Fredoka,sans-serif">'+esc(x.show)+' <span class="nd-small" style="font:400 18px Nunito,sans-serif">'+esc(x.like)+' &middot; '+hint+'</span></div>'+
+  (x.audio?'<div class="nd-row" style="align-items:center"><span>Saved ('+(x.from==='upload'?'uploaded recording':'ElevenLabs: “'+esc(x.said)+'”')+'):</span><audio controls src="'+x.audio+'"></audio><button type="button" class="nd-btn alt" id="phOff">Remove it</button></div>':'<p style="margin:0">Not done yet.</p>');
+  const o=$('phOff');if(o)o.onclick=async()=>{const d=await call('ph-off',{id:x.id});if(!d.error)phLoad(Object.assign(phD,{sounds:d.sounds}))}}
+async function phMake(){const m=$('phMsg'),b=$('phMake');b.disabled=true;m.textContent='Making a take...';const text=$('phText').value.trim();
+  try{const r=await fetch('/api/admin/ph-take',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key,text,model:$('phModel').value})});
+    if(!r.ok){let d={};try{d=await r.json()}catch(e){}m.textContent=d.error||'That take could not be made.';return}
+    await phAdd(await r.arrayBuffer(),'elevenlabs',text+' ('+$('phModel').selectedOptions[0].textContent+')',text);m.textContent=''}
+  catch(e){m.textContent='That take could not be made.'}finally{b.disabled=false}}
+async function phUpload(ev){const f=ev.target.files[0];ev.target.value='';if(!f)return;if(f.size>20e6){$('phMsg').textContent='That file is too big (20 MB at most).';return}
+  try{await phAdd(await f.arrayBuffer(),'upload',f.name,'')}catch(e){$('phMsg').textContent='That file could not be opened as audio.'}}
+async function phAdd(buf,src,label,text){const ab=await new Promise((ok,no)=>{const p=phAC0().decodeAudioData(buf,ok,no);if(p&&p.catch)p.catch(no)});
+  const n=ab.length,d=new Float32Array(n);for(let c=0;c<ab.numberOfChannels;c++){const ch=ab.getChannelData(c);for(let i=0;i<n;i++)d[i]+=ch[i]/ab.numberOfChannels}
+  // Find where the voice is: 10 ms windows louder than 6% of the loudest.
+  const w=Math.max(1,Math.round(ab.sampleRate/100)),en=[];let mx=0;for(let i=0;i<n;i+=w){let s=0;for(let j=i;j<Math.min(n,i+w);j++)s+=d[j]*d[j];const v=Math.sqrt(s/w);en.push(v);if(v>mx)mx=v}
+  let a=0,z=en.length-1;while(a<z&&en[a]<mx*.06)a++;while(z>a&&en[z]<mx*.06)z--;let s0=Math.max(0,a*w-w*2),s1=Math.min(n,(z+1)*w+w*2);
+  const tr=phSnd().trim,sr=ab.sampleRate;if(src==='elevenlabs'&&tr==='start')s1=Math.min(s1,s0+Math.round(sr*.2));if(src==='elevenlabs'&&tr==='end')s0=Math.max(s0,s1-Math.round(sr*.25));
+  const t={d,sr,s0,s1,src,label,text};phTakes.unshift(t);phDrawAll()}
+function phDrawAll(){const box=$('phTakes');box.textContent='';phTakes.slice(0,6).forEach((t,k)=>{const c=document.createElement('div');c.className='nd-card';c.style.cssText='display:flex;flex-direction:column;gap:8px;padding:12px';
+  const h=document.createElement('div');h.className='nd-small';h.style.fontSize='15px';h.textContent=(k===0?'Newest: ':'')+t.label;
+  const cv=document.createElement('canvas');cv.style.cssText='width:100%;height:96px;touch-action:none;cursor:ew-resize;border-radius:10px;background:#f6f2fb';cv.setAttribute('aria-label','Waveform. Drag the blue edges to trim.');
+  const len=document.createElement('span');len.className='nd-small';len.style.fontSize='14px';
+  const row=document.createElement('div');row.className='nd-row';const btn=(txt,fn,cls)=>{const b=document.createElement('button');b.type='button';b.className='nd-btn'+(cls?' '+cls:'');b.textContent=txt;b.onclick=fn;row.appendChild(b);return b};
+  btn('▶ Play the sound',()=>phPlay(t,t.s0,t.s1));btn('Play whole take',()=>phPlay(t,0,t.d.length),'alt');
+  const keep=btn('Keep this one',async()=>{if(t.s1-t.s0>t.sr*4){$('phMsg').textContent='That is more than 4 seconds. Drag the blue edges in so only the sound is left.';return}keep.disabled=true;$('phMsg').textContent='Saving...';const d=await call('ph-save',{id:phCur,wav:phWav(t),src:t.src,text:t.text});keep.disabled=false;
+    if(d.error){$('phMsg').textContent=d.error;return}$('phMsg').textContent='Saved. It is ready for DoughPhonics.';phLoad(Object.assign(phD,{sounds:d.sounds}))},'warm');
+  const draw=()=>{const W=cv.clientWidth||600,H=96,r=window.devicePixelRatio||1;cv.width=W*r;cv.height=H*r;const x=cv.getContext('2d');x.scale(r,r);x.clearRect(0,0,W,H);
+    const n=t.d.length,px=i=>i/n*W;x.fillStyle='rgba(91,141,239,.18)';x.fillRect(px(t.s0),0,px(t.s1)-px(t.s0),H);x.fillStyle='#6b5a86';
+    for(let X=0;X<W;X++){let lo=0,hi=0;const a=Math.floor(X/W*n),b=Math.floor((X+1)/W*n);for(let i=a;i<b;i++){const v=t.d[i];if(v<lo)lo=v;if(v>hi)hi=v}x.fillRect(X,H/2-hi*H/2,1,Math.max(1,(hi-lo)*H/2))}
+    x.fillStyle='#2f5fd0';x.fillRect(px(t.s0)-2,0,4,H);x.fillRect(px(t.s1)-2,0,4,H);len.textContent='Kept part: '+Math.round((t.s1-t.s0)/t.sr*1000)+' ms of '+Math.round(n/t.sr*1000)+' ms'};
+  let drag=null;const at=e=>{const R=cv.getBoundingClientRect();return Math.max(0,Math.min(t.d.length,Math.round((e.clientX-R.left)/R.width*t.d.length)))};
+  cv.onpointerdown=e=>{const i=at(e),R=cv.getBoundingClientRect(),tol=14/R.width*t.d.length;drag=Math.abs(i-t.s0)<tol?'s0':Math.abs(i-t.s1)<tol?'s1':(Math.abs(i-t.s0)<Math.abs(i-t.s1)?'s0':'s1');cv.setPointerCapture(e.pointerId);cv.onpointermove(e)};
+  cv.onpointermove=e=>{if(!drag)return;const i=at(e),gap=Math.round(t.sr*.02);if(drag==='s0')t.s0=Math.min(i,t.s1-gap);else t.s1=Math.max(i,t.s0+gap);draw()};
+  cv.onpointerup=cv.onpointercancel=()=>{if(drag){drag=null;phPlay(t,t.s0,t.s1)}};
+  c.append(h,cv,len,row);box.appendChild(c);requestAnimationFrame(draw)})}
+let phSrc=null;function phPlay(t,a,b){const ac=phAC0();if(ac.state==='suspended')ac.resume();try{phSrc&&phSrc.stop()}catch(e){}
+  const n=Math.max(1,b-a),bf=ac.createBuffer(1,n,t.sr);bf.getChannelData(0).set(t.d.subarray(a,b));phSrc=ac.createBufferSource();phSrc.buffer=bf;phSrc.connect(ac.destination);phSrc.start()}
+// The kept part as a 22.05 kHz mono WAV: gentle fades, 40 ms of quiet each side, made a little louder if quiet.
+function phWav(t){const R=22050,f=t.sr/R,seg=t.d.subarray(t.s0,t.s1),m=Math.max(1,Math.floor(seg.length/f)),pad=Math.round(R*.04),out=new Float32Array(m+pad*2);
+  let pk=0;for(let i=0;i<m;i++){const p=i*f,j=Math.floor(p),u=p-j,v=(seg[j]||0)*(1-u)+(seg[j+1]||0)*u;out[pad+i]=v;if(Math.abs(v)>pk)pk=Math.abs(v)}
+  const g=pk>0?Math.min(4,.9/pk):1,fi=Math.round(R*.012),fo=Math.round(R*.03);for(let i=0;i<m;i++){let e=1;if(i<fi)e=i/fi;if(m-1-i<fo)e=Math.min(e,(m-1-i)/fo);out[pad+i]*=g*e}
+  const N=out.length,b=new DataView(new ArrayBuffer(44+N*2)),S=(o,s)=>{for(let i=0;i<s.length;i++)b.setUint8(o+i,s.charCodeAt(i))};
+  S(0,'RIFF');b.setUint32(4,36+N*2,true);S(8,'WAVE');S(12,'fmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,R,true);b.setUint32(28,R*2,true);b.setUint16(32,2,true);b.setUint16(34,16,true);S(36,'data');b.setUint32(40,N*2,true);
+  for(let i=0;i<N;i++){const v=Math.max(-1,Math.min(1,out[i]));b.setInt16(44+i*2,v<0?v*32768:v*32767,true)}
+  const by=new Uint8Array(b.buffer);let s='';for(let i=0;i<by.length;i+=8192)s+=String.fromCharCode.apply(null,by.subarray(i,i+8192));return btoa(s)}
 $('aAiCheck').onclick=aiStatus;$('aMailTest').onclick=async()=>{const m=$('aMailMsg');m.textContent='Sending...';const d=await call('mail-test');m.textContent=d.error?d.error:'Sent to '+d.to+'. Check that inbox (and its spam folder).'};$('aAiClear').onclick=async()=>{await call('ai-clear');aiStatus()};
 function show(d){
-  $('aGate').hidden=true;$('aApp').hidden=false;if(!show.ai){show.ai=1;aiStatus();mbLoad();vLoad()}
+  $('aGate').hidden=true;$('aApp').hidden=false;if(!show.ai){show.ai=1;aiStatus();mbLoad();vLoad();phLoad()}
   const P=$('aPend');P.textContent='';if(!d.pending.length){P.textContent='Nothing waiting. Nice!'}
   d.pending.forEach(g=>{const c=document.createElement('div');c.className='nd-card';c.style.cssText='display:flex;flex-direction:column;gap:10px';
     const h=document.createElement('strong');h.style.cssText='font:600 22px Fredoka,sans-serif';h.textContent=g.title+' (by '+g.maker+', sent '+new Date(g.submitted).toLocaleString()+')';
