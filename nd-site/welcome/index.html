@@ -18,6 +18,10 @@
 <meta property="og:image:alt" content="Doughby the dough ball next to the words: Calm games made from your child's ideas.">
 <meta property="og:locale" content="en_CA">
 <meta name="twitter:card" content="summary_large_image">
+<script async src="https://www.googletagmanager.com/gtag/js?id=AW-788954222"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
+gtag('consent','default',{ad_personalization:'denied',ad_user_data:'granted',ad_storage:'granted',analytics_storage:'denied'});
+gtag('set','allow_ad_personalization_signals',false);gtag('js',new Date());gtag('config','AW-788954222');window.ndAdsSendTo='';</script>
 <link rel="icon" href="/nd-site/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
@@ -61,7 +65,7 @@ a:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{
 <script>(function(){
 var id=new URLSearchParams(location.search).get('session_id')||'',n=0;
 var msg=document.getElementById('wMsg');
-function done(c,d){d=d||{};document.getElementById('wCode').textContent=c;document.getElementById('wBox').hidden=false;var day=d.trialEnd?new Date(d.trialEnd).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}):'';msg.textContent=d.trialRefused?'Thank you! This '+({card:'card',email:'email address',device:'device'}[d.trialRefused]||'account')+' has already had a free trial, so your plan starts today.':d.trial?'Your 7-day free trial has started! You won’t be charged until '+(day||'it ends')+'. Cancel any time before then from your NeuroDough page.':'Thank you! Your subscription is set up.';try{localStorage.setItem('nd-code',c.replace(/[^A-Z0-9]/g,''))}catch(e){}
+function done(c,d){d=d||{};try{var sid=new URLSearchParams(location.search).get('session_id')||'';if(window.gtag&&window.ndAdsSendTo&&sid&&!localStorage.getItem('nd-conv-'+sid)){gtag('event','conversion',{send_to:window.ndAdsSendTo,transaction_id:sid});localStorage.setItem('nd-conv-'+sid,'1')}}catch(e){}document.getElementById('wCode').textContent=c;document.getElementById('wBox').hidden=false;var day=d.trialEnd?new Date(d.trialEnd).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}):'';msg.textContent=d.trialRefused?'Thank you! This '+({card:'card',email:'email address',device:'device'}[d.trialRefused]||'account')+' has already had a free trial, so your plan starts today.':d.trial?'Your 7-day free trial has started! You won’t be charged until '+(day||'it ends')+'. Cancel any time before then from your NeuroDough page.':'Thank you! Your subscription is set up.';try{localStorage.setItem('nd-code',c.replace(/[^A-Z0-9]/g,''))}catch(e){}
   document.getElementById('wCopy').onclick=function(){var b=this;(navigator.clipboard?navigator.clipboard.writeText(c):Promise.reject()).then(function(){b.textContent='Copied!'},function(){b.textContent='Select the code above to copy it'})}}
 function ask(){fetch('/api/nd/session',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:id})}).then(function(r){return r.json()}).then(function(d){
   if(d.code)return done(d.code,d);
