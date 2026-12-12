@@ -1730,7 +1730,7 @@ export default {
       return Response.redirect(url.origin + '/', 302);
     }
     // doughphonics.ca / .com: DoughPhonics lives on neurodough.ca, where the family's sign-in is.
-    if (/(^|\.)doughphonics\.(ca|com)$/.test(url.hostname)) return Response.redirect('https://neurodough.ca/phonics/', 301);
+    if (/(^|\.)doughphonics\.(ca|com)$/.test(url.hostname)) return Response.redirect('https://neurodough.ca/', 302); // DoughPhonics is hidden for now: temporary redirect to the home page
     // neurodough.ca / .com: the NeuroDough site (its own pages under /nd-site/). The API and game player still work there.
     const ndHost = /(^|\.)neurodough\.(ca|com)$/.test(url.hostname);
     if (ndHost && !p.startsWith('/api/') && !p.startsWith('/nd/play/') && !p.startsWith('/g/') && !p.startsWith('/mb/audio/') && !p.startsWith('/ph/audio/')) {
@@ -1740,7 +1740,7 @@ export default {
       else if (p === '/play' || p === '/play/') map = '/nd-site/play/';
       else if (p === '/privacy' || p === '/privacy/') map = '/nd-site/privacy/';
       else if (p === '/move' || p === '/move/') map = '/nd-site/move/';
-      else if (p === '/phonics' || p === '/phonics/') map = '/nd-site/phonics/';
+      else if (p === '/phonics' || p === '/phonics/') return Response.redirect('https://neurodough.ca/', 302); // hidden for now
       else if (p === '/welcome' || p === '/welcome/') map = '/nd-site/welcome/';
       else if ((mm2 = p.match(/^\/games\/(bubble-garden|train-sort|breathing-balloon)\/?$/))) map = '/nd-site/games/' + mm2[1] + '/';
       else if (p === '/robots.txt') map = '/nd-site/robots.txt';
