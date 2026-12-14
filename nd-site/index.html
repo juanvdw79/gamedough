@@ -238,6 +238,7 @@ if(x.ok){f.reset();m.style.color="#0E6E66";m.textContent="Thank you! We'll be in
 <p style="margin: 0; line-height: 1.5">We read every note. Ideas from families shape what NeuroDough does next.</p>
 <div class="nd-row" role="radiogroup" aria-label="What kind of note"><label class="nd-row" style="gap: 6px; font-weight: 700"><input type="radio" name="ndIdeaKind" value="idea" checked> An idea</label><label class="nd-row" style="gap: 6px; font-weight: 700"><input type="radio" name="ndIdeaKind" value="problem"> Something went wrong</label></div>
 <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 700">Your note<textarea id="ndIdeaText" class="nd-in" rows="4" maxlength="1500" placeholder="For example: a game idea, something your child loved, or something that was hard or confusing."></textarea></label>
+<div class="nd-row"><button id="ndIdeaMic" class="nd-mic" type="button" hidden aria-pressed="false" style="font: 800 15px Nunito, sans-serif; background: #FFFFFF; border: 2px solid #BDE9E4; border-radius: 999px; padding: 6px 16px; color: #0E6E66; cursor: pointer; min-height: 44px">🎤 Speak instead</button><span id="ndIdeaMicMsg" class="nd-small" role="status"></span></div>
 <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 700">Email, if you'd like a reply (optional)<input id="ndIdeaEmail" class="nd-in" type="email" maxlength="120" autocomplete="email"></label>
 <p class="nd-small" style="margin: 0; font-size: 14px">Please don't include your child's full name or medical details.</p>
 <div class="nd-row"><button type="submit" class="nd-btn">Send</button><button id="ndIdeaClose" type="button" class="nd-btn alt">Close</button></div>
@@ -280,9 +281,10 @@ if(x.ok){f.reset();m.style.color="#0E6E66";m.textContent="Thank you! We'll be in
 <label for="ndText" id="ndTextLabel" style="font-weight: 800">Your answer</label>
 <div class="nd-row" style="align-items: flex-end">
 <textarea id="ndText" class="nd-in" rows="2" maxlength="2000" placeholder="Type your answer..." style="flex: 1 1 320px; resize: vertical"></textarea>
-<button id="ndSend" class="nd-btn" type="submit">Send</button>
+<button id="ndMic" class="nd-mic" type="button" hidden aria-pressed="false" style="font: 800 15px Nunito, sans-serif; background: #FFFFFF; border: 2px solid #BDE9E4; border-radius: 999px; padding: 6px 16px; color: #0E6E66; cursor: pointer; min-height: 44px">🎤 Speak</button><button id="ndSend" class="nd-btn" type="submit">Send</button>
 <button id="ndCancel" class="nd-btn alt" type="button" hidden>Cancel</button>
 </div>
+<p id="ndMicMsg" class="nd-small" role="status" style="margin: 0"></p>
 </form>
 </div>
 
@@ -647,6 +649,24 @@ $('ndForm').onsubmit=async e=>{e.preventDefault();if(busy)return;const typed=$('
   if(d.newPlan){const cards=document.querySelectorAll('.nd-pcard');const lc=cards[cards.length-1];if(lc)lc.scrollIntoView({behavior:'smooth',block:'start'})}else $('ndText').focus()};
 $('ndCancel').onclick=()=>{changeMode=false;$('ndText').value='';showForm()};
 $('ndText').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('ndForm').requestSubmit()}});
+/* Speak instead of typing: the browser turns speech into text in the box; no recording is kept or sent to NeuroDough. */
+const ndMicStop=(()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let cur=null;
+  function stop(discard){if(cur){const r=cur.r;try{if(discard){r.onresult=null;r.abort()}else r.stop()}catch(e){}}}
+  function attach(btnId,boxId,msgId,label){const b=$(btnId),box=$(boxId),m=$(msgId);if(!b||!box||!SR)return;b.hidden=false;
+    b.onclick=()=>{if(cur&&cur.b===b){stop();return}stop();
+      const r=new SR();r.lang=navigator.language||'en-CA';r.continuous=true;r.interimResults=true;
+      const start=box.value.replace(/\s+$/,''),sep=start?' ':'';let done='';
+      const show=t=>{box.value=(start+sep+t).slice(0,+box.maxLength||2000);box.scrollTop=box.scrollHeight};
+      r.onresult=e=>{let live='';for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)done+=' '+t;else live+=' '+t}show((done+live).replace(/\s+/g,' ').trim())};
+      r.onerror=e=>{m.textContent=e.error==='not-allowed'||e.error==='service-not-allowed'?'The microphone is blocked. Allow it in your browser settings, or type instead.':e.error==='no-speech'?'I didn\'t hear anything. Try again a little closer to the microphone.':'Speaking didn\'t work this time. You can type instead.'};
+      r.onend=()=>{if(cur&&cur.r===r)cur=null;if(m.textContent.startsWith('Listening'))m.textContent='';b.setAttribute('aria-pressed','false');b.textContent=label;b.style.background='#FFFFFF';if(r.onresult&&!m.textContent&&box.value.trim()){m.textContent='Check the words, then press Send.';box.focus()}};
+      cur={r,b};m.textContent='Listening... speak, then press Stop.';b.setAttribute('aria-pressed','true');b.textContent='⏹ Stop';b.style.background='#E6F7F5';
+      try{r.start()}catch(e){cur=null;r.onend()}}}
+  attach('ndMic','ndText','ndMicMsg','🎤 Speak');attach('ndIdeaMic','ndIdeaText','ndIdeaMicMsg','🎤 Speak instead');
+  return stop})();
+$('ndForm').addEventListener('submit',()=>{ndMicStop(true);$('ndMicMsg').textContent=''},true);
+$('ndIdea').addEventListener('submit',()=>{ndMicStop(true);$('ndIdeaMicMsg').textContent=''},true);
+$('ndIdeaClose').addEventListener('click',()=>ndMicStop(true));
 async function approve(trade){if(busy)return;$('ndErr').textContent='';if(!st.planOk){const d=await post('approve');if(d.error){$('ndErr').textContent=d.error;return}st=d}build('build',trade?{trade:true}:{})}
 const FUN=['Mixing the dough...','Rolling out the levels...','Shaping the characters...','Adding the sprinkles...','Tuning the sounds...','Testing the bounce...','Almost out of the oven...'];
 const waitVis=ms=>new Promise(r=>{let t;const done=()=>{clearTimeout(t);document.removeEventListener('visibilitychange',vis);r()};const vis=()=>{if(!document.hidden)done()};t=setTimeout(done,ms);document.addEventListener('visibilitychange',vis)});
