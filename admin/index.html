@@ -196,7 +196,7 @@ async function vsLoad(){const b=$('vsRef');b.disabled=true;$('vsNote').textConte
     const w=document.createElement('div');const h=document.createElement('h3');h.style.cssText='margin:0 0 6px;font:600 18px Fredoka,sans-serif';h.textContent=t;w.appendChild(h);
     if(!e.length){const p=document.createElement('p');p.className='nd-small';p.style.margin='0';p.textContent='Nothing yet.';w.appendChild(p)}
     e.slice(0,10).forEach(([n,v])=>{const r=document.createElement('div');r.style.cssText='display:flex;justify-content:space-between;gap:10px;font-size:15px;padding:3px 0;border-bottom:1px solid #eee6f5';const a=document.createElement('span');a.textContent=n;const b2=document.createElement('span');b2.style.fontWeight='800';b2.textContent=v;r.append(a,b2);w.appendChild(r)});lb.appendChild(w)});
-  $('vsNote').textContent='Counted on the server when a page is sent: no cookies and nothing added to the pages. Each person is counted once a day; their IP address is never kept. Most bots are left out. Days run on Mountain time.'}
+  $('vsNote').textContent='Counted on the server when a page is sent: no cookies and nothing added to the pages. Each person is counted once a day; their IP address is never kept. Bots, and visits from cloud servers (where most scanners run), are left out. Counts before Dec 17, 2:45 pm included some of those. Days run on Mountain time.'}
 $('vsRef').onclick=vsLoad;$('vsDays').onchange=vsLoad;
 // ---- Ideas and cancel reasons
 const CXL={too_expensive:'Too expensive',missing_features:'Missing something they needed',switched_service:'Switched to something else',unused:'Not using it enough',customer_service:'Unhappy with support',too_complex:'Too hard to use',low_quality:'Quality not good enough',other:'Other'};

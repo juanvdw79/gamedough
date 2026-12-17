@@ -6,6 +6,11 @@
 
 const BOT = /bot|crawl|spider|slurp|preview|monitor|scan|curl|wget|python|httpx|headless|lighthouse|pagespeed|facebookexternalhit|embedly|http-client|go-http|okhttp|java\/|node-fetch|axios|uptime|feed|fetch|validator|checker|ahrefs|semrush|bytespider|gptbot|claude|anthropic|perplexity|chatgpt/i;
 
+// Cloud and hosting networks: real families browse from home internet or phone networks, scanners run here.
+const CLOUD_ORG = /amazon|aws|google cloud|google llc|microsoft|azure|digitalocean|linode|akamai|ovh|hetzner|vultr|choopa|contabo|scaleway|oracle|alibaba|aliyun|tencent|huawei cloud|baidu|leaseweb|m247|datacamp|cdn77|hostinger|ionos|1&1|godaddy|hostroyale|psychz|quadranet|colocrossing|servers\.com|cogent|zenlayer|ucloud|kaopu|byteplus|bytedance|cloudflare|fastly|stark industries|aeza|pq hosting|frantech|buyvm|netcup|ipxo|tzulo|hivelocity|sharktech|cloudinnovation|hosting|datacenter|data center|server|vps|cloud/i;
+const CLOUD_ASN = new Set([16509, 14618, 8987, 15169, 396982, 19527, 8075, 8068, 14061, 63949, 20940, 16276, 24940, 20473, 51167, 12876, 31898, 37963, 45102, 45090, 132203, 136907, 55990, 60781, 9009, 212238, 13335, 54113, 44477, 210644, 202425, 53667, 135377, 150436, 138915, 396356, 32934]);
+const fromCloud = cf => !!cf && (CLOUD_ASN.has(Number(cf.asn)) || CLOUD_ORG.test(cf.asOrganization || ''));
+
 const PAGES = { '/nd-site/': 'Home', '/nd-site/play/': 'Play', '/nd-site/move/': 'Movement Break', '/nd-site/privacy/': 'Privacy', '/nd-site/welcome/': 'Welcome (after sign-up)', '/nd-site/play/game/': 'A game', '/nd-site/games/bubble-garden/': 'Free game: Bubble Garden', '/nd-site/games/train-sort/': 'Free game: Train Sort', '/nd-site/games/breathing-balloon/': 'Free game: Breathing Balloon' };
 
 function source(url, ref, host) {
@@ -31,7 +36,7 @@ export function countVisit(req, env, ctx, mappedPath) {
     if (!page) return;
     const ua = req.headers.get('user-agent') || '';
     const nav = req.headers.get('sec-fetch-mode');
-    const human = ua && !BOT.test(ua) && (nav === 'navigate' || nav === null) && /mozilla/i.test(ua) && (req.headers.get('accept') || '').includes('text/html');
+    const human = ua && !BOT.test(ua) && (nav === 'navigate' || nav === null) && /mozilla/i.test(ua) && (req.headers.get('accept') || '').includes('text/html') && !fromCloud(req.cf);
     const url = new URL(req.url);
     const ev = {
       human,
