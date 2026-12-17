@@ -10,6 +10,8 @@ import { PH_SOUNDS, PH_STEPS, PH_IDS } from './phonics.js';
 
 import { GameHub, GAMES } from './hub.js';
 export { GameHub };
+import { Stats, countVisit } from './stats.js';
+export { Stats };
 
 const MODEL = 'claude-sonnet-5-5';
 const API = 'https://api.anthropic.com/v1/messages';
@@ -1304,6 +1306,12 @@ async function adminApi(path, req, env) {
   if (!same) return json({ error: 'Wrong review key.' }, 403);
   const pend = await listGet(env, 'gallery:pending'), list = await listGet(env, 'gallery:list');
   const setStatus = async (entry, status) => { if (!entry || !entry.code) return; const f = await loadB(env, entry.code); const it = f.games.find(g => g.gid === entry.gid); if (it) { it.gallery = status; await saveB(env, entry.code, f); } };
+  if (path === 'visits') {
+    // NeuroDough visits, counted on the server (see stats.js).
+    if (!env.STATS) return json({ error: 'The visit counter is not switched on yet.' }, 503);
+    const r = await env.STATS.get(env.STATS.idFromName('nd')).fetch('https://stats/report?days=' + (Number(body.days) || 30));
+    return json(await r.json());
+  }
   if (path === 'ideas-list') {
     const ideas = JSON.parse((await env.ND.get('ideas')) || '[]'), cancels = JSON.parse((await env.ND.get('cancels')) || '[]');
     return json({ ideas: ideas.map(x => Object.assign({}, x, { code: showCode(x.code) })), cancels: cancels.map(x => Object.assign({}, x, { code: showCode(x.code) })) });
@@ -1746,7 +1754,7 @@ export default {
       else if (p === '/robots.txt') map = '/nd-site/robots.txt';
       else if (p === '/sitemap.xml') map = '/nd-site/sitemap.xml';
       else if (p.startsWith('/nd-site/')) return env.ASSETS.fetch(req);
-      if (map) return env.ASSETS.fetch(new Request(url.origin + map, req));
+      if (map) { countVisit(req, env, ctx, map); return env.ASSETS.fetch(new Request(url.origin + map, req)); }
       return Response.redirect(url.origin + '/', 302);
     }
     // The old address for NeuroDough on gamedough.ca now lives at neurodough.ca.

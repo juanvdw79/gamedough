@@ -78,6 +78,8 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 <div id="aSubs" class="nd-card" style="display: flex; flex-direction: column; gap: 10px"><div class="nd-row" style="justify-content: space-between; align-items: center"><h2 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 24px">Subscribers</h2><button id="sRef" type="button" class="nd-btn alt">Refresh</button></div>
 <div id="sTot" class="nd-row" style="gap: 10px"></div><div id="sTable" style="overflow-x: auto"></div><div class="nd-row" style="align-items: center"><button id="sShow" type="button" class="nd-btn alt" aria-expanded="false">Show subscribers</button><input id="sFind" class="nd-in" style="max-width: 260px" placeholder="Search name, email, place or code" aria-label="Search subscribers" hidden></div>
 <div id="sPeople" hidden style="overflow-x: auto"></div><p id="sNote" class="nd-small" style="margin: 0; font-size: 14px"></p></div>
+<div id="aVisits" class="nd-card" style="display: flex; flex-direction: column; gap: 10px"><div class="nd-row" style="justify-content: space-between; align-items: center"><h2 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 24px">Visitors to neurodough.ca</h2><div class="nd-row" style="align-items: center"><label for="vsDays" class="nd-small" style="font-size: 15px">Show</label><select id="vsDays" class="nd-in" style="width: auto"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last year</option></select><button id="vsRef" type="button" class="nd-btn alt">Refresh</button></div></div>
+<div id="vsTot" class="nd-row" style="gap: 10px"></div><div id="vsDaily" style="overflow-x: auto"></div><div id="vsLists" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 14px"></div><p id="vsNote" class="nd-small" style="margin: 0; font-size: 14px"></p></div>
 <div id="aIdeas" class="nd-card" style="display: flex; flex-direction: column; gap: 10px"><div class="nd-row" style="justify-content: space-between; align-items: center"><h2 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 24px">Ideas and problems from families</h2><label class="nd-row" style="gap: 6px; font-weight: 700"><input id="iAll" type="checkbox"> Show read ones too</label></div>
 <div id="iList" style="display: flex; flex-direction: column; gap: 8px"></div>
 <h3 style="margin: 8px 0 0; font-family: Fredoka, sans-serif; font-size: 20px">Why people cancelled</h3><div id="iCancel" style="display: flex; flex-direction: column; gap: 8px"></div></div>
@@ -173,6 +175,29 @@ async function sLoad(){const b=$('sRef');b.disabled=true;$('sNote').textContent=
     d.rows.forEach(r=>{const tr=document.createElement('tr');[r.prod,r.plan,r.per,r.active,r.trialing,r.past_due,r.ending].forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;td.style.cssText='text-align:'+(i>2?'right':'left')+';padding:6px 8px;border-bottom:1px solid #eee6f5';tr.appendChild(td)});T.appendChild(tr)});tb.appendChild(T)}
   $('sNote').textContent=(d.error?d.error+' ':'')+'Live from Stripe at '+new Date(d.at).toLocaleTimeString()+'. Monthly income counts paying plans only (yearly divided by 12), before discounts and tax. Free codes from this page and school codes are not Stripe subscriptions, so they are not counted here.'+(d.capped?' Only the first 2,000 subscriptions were counted.':'')}
 $('sRef').onclick=sLoad;
+// ---- Visitors (counted on the server, no cookies; see src/stats.js)
+async function vsLoad(){const b=$('vsRef');b.disabled=true;$('vsNote').textContent='Loading...';const d=await call('visits',{days:Number($('vsDays').value)});b.disabled=false;
+  if(d.error){$('vsNote').textContent=d.error;return}
+  const sum={},byDay={},lists={page:{},src:{},country:{},device:{}};
+  d.rows.forEach(r=>{if(r.k==='all'){sum[r.kind]=(sum[r.kind]||0)+r.n;(byDay[r.day]=byDay[r.day]||{})[r.kind]=r.n}else if(lists[r.kind]){lists[r.kind][r.k]=(lists[r.kind][r.k]||0)+r.n}});
+  const today=(byDay[d.to]||{}).people||0,box=$('vsTot');box.textContent='';
+  [['People',sum.people||0],['Page views',sum.views||0],['People today',today],['Bots and scanners (not counted)',sum.auto||0]].forEach(([l,v])=>{
+    const c=document.createElement('div');c.style.cssText='background:#F6F2FB;border-radius:14px;padding:10px 14px;min-width:112px';const n=document.createElement('div');n.style.cssText='font:600 26px Fredoka,sans-serif';n.textContent=v;
+    const k=document.createElement('div');k.className='nd-small';k.style.fontSize='14px';k.textContent=l;c.append(n,k);box.appendChild(c)});
+  // People per day, newest first
+  const dv=$('vsDaily');dv.textContent='';const days=Object.keys(byDay).filter(x=>byDay[x].people||byDay[x].views).sort().reverse();
+  if(!days.length){dv.textContent='No visitors counted yet. Counting started when this was switched on.'}else{const mx=Math.max(1,...days.map(x=>byDay[x].people||0));
+    days.slice(0,31).forEach(x=>{const r=document.createElement('div');r.style.cssText='display:flex;align-items:center;gap:10px;font-size:15px;padding:2px 0';
+      const l=document.createElement('span');l.style.cssText='width:92px;flex:none';l.textContent=new Date(x+'T12:00:00').toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+      const bar=document.createElement('span');const p=byDay[x].people||0;bar.style.cssText='height:14px;border-radius:7px;background:#19B3A6;width:'+Math.max(p?3:0,Math.round(p/mx*100))+'%;max-width:60%';
+      const v=document.createElement('span');v.textContent=p+(p===1?' person':' people')+', '+(byDay[x].views||0)+' views';r.append(l,bar,v);dv.appendChild(r)})}
+  const lb=$('vsLists');lb.textContent='';
+  [['page','Pages viewed'],['src','Where people came from'],['country','Country'],['device','Phone or computer']].forEach(([k,t])=>{const e=Object.entries(lists[k]).sort((a,b)=>b[1]-a[1]);
+    const w=document.createElement('div');const h=document.createElement('h3');h.style.cssText='margin:0 0 6px;font:600 18px Fredoka,sans-serif';h.textContent=t;w.appendChild(h);
+    if(!e.length){const p=document.createElement('p');p.className='nd-small';p.style.margin='0';p.textContent='Nothing yet.';w.appendChild(p)}
+    e.slice(0,10).forEach(([n,v])=>{const r=document.createElement('div');r.style.cssText='display:flex;justify-content:space-between;gap:10px;font-size:15px;padding:3px 0;border-bottom:1px solid #eee6f5';const a=document.createElement('span');a.textContent=n;const b2=document.createElement('span');b2.style.fontWeight='800';b2.textContent=v;r.append(a,b2);w.appendChild(r)});lb.appendChild(w)});
+  $('vsNote').textContent='Counted on the server when a page is sent: no cookies and nothing added to the pages. Each person is counted once a day; their IP address is never kept. Most bots are left out. Days run on Mountain time.'}
+$('vsRef').onclick=vsLoad;$('vsDays').onchange=vsLoad;
 // ---- Ideas and cancel reasons
 const CXL={too_expensive:'Too expensive',missing_features:'Missing something they needed',switched_service:'Switched to something else',unused:'Not using it enough',customer_service:'Unhappy with support',too_complex:'Too hard to use',low_quality:'Quality not good enough',other:'Other'};
 let iData=null;async function iLoad(){const d=await call('ideas-list');if(d.error)return;iData=d;iDraw()}
@@ -280,7 +305,7 @@ function phWav(t){const R=22050,f=t.sr/R,seg=t.d.subarray(t.s0,t.s1),m=Math.max(
   const by=new Uint8Array(b.buffer);let s='';for(let i=0;i<by.length;i+=8192)s+=String.fromCharCode.apply(null,by.subarray(i,i+8192));return btoa(s)}
 $('aAiCheck').onclick=aiStatus;$('aMailTest').onclick=async()=>{const m=$('aMailMsg');m.textContent='Sending...';const d=await call('mail-test');m.textContent=d.error?d.error:'Sent to '+d.to+'. Check that inbox (and its spam folder).'};$('aAiClear').onclick=async()=>{await call('ai-clear');aiStatus()};
 function show(d){
-  $('aGate').hidden=true;$('aApp').hidden=false;if(!show.ai){show.ai=1;aiStatus();mbLoad();vLoad();phLoad();sLoad();iLoad()}
+  $('aGate').hidden=true;$('aApp').hidden=false;if(!show.ai){show.ai=1;aiStatus();mbLoad();vLoad();phLoad();sLoad();iLoad();vsLoad()}
   const P=$('aPend');P.textContent='';if(!d.pending.length){P.textContent='Nothing waiting. Nice!'}
   d.pending.forEach(g=>{const c=document.createElement('div');c.className='nd-card';c.style.cssText='display:flex;flex-direction:column;gap:10px';
     const h=document.createElement('strong');h.style.cssText='font:600 22px Fredoka,sans-serif';h.textContent=g.title+' (by '+g.maker+', sent '+new Date(g.submitted).toLocaleString()+')';
