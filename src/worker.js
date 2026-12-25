@@ -10,7 +10,7 @@ import { PH_SOUNDS, PH_STEPS, PH_IDS } from './phonics.js';
 
 import { GameHub, GAMES } from './hub.js';
 export { GameHub };
-import { Stats, countVisit } from './stats.js';
+import { Stats, countVisit, gdPageName } from './stats.js';
 export { Stats };
 
 const MODEL = 'claude-sonnet-5-5';
@@ -1307,9 +1307,10 @@ async function adminApi(path, req, env) {
   const pend = await listGet(env, 'gallery:pending'), list = await listGet(env, 'gallery:list');
   const setStatus = async (entry, status) => { if (!entry || !entry.code) return; const f = await loadB(env, entry.code); const it = f.games.find(g => g.gid === entry.gid); if (it) { it.gallery = status; await saveB(env, entry.code, f); } };
   if (path === 'visits') {
-    // NeuroDough visits, counted on the server (see stats.js).
+    // Visits to NeuroDough, GameDough or the studio page, counted on the server (see stats.js).
     if (!env.STATS) return json({ error: 'The visit counter is not switched on yet.' }, 503);
-    const r = await env.STATS.get(env.STATS.idFromName('nd')).fetch('https://stats/report?days=' + (Number(body.days) || 30));
+    const site = ['nd', 'gd', 'studio'].includes(body.site) ? body.site : 'nd';
+    const r = await env.STATS.get(env.STATS.idFromName(site)).fetch('https://stats/report?days=' + (Number(body.days) || 30));
     return json(await r.json());
   }
   if (path === 'ideas-list') {
@@ -1733,7 +1734,7 @@ export default {
     const p = url.pathname;
     // dreamdoughstudios.ca / .com: the studio landing page, and nothing else.
     if (/(^|\.)dreamdoughstudios\.(ca|com)$/.test(url.hostname)) {
-      if (p === '/') return env.ASSETS.fetch(new Request(url.origin + '/studio/', req));
+      if (p === '/') { countVisit(req, env, ctx, null, 'studio', 'Home'); return env.ASSETS.fetch(new Request(url.origin + '/studio/', req)); }
       if (p === '/robots.txt' || p.startsWith('/studio/')) return env.ASSETS.fetch(req);
       return Response.redirect(url.origin + '/', 302);
     }
@@ -1804,6 +1805,12 @@ export default {
       try { return await api(p.slice(8), req, env, ctx); }
       catch (e) { return json({ error: 'Something went wrong. Please try again.' }, 500); }
     }
-    return env.ASSETS.fetch(req);
+    const res = await env.ASSETS.fetch(req);
+    // GameDough visit counter: real pages only (see stats.js).
+    if (/(^|\.)gamedough\.ca$/.test(url.hostname) && res.status === 200) {
+      const name = gdPageName(p);
+      if (name && (res.headers.get('content-type') || '').includes('text/html')) countVisit(req, env, ctx, null, 'gd', name);
+    }
+    return res;
   },
 };

@@ -24,15 +24,24 @@ function source(url, ref, host) {
   if (/bing\.|duckduckgo\.|yahoo\.|ecosia\.|brave\.com/.test(h)) return 'Other search';
   if (/facebook\.|instagram\.|fb\.|threads\./.test(h)) return 'Facebook / Instagram';
   if (/reddit\./.test(h)) return 'Reddit';
-  if (/gamedough\.ca|dreamdoughstudios\.ca|dreamcinema\.ca/.test(h)) return 'Our other sites';
+  if (/gamedough\.ca|dreamdoughstudios\.ca|dreamcinema\.ca|neurodough\.ca/.test(h)) return 'Our other sites';
   return h.slice(0, 40);
 }
 
 // Called from the worker for each NeuroDough page it sends. Never slows the page: runs after the response.
-export function countVisit(req, env, ctx, mappedPath) {
+// GameDough and the studio page: name a page from its path (only real pages are passed in).
+const GD_PAGES = { '/': 'Home', '/parents/': 'Parents', '/privacy/': 'Privacy', '/gallery/': 'Gallery', '/welcome/': 'Welcome (after sign-up)' };
+export function gdPageName(path) {
+  if (GD_PAGES[path]) return GD_PAGES[path];
+  const m = path.match(/^\/games\/([a-z0-9-]{1,40})\/(index\.html)?$/);
+  return m ? 'Game: ' + m[1].replace(/-/g, ' ') : null;
+}
+
+// site: 'nd' (NeuroDough), 'gd' (GameDough) or 'studio' (DreamDough Studios). Each site keeps its own counts.
+export function countVisit(req, env, ctx, mappedPath, site = 'nd', pageName = null) {
   try {
     if (!env.STATS || req.method !== 'GET') return;
-    const page = PAGES[mappedPath];
+    const page = pageName || (site === 'nd' ? PAGES[mappedPath] : null);
     if (!page) return;
     const ua = req.headers.get('user-agent') || '';
     const nav = req.headers.get('sec-fetch-mode');
@@ -46,7 +55,7 @@ export function countVisit(req, env, ctx, mappedPath) {
       device: /mobi|android|iphone|ipad/i.test(ua) ? 'Phone or tablet' : 'Computer',
       who: (req.headers.get('cf-connecting-ip') || '') + '|' + ua,
     };
-    const stub = env.STATS.get(env.STATS.idFromName('nd'));
+    const stub = env.STATS.get(env.STATS.idFromName(site));
     ctx.waitUntil(stub.fetch('https://stats/hit', { method: 'POST', body: JSON.stringify(ev) }).catch(() => {}));
   } catch (e) {}
 }
