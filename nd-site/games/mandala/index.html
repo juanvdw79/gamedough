@@ -27,7 +27,7 @@ a:focus-visible,button:focus-visible{outline:3px solid #19B3A6;outline-offset:2p
 <body>
 <div class="bar"><a href="/grown-ups/">&larr; Grown-ups</a><button id="snd" type="button" aria-pressed="true">Sound on</button></div>
 <canvas id="c" aria-label="Mandala game"></canvas>
-<div id="start" role="dialog" aria-labelledby="st"><div class="card"><h1 id="st">Mandala</h1><p>Draw anywhere and your line is mirrored around the centre in soft, slowly changing colours. Choose 6, 8 or 12 ways.</p><button id="play" type="button">Play</button><br><a class="back" href="/grown-ups/">Back to calm games for grown-ups</a></div></div>
+<div id="start" role="dialog" aria-labelledby="st"><div class="card"><h1 id="st">Mandala</h1><p>Draw anywhere and your line is mirrored around the centre. Pick 6, 8 or 12 ways and a colour palette, undo a line, and save your mandala as a picture.</p><button id="play" type="button">Play</button><br><a class="back" href="/grown-ups/">Back to calm games for grown-ups</a></div></div>
 <script>
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');let W=0,H=0,S=1;
 function fit(){const d=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);S=Math.max(.75,Math.min(1.4,Math.min(W,H)/620));if(window.onFit)onFit()}
@@ -44,37 +44,65 @@ const font=(px,w)=>(w||700)+' '+Math.round(px*S)+'px Nunito,system-ui,sans-serif
 function rr(x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
 </script>
 <script>
-// Mandala (grown-ups): draw anywhere and your line is mirrored around the centre in soft, slowly changing colours.
+// Mandala (grown-ups): draw anywhere and your line is mirrored around the centre.
+// Options: 6/8/12 ways, line thickness, colour palettes, Undo, Save image and Clear.
 const art=document.createElement('canvas'),ax=art.getContext('2d');
-let K=1,sym=8,lw=4,hue=200,lastP=null,last=performance.now(),noteT=0;
+let K=1,sym=8,lw=4,pal=0,ci=0,lastP=null,cur=null,strokes=[],last=performance.now(),noteT=0;
 const SC=[261.63,293.66,329.63,392.0,440.0,523.25];
+const PALS=[
+  ['Auto',c=>'hsl('+((200+c*.35)%360)+',70%,72%)'],
+  ['Ocean',c=>'hsl('+(185+Math.sin(c/40)*25)+',72%,'+(66+Math.sin(c/23)*8)+'%)'],
+  ['Sunset',c=>{const h=[350,15,32,45][Math.floor(c/30)%4];return 'hsl('+h+',85%,70%)'}],
+  ['Forest',c=>'hsl('+(120+Math.sin(c/35)*35)+',48%,'+(60+Math.sin(c/19)*10)+'%)'],
+  ['Rainbow',c=>'hsl('+((c*2.5)%360)+',80%,70%)']];
+const SYMS=[6,8,12],WS=[['Fine',2],['Medium',4],['Thick',9]];
 function clearArt(){ax.fillStyle='#10132A';ax.fillRect(0,0,art.width,art.height)}
-function onFit(){const old=art.width?document.createElement('canvas'):null;if(old){old.width=art.width;old.height=art.height;old.getContext('2d').drawImage(art,0,0)}
-  K=Math.min(1,1600/Math.max(1,W));art.width=Math.max(1,Math.round(W*K));art.height=Math.max(1,Math.round(H*K));clearArt();if(old)ax.drawImage(old,(art.width-old.width)/2,(art.height-old.height)/2)}
-function seg(x0,y0,x1,y1){
-  const cx=W/2,cy=H/2,c='hsl('+hue+',70%,72%)';
-  ax.save();ax.translate(cx*K,cy*K);ax.lineCap='round';ax.lineJoin='round';
-  ax.shadowColor='hsla('+hue+',80%,70%,.8)';ax.shadowBlur=RM?0:10*S*K;ax.strokeStyle=c;ax.lineWidth=Math.max(1,lw*S*K);
-  for(let i=0;i<sym;i++){for(const m of [1,-1]){ax.save();ax.rotate(i*2*Math.PI/sym);ax.scale(1,m);ax.beginPath();ax.moveTo((x0-cx)*K,(y0-cy)*K);ax.lineTo((x1-cx)*K,(y1-cy)*K);ax.stroke();ax.restore()}}
+function onFit(){K=Math.min(1,1600/Math.max(1,W));art.width=Math.max(1,Math.round(W*K));art.height=Math.max(1,Math.round(H*K));redraw()}
+// Points are kept relative to the centre so a drawing survives a resize and can be redrawn for Undo.
+function seg(s,i){
+  const a=s.pts[i-1],b=s.pts[i],col=s.cols[i];
+  ax.save();ax.translate(W/2*K,H/2*K);ax.lineCap='round';ax.lineJoin='round';
+  ax.shadowColor=col;ax.shadowBlur=RM?0:10*S*K;ax.strokeStyle=col;ax.lineWidth=Math.max(1,s.lw*S*K);
+  for(let k=0;k<s.sym;k++){for(const m of [1,-1]){ax.save();ax.rotate(k*2*Math.PI/s.sym);ax.scale(1,m);ax.beginPath();ax.moveTo(a[0]*K,a[1]*K);ax.lineTo(b[0]*K,b[1]*K);ax.stroke();ax.restore()}}
   ax.restore();
 }
+function redraw(){clearArt();for(const s of strokes)for(let i=1;i<s.pts.length;i++)seg(s,i)}
+// Controls: each option button shows its current choice; tap to change it.
 const opt=document.createElement('div');opt.className='opt';
-function btn(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',()=>fn(b));opt.appendChild(b);return b}
-const symBtns=[6,8,12].map(n=>btn(n+' ways',()=>{sym=n;sync()}));
-const wBtns=[['Fine',2],['Medium',4],['Thick',9]].map(([l,w])=>btn(l,()=>{lw=w;sync()}));
-btn('Clear',()=>{clearArt();note(196,1,'sine',.03)});
-function sync(){symBtns.forEach((b,i)=>b.setAttribute('aria-pressed',[6,8,12][i]===sym?'true':'false'));wBtns.forEach((b,i)=>b.setAttribute('aria-pressed',[2,4,9][i]===lw?'true':'false'))}
+function btn(fn,label){const b=document.createElement('button');b.type='button';b.addEventListener('click',()=>fn(b));opt.appendChild(b);if(label)b.textContent=label;return b}
+const symB=btn(()=>{sym=SYMS[(SYMS.indexOf(sym)+1)%SYMS.length];sync()});
+const wB=btn(()=>{const i=WS.findIndex(x=>x[1]===lw);lw=WS[(i+1)%WS.length][1];sync()});
+const palB=btn(()=>{pal=(pal+1)%PALS.length;sync();note(392,.4,'sine',.03)});
+const undoB=btn(()=>{if(!strokes.length)return;strokes.pop();redraw();note(294,.35,'sine',.03);sync()},'Undo');
+btn(()=>{save()},'Save image');
+btn(()=>{if(!strokes.length)return;strokes=[];redraw();note(196,1,'sine',.03);sync()},'Clear');
+function sync(){symB.textContent=sym+' ways';symB.setAttribute('aria-label','Mirror '+sym+' ways. Tap to change');
+  wB.textContent=WS.find(x=>x[1]===lw)[0];wB.setAttribute('aria-label','Line: '+wB.textContent+'. Tap to change');
+  palB.textContent='Colours: '+PALS[pal][0];palB.style.boxShadow='inset 0 -4px 0 '+PALS[pal][1](ci+40);
+  undoB.disabled=!strokes.length;undoB.style.opacity=strokes.length?1:.5;
+  try{localStorage.setItem('ndg-mandala',JSON.stringify({sym,lw,pal}))}catch(e){}}
+try{const o=JSON.parse(localStorage.getItem('ndg-mandala')||'{}');if(SYMS.includes(o.sym))sym=o.sym;if(WS.some(x=>x[1]===o.lw))lw=o.lw;if(o.pal>=0&&o.pal<PALS.length)pal=o.pal}catch(e){}
 sync();document.body.appendChild(opt);
-cv.addEventListener('pointerdown',e=>{if(!started)return;audio();lastP=[e.clientX,e.clientY];seg(e.clientX,e.clientY,e.clientX+.1,e.clientY+.1);try{cv.setPointerCapture(e.pointerId)}catch(_){}});
-cv.addEventListener('pointermove',e=>{if(!lastP)return;const x=e.clientX,y=e.clientY;if(Math.hypot(x-lastP[0],y-lastP[1])<1.5)return;seg(lastP[0],lastP[1],x,y);hue=(hue+.35)%360;lastP=[x,y];
+function save(){
+  try{const out=document.createElement('canvas');out.width=art.width;out.height=art.height;const o=out.getContext('2d');o.drawImage(art,0,0);
+    out.toBlob(b=>{if(!b)return;const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='my-mandala.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)},'image/png');
+    note(523.25,.5,'sine',.03);note(659.25,.6,'sine',.025)}catch(e){}
+}
+function rel(x,y){return [x-W/2,y-H/2]}
+cv.addEventListener('pointerdown',e=>{if(!started)return;audio();lastP=[e.clientX,e.clientY];
+  const p=rel(e.clientX,e.clientY);cur={sym,lw,pts:[p,[p[0]+.1,p[1]+.1]],cols:[null,PALS[pal][1](ci)]};strokes.push(cur);seg(cur,1);sync();
+  try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{if(!lastP||!cur)return;const x=e.clientX,y=e.clientY;if(Math.hypot(x-lastP[0],y-lastP[1])<1.5)return;
+  ci++;cur.pts.push(rel(x,y));cur.cols.push(PALS[pal][1](ci));seg(cur,cur.pts.length-1);lastP=[x,y];
   if(noteT<=0){note(SC[(Math.random()*SC.length)|0],1.2,'sine',.022);noteT=.35}});
-cv.addEventListener('pointerup',()=>{lastP=null});cv.addEventListener('pointercancel',()=>{lastP=null});
+function end(){lastP=null;cur=null;if(strokes.length>300)strokes.splice(0,strokes.length-300);sync()}
+cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
 function loop(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;noteT-=dt;draw();requestAnimationFrame(loop)}
 function draw(){
   ctx.drawImage(art,0,0,W,H);
   ctx.strokeStyle='rgba(200,210,255,.07)';ctx.lineWidth=1;for(let i=0;i<sym;i++){const a=i*2*Math.PI/sym,r=Math.hypot(W,H);ctx.beginPath();ctx.moveTo(W/2,H/2);ctx.lineTo(W/2+Math.cos(a)*r,H/2+Math.sin(a)*r);ctx.stroke()}
   ctx.fillStyle='rgba(220,228,255,.25)';ctx.beginPath();ctx.arc(W/2,H/2,3,0,7);ctx.fill();
-  if(started){ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=font(18,700);ctx.fillStyle='rgba(220,228,255,.55)';ctx.fillText('Draw anywhere',W/2,W<560?96:44)}
+  if(started&&!strokes.length){ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=font(18,700);ctx.fillStyle='rgba(220,228,255,.55)';ctx.fillText('Draw anywhere',W/2,W<560?96:44)}
 }
 requestAnimationFrame(loop);
 
