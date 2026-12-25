@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ink Garden | NeuroDough</title><link rel="canonical" href="https://neurodough.ca/games/ink-garden/"><meta property="og:image" content="https://neurodough.ca/nd-site/og.png">
+<meta name="description" content="Ink Garden: a free calm game for grown-ups on NeuroDough. No timers, no scores, no sign-up.">
+<link rel="icon" href="/nd-site/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#F4EEDF;font-family:Nunito,system-ui,sans-serif;color:#1E1B3A;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
+.bar{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;z-index:5;pointer-events:none}
+.bar a,.bar button,.opt button{pointer-events:auto;font:800 16px Nunito,system-ui,sans-serif;background:rgba(255,255,255,.82);color:#1E1B3A;border:2px solid rgba(30,27,58,.15);border-radius:999px;padding:10px 16px;height:48px;line-height:1;box-sizing:border-box;text-decoration:none;cursor:pointer;display:inline-flex;align-items:center}
+.opt{position:fixed;left:0;right:0;bottom:12px;display:flex;justify-content:center;flex-wrap:wrap;gap:8px;z-index:5;pointer-events:none}
+.opt button[aria-pressed="true"]{background:#3D5A80;color:#fff;border-color:#3D5A80}
+a:focus-visible,button:focus-visible{outline:3px solid #19B3A6;outline-offset:2px}
+#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:6;background:rgba(18,22,40,.82)}
+#start .card{background:#fff;border-radius:28px;padding:28px 28px 32px;max-width:440px;margin:16px;text-align:center;box-shadow:0 8px 0 rgba(30,27,58,.12)}
+#start h1{font:800 34px Nunito,system-ui,sans-serif;margin:0 0 10px}
+#start p{font-size:18px;line-height:1.5;margin:0 0 22px}
+#play{font:800 22px Nunito,system-ui,sans-serif;background:#3D5A80;color:#fff;border:0;border-radius:999px;padding:16px 48px;min-height:64px;cursor:pointer}
+#start .back{display:inline-block;margin-top:16px;font-weight:800;color:#0E6E66}
+</style>
+</head>
+<body>
+<div class="bar"><a href="/grown-ups/">&larr; Grown-ups</a><button id="snd" type="button" aria-pressed="true">Sound on</button></div>
+<canvas id="c" aria-label="Ink Garden game"></canvas>
+<div id="start" role="dialog" aria-labelledby="st"><div class="card"><h1 id="st">Ink Garden</h1><p>Brush ink onto soft paper and watch it spread as it soaks in. Slow strokes are wide and soft. Let the paper dry clean, or keep your painting.</p><button id="play" type="button">Play</button><br><a class="back" href="/grown-ups/">Back to calm games for grown-ups</a></div></div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');let W=0,H=0,S=1;
+function fit(){const d=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);S=Math.max(.75,Math.min(1.4,Math.min(W,H)/620));if(window.onFit)onFit()}
+addEventListener('resize',fit);
+let AC=null,sound=true;try{sound=localStorage.getItem('ndg-sound')!=='0'}catch(e){}
+const sndBtn=document.getElementById('snd');function syncS(){sndBtn.textContent=sound?'Sound on':'Sound off';sndBtn.setAttribute('aria-pressed',sound?'true':'false')}syncS();
+sndBtn.addEventListener('click',()=>{sound=!sound;syncS();audio();try{localStorage.setItem('ndg-sound',sound?'1':'0')}catch(e){}});
+function audio(){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}}
+function note(f,d,type,vol,f2){if(!sound||!AC)return;try{const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();d=d||.4;o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.linearRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol||.07,t+Math.min(.05,d/4));g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.05)}catch(e){}}
+let started=false;
+document.getElementById('play').addEventListener('click',()=>{audio();started=true;document.getElementById('start').style.display='none';if(window.onStart)onStart()});
+const RM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+const font=(px,w)=>(w||700)+' '+Math.round(px*S)+'px Nunito,system-ui,sans-serif';
+function rr(x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+</script>
+<script>
+// Shared controls for the grown-up drawing games: dropdowns, buttons, a colour wheel, Undo snapshots and Save image.
+const KIT={};
+(function(){
+  const st=document.createElement('style');st.textContent='.msel{pointer-events:auto;position:relative;display:inline-flex}.msel .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.msel select{font:800 16px Nunito,system-ui,sans-serif;background:rgba(255,255,255,.82) url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2712%27 height=%278%27%3E%3Cpath d=%27M1 1l5 5 5-5%27 fill=%27none%27 stroke=%27%231E1B3A%27 stroke-width=%272%27/%3E%3C/svg%3E") no-repeat right 14px center;color:#1E1B3A;border:2px solid rgba(30,27,58,.15);border-radius:999px;padding:0 36px 0 16px;height:48px;-webkit-appearance:none;appearance:none;cursor:pointer}.msel select:focus-visible{outline:3px solid #19B3A6;outline-offset:2px}'
+  +'#wheel{position:fixed;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;background:rgba(10,12,28,.6)}#wheel[hidden]{display:none}.wcard{background:#1B2546;border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:14px;align-items:center;box-shadow:0 10px 40px rgba(0,0,0,.4)}#wc{width:240px;height:240px;border-radius:50%;touch-action:none;cursor:crosshair}.wl{color:#E4E9F7;font:800 15px Nunito,system-ui,sans-serif;display:flex;flex-direction:column;gap:6px;width:240px}.wl input{width:100%;accent-color:#9DB4FF}.wrow{display:flex;align-items:center;gap:12px}#wsw{width:44px;height:44px;border-radius:50%;border:3px solid rgba(255,255,255,.7)}#wdone{font:800 17px Nunito,system-ui,sans-serif;background:#fff;color:#1B2546;border:0;border-radius:999px;padding:12px 20px;min-height:48px;cursor:pointer}#wdone:focus-visible,.wl input:focus-visible{outline:3px solid #19B3A6;outline-offset:2px}';
+  document.head.appendChild(st);
+  KIT.bar=function(){const o=document.createElement('div');o.className='opt';document.body.appendChild(o);return o};
+  KIT.btn=function(bar,label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',()=>fn(b));bar.appendChild(b);return b};
+  KIT.sel=function(bar,label,opts,get,set){const w=document.createElement('label');w.className='msel';const sp=document.createElement('span');sp.className='vh';sp.textContent=label;
+    const e=document.createElement('select');opts.forEach(([v,t])=>{const o=document.createElement('option');o.value=String(v);o.textContent=t;e.appendChild(o)});
+    e.addEventListener('change',()=>set(e.value));w.appendChild(sp);w.appendChild(e);bar.appendChild(w);e.refresh=()=>{e.value=String(get())};e.refresh();return e};
+  KIT.swatch=function(b,css,label){b.innerHTML='<span aria-hidden="true" style="display:inline-block;width:18px;height:18px;border-radius:50%;margin-right:8px;border:2px solid rgba(30,27,58,.25);background:'+css+'"></span>'+label};
+  // Colour wheel: get() returns [h,s,l]; use(h,s,l) is called with the chosen colour.
+  KIT.wheel=function(get,use){
+    const wp=document.createElement('div');wp.id='wheel';wp.setAttribute('role','dialog');wp.setAttribute('aria-label','Pick your colour');wp.hidden=true;
+    wp.innerHTML='<div class="wcard"><canvas id="wc" width="240" height="240" aria-label="Colour wheel"></canvas><label class="wl">Lighter or darker<input id="wlr" type="range" min="10" max="88" step="1"></label><div class="wrow"><span id="wsw"></span><button id="wdone" type="button">Use this colour</button></div></div>';
+    document.body.appendChild(wp);
+    const wc=wp.querySelector('#wc'),wx=wc.getContext('2d'),wlr=wp.querySelector('#wlr'),wsw=wp.querySelector('#wsw');let img=null,h=0,s=70,l=60,drag=false,back=null;
+    const rgb=(h,s,l)=>{s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));return [f(0)*255,f(8)*255,f(4)*255]};
+    function paint(){if(!img){img=wx.createImageData(240,240);const d=img.data;for(let y=0;y<240;y++)for(let x=0;x<240;x++){const dx=x-120,dy=y-120,r=Math.hypot(dx,dy),i=(y*240+x)*4;if(r>119){d[i+3]=0;continue}const c=rgb((Math.atan2(dy,dx)*180/Math.PI+360)%360,r/119*100,58);d[i]=c[0];d[i+1]=c[1];d[i+2]=c[2];d[i+3]=255}}
+      wx.putImageData(img,0,0);const a=h*Math.PI/180,r=s/100*119,cx=120+Math.cos(a)*r,cy=120+Math.sin(a)*r;wx.strokeStyle='#fff';wx.lineWidth=3;wx.beginPath();wx.arc(cx,cy,9,0,7);wx.stroke();wx.strokeStyle='rgba(0,0,0,.5)';wx.lineWidth=1.5;wx.beginPath();wx.arc(cx,cy,11,0,7);wx.stroke();
+      wsw.style.background='hsl('+h+','+s+'%,'+l+'%)'}
+    function at(e){const b=wc.getBoundingClientRect(),x=(e.clientX-b.left)*240/b.width-120,y=(e.clientY-b.top)*240/b.height-120;h=Math.round((Math.atan2(y,x)*180/Math.PI+360)%360);s=Math.round(Math.min(1,Math.hypot(x,y)/119)*100);paint()}
+    wc.addEventListener('pointerdown',e=>{drag=true;at(e);try{wc.setPointerCapture(e.pointerId)}catch(_){}});wc.addEventListener('pointermove',e=>{if(drag)at(e)});wc.addEventListener('pointerup',()=>{drag=false});
+    wlr.addEventListener('input',()=>{l=Number(wlr.value);paint()});
+    function close(ok){wp.hidden=true;if(ok)use(h,s,l);if(back)back.focus()}
+    wp.querySelector('#wdone').addEventListener('click',()=>close(true));wp.addEventListener('pointerdown',e=>{if(e.target===wp)close(false)});addEventListener('keydown',e=>{if(e.key==='Escape'&&!wp.hidden)close(false)});
+    return function open(from){back=from||null;[h,s,l]=get();wlr.value=l;paint();wp.hidden=false;wp.querySelector('#wdone').focus()};
+  };
+  // Undo: keeps copies of the drawing canvas from before each stroke.
+  KIT.undo=function(cnv,max){const st=[];return{push(){const c=document.createElement('canvas');c.width=cnv.width;c.height=cnv.height;c.getContext('2d').drawImage(cnv,0,0);st.push(c);if(st.length>(max||12))st.shift()},
+    pop(){const c=st.pop();if(!c)return false;const x=cnv.getContext('2d');x.clearRect(0,0,cnv.width,cnv.height);x.drawImage(c,0,0,cnv.width,cnv.height);return true},get size(){return st.length},clear(){st.length=0}}};
+  KIT.save=function(cnv,name){try{cnv.toBlob(b=>{if(!b)return;const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)},'image/png')}catch(e){}};
+  KIT.store=function(key,obj){try{localStorage.setItem(key,JSON.stringify(obj))}catch(e){}};
+  KIT.load=function(key){try{return JSON.parse(localStorage.getItem(key)||'{}')||{}}catch(e){return {}}};
+})();
+
+// Ink Garden (grown-ups): brush ink onto soft paper. The ink spreads gently as it soaks in.
+// Fade on: the paper slowly dries clean. Fade off: your painting stays.
+const art=document.createElement('canvas'),ax=art.getContext('2d'),tex=document.createElement('canvas'),tx=tex.getContext('2d');
+let K=1,size=12,ink=0,myC=[200,60,30],fade=false,P=null,lastT=0,blooms=[],last=performance.now(),dryT=0,noteT=0;
+const SIZES=[[5,'Fine brush'],[12,'Medium brush'],[24,'Broad brush']];
+const INKS=[['Sumi black',[230,15,12]],['Indigo',[230,55,28]],['Vermilion',[8,75,45]],['Moss',[100,40,32]],['Plum',[300,35,32]],['My colour',null]];
+const o=KIT.load('ndg-ink');if(SIZES.some(x=>x[0]===o.size))size=o.size;if(o.ink>=0&&o.ink<INKS.length)ink=o.ink;if(Array.isArray(o.myC))myC=o.myC;if(typeof o.fade==='boolean')fade=o.fade;
+const hsl=()=>INKS[ink][1]||myC;
+function paper(){ax.fillStyle='#F4EEDF';ax.fillRect(0,0,art.width,art.height)}
+function grain(){tex.width=art.width;tex.height=art.height;tx.clearRect(0,0,tex.width,tex.height);const n=Math.round(tex.width*tex.height/55);
+  for(let i=0;i<n;i++){tx.fillStyle=Math.random()<.5?'rgba(120,100,70,.06)':'rgba(255,255,255,.12)';tx.fillRect(Math.random()*tex.width,Math.random()*tex.height,1.3,1.3)}}
+function onFit(){const old=document.createElement('canvas');old.width=art.width;old.height=art.height;if(art.width)old.getContext('2d').drawImage(art,0,0);
+  K=Math.min(1,1600/Math.max(1,W));art.width=Math.max(1,Math.round(W*K));art.height=Math.max(1,Math.round(H*K));paper();if(old.width>1)ax.drawImage(old,(art.width-old.width)/2,(art.height-old.height)/2);grain()}
+const undo=KIT.undo(art,12);
+const bar=KIT.bar();
+const sizeS=KIT.sel(bar,'Brush',SIZES,()=>size,v=>{size=Number(v);keep()});
+const inkS=KIT.sel(bar,'Ink',INKS.map(([n],i)=>[i,n]),()=>ink,v=>{ink=Number(v);keep()});
+const openW=KIT.wheel(()=>myC.slice(),(h,s,l)=>{myC=[h,s,l];ink=5;keep()});
+const pickB=KIT.btn(bar,'Pick colour',b=>openW(b));
+const fadeB=KIT.btn(bar,'',()=>{fade=!fade;keep();note(fade?392:330,.4,'sine',.03)});
+const undoB=KIT.btn(bar,'Undo',()=>{if(undo.pop()){blooms=[];note(294,.35,'sine',.03);keep()}});
+KIT.btn(bar,'Save image',()=>{const out=document.createElement('canvas');out.width=art.width;out.height=art.height;const x=out.getContext('2d');x.drawImage(art,0,0);x.drawImage(tex,0,0);KIT.save(out,'my-ink-garden.png');note(523.25,.5,'sine',.03)});
+KIT.btn(bar,'Clear',()=>{undo.push();paper();blooms=[];note(196,1,'sine',.03);keep()});
+function keep(){sizeS.refresh();inkS.refresh();const c=hsl();KIT.swatch(pickB,'hsl('+myC[0]+','+myC[1]+'%,'+myC[2]+'%)','Pick colour');pickB.setAttribute('aria-pressed',ink===5?'true':'false');
+  fadeB.textContent=fade?'Fade: on':'Fade: off';fadeB.setAttribute('aria-pressed',fade?'true':'false');fadeB.setAttribute('aria-label',fade?'Paper slowly dries clean. Tap to keep your painting':'Your painting stays. Tap to let it slowly fade');
+  undoB.style.opacity=undo.size?1:.5;KIT.store('ndg-ink',{size,ink,myC,fade})}
+keep();
+// One soft ink stamp: a dark core with a lighter, wider edge, like ink soaking into paper.
+function stamp(x,y,r,a){const c=hsl(),g=ax.createRadialGradient(x*K,y*K,0,x*K,y*K,r*K);
+  g.addColorStop(0,'hsla('+c[0]+','+c[1]+'%,'+c[2]+'%,'+a+')');g.addColorStop(.6,'hsla('+c[0]+','+c[1]+'%,'+Math.min(90,c[2]+10)+'%,'+(a*.55)+')');g.addColorStop(1,'hsla('+c[0]+','+c[1]+'%,'+Math.min(95,c[2]+25)+'%,0)');
+  ax.fillStyle=g;ax.beginPath();ax.arc(x*K,y*K,r*K,0,7);ax.fill()}
+function stroke(x0,y0,x1,y1,dt){
+  const d=Math.hypot(x1-x0,y1-y0),v=d/Math.max(.001,dt),w=size*S*Math.max(.45,Math.min(1.25,1.25-v/2200)),n=Math.max(1,Math.ceil(d/(w*.25)));
+  for(let i=1;i<=n;i++){const t=i/n,x=x0+(x1-x0)*t,y=y0+(y1-y0)*t;stamp(x,y,w,.16);if(Math.random()<.03)blooms.push({x:x+(Math.random()-.5)*w,y:y+(Math.random()-.5)*w,r:w*.6,g:0,max:w*(1.4+Math.random()*1.2),c:hsl().slice()})}
+}
+cv.addEventListener('pointerdown',e=>{if(!started)return;audio();undo.push();P=[e.clientX,e.clientY];lastT=performance.now();stamp(P[0],P[1],size*S*1.1,.3);
+  blooms.push({x:P[0],y:P[1],r:size*S,g:0,max:size*S*1.8,c:hsl().slice()});note(220+Math.random()*60,1.2,'sine',.03);keep();try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{if(!P)return;const now=performance.now(),x=e.clientX,y=e.clientY;if(Math.hypot(x-P[0],y-P[1])<1)return;stroke(P[0],P[1],x,y,(now-lastT)/1000);P=[x,y];lastT=now;
+  if(noteT<=0){note([196,220,261.63,293.66,329.63][(Math.random()*5)|0],1.4,'sine',.015);noteT=.6}});
+function end(){P=null}cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+function loop(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;noteT-=dt;
+  // ink keeps spreading for a moment after it lands
+  for(const b of blooms){const prev=b.g;b.g=Math.min(1,b.g+dt*(RM?2:.8));
+    // a few very faint, soft washes as the ink soaks outwards (no hard rings)
+    if(Math.floor(b.g*4)>Math.floor(prev*4)){const r=b.r+(b.max-b.r)*b.g,c=b.c,g=ax.createRadialGradient(b.x*K,b.y*K,0,b.x*K,b.y*K,r*K);
+      g.addColorStop(0,'hsla('+c[0]+','+c[1]+'%,'+Math.min(90,c[2]+18)+'%,.035)');g.addColorStop(1,'hsla('+c[0]+','+c[1]+'%,'+Math.min(95,c[2]+28)+'%,0)');
+      ax.fillStyle=g;ax.beginPath();ax.arc(b.x*K,b.y*K,r*K,0,7);ax.fill()}}
+  blooms=blooms.filter(b=>b.g<1);if(blooms.length>400)blooms.splice(0,blooms.length-400);
+  if(fade){dryT+=dt;if(dryT>.15){ax.fillStyle='rgba(244,238,223,.012)';ax.fillRect(0,0,art.width,art.height);dryT=0}}
+  draw();requestAnimationFrame(loop)}
+function draw(){ctx.drawImage(art,0,0,W,H);ctx.drawImage(tex,0,0,W,H);
+  if(started&&undo.size===0){ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=font(18,700);ctx.fillStyle='rgba(80,65,45,.55)';ctx.fillText('Brush slowly for wide, soft strokes',W/2,W<560?96:44)}}
+requestAnimationFrame(loop);
+
+fit();
+</script>
+<script src="/nd-site/track.js"></script><script>if(window.NDT&&NDT.code)NDT.pickKid().then(function(){NDT.track("free:ink-garden",{breaks:true})});</script></body>
+</html>
