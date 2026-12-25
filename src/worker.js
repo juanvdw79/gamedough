@@ -606,7 +606,7 @@ async function api(path, req, env, ctx) {
   if (path === 'job') return jobStatus(env, 'nd', code, body.job);
   const pilot = !!code && codes(env).includes(code);
   const sub0 = code && !pilot ? await subOf(env, code) : null;
-  const sub = sub0 && sub0.product !== 'gd' ? sub0 : null; // a GameDough code is not a NeuroDough code
+  const sub = sub0 && sub0.product !== 'gd' && sub0.product !== 'calm' ? sub0 : null; // a GameDough or grown-ups (Calm) code is not a NeuroDough family code
   const org = code && !pilot && !sub ? await orgOf(env, code) : null;
   if (org && org.expires < Date.now()) return json({ error: 'This code from ' + org.org + ' has expired. Please ask them about renewing.' }, 403);
   // Codes from sandbox (test) payments stop working once the site runs on a live Stripe key.
@@ -1485,7 +1485,7 @@ function emailKey(e) {
   return u + '@' + d;
 }
 const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 40);
-async function trialCheck(env, code, se, subId) {
+async function trialCheck(env, code, se, subId, ns = 'trial') {
   const sub = await stripe(env, 'GET', 'subscriptions/' + subId + '?expand[]=default_payment_method');
   if (!sub || sub.status !== 'trialing') return null;
   let pm = sub.default_payment_method;
@@ -1493,7 +1493,7 @@ async function trialCheck(env, code, se, subId) {
   const fp = pm && pm.card && pm.card.fingerprint;
   const em = emailKey(se.customer_details && se.customer_details.email);
   const dev = /^[A-Za-z0-9-]{16,64}$/.test(String((se.metadata && se.metadata.dev) || '')) ? se.metadata.dev : '';
-  const keys = [fp && ['card', 'trial:fp:' + fp], em && ['email', 'trial:em:' + await sha('nd-trial|' + em)], dev && ['device', 'trial:dev:' + dev]].filter(Boolean);
+  const keys = [fp && ['card', ns + ':fp:' + fp], em && ['email', ns + ':em:' + await sha('nd-trial|' + em)], dev && ['device', ns + ':dev:' + dev]].filter(Boolean);
   let why = null;
   for (const [what, k] of keys) { const had = await env.ND.get(k); if (had && had !== code) { why = what; break; } }
   for (const [, k] of keys) await env.ND.put(k, code, { expirationTtl: 3 * 365 * 86400 });
@@ -1548,10 +1548,11 @@ async function codeForSession(env, se) {
   const subId = typeof se.subscription === 'string' ? se.subscription : se.subscription && se.subscription.id;
   const cust = typeof se.customer === 'string' ? se.customer : se.customer && se.customer.id;
   let code;
-  const product = se.metadata && se.metadata.product === 'gd' ? 'gd' : 'nd';
+  const product = se.metadata && se.metadata.product === 'gd' ? 'gd' : se.metadata && se.metadata.product === 'calm' ? 'calm' : 'nd';
   for (let n = 0; ; n++) { // same checkout -> same code; skip codes that belong to someone else
     code = await codeFrom(env, se.id, n);
     if (product === 'gd') code = 'GD' + code.slice(2);
+    if (product === 'calm') code = 'CM' + code.slice(2);
     if (codes(env).includes(code) || bcodes(env).includes(code)) continue;
     const other = await subOf(env, code);
     if (!other || other.session === se.id) break;
@@ -1560,8 +1561,8 @@ async function codeForSession(env, se) {
   await env.ND.put('sess:' + se.id, code, { expirationTtl: 60 * 60 * 24 * 90 });
   if (subId) await env.ND.put('subid:' + subId, code);
   if (cust) await env.ND.put('cust:' + cust, code);
-  if (subId && product === 'nd' && se.metadata && se.metadata.trial === '1') {
-    const t = await trialCheck(env, code, se, subId), s0 = await subOf(env, code);
+  if (subId && (product === 'nd' || product === 'calm') && se.metadata && se.metadata.trial === '1') {
+    const t = await trialCheck(env, code, se, subId, product === 'calm' ? 'trialc' : 'trial'), s0 = await subOf(env, code);
     s0.trial = true;
     if (t && !t.ok) { s0.trialRefused = t.why; if (!t.ended) (s0.flags = s0.flags || []).push({ type: 'repeat trial (by ' + t.why + ') could not be ended: check the Stripe key can write subscriptions', at: Date.now() }); }
     await env.ND.put('sub:' + code, JSON.stringify(s0));
@@ -1640,10 +1641,49 @@ async function stripeWebhook(req, env) {
   return json({ received: true });
 }
 
+// Calm games for grown-ups: is the subscription open, and does a code unlock the games?
+// Unlocks with a grown-ups (CM...) code, or any working NeuroDough family code (kids' plans include the grown-ups games).
+async function calmApi(req, env) {
+  let body; try { body = await req.json(); } catch (e) { return json({ error: 'Bad request.' }, 400); }
+  const open = !!(env.STRIPE_SECRET_KEY && env.CALM_PRICE_MONTHLY && env.CALM_PRICE_YEARLY && env.ND);
+  if (body.action !== 'check') return json({ open });
+  const code = normCode(body.code), no = json({ ok: false, error: "That code didn't work. Check it and try again." });
+  if (!code || !env.ND) return no;
+  if (codes(env).includes(code)) return json({ ok: true });
+  const sub = await subOf(env, code);
+  if (sub) {
+    if (sub.product === 'gd') return no;
+    if (String(sub.session || '').startsWith('cs_test_') && /_live_/.test(env.STRIPE_SECRET_KEY || '')) return no;
+    if (!SUB_OK.includes(sub.status)) return json({ ok: false, ended: true, error: 'This subscription has ended. You can start a new one below.' });
+    if (await env.ND.get('blocked:' + code)) return json({ ok: false, error: 'This code has been paused. Please email hello@gamedough.ca.' });
+    return json({ ok: true, product: sub.product === 'calm' ? 'calm' : 'nd', trial: sub.status === 'trialing' });
+  }
+  const org = await orgOf(env, code);
+  if (org && org.expires >= Date.now()) return json({ ok: true, product: 'nd' });
+  return no;
+}
+
 async function billing(path, req, env, origin, gdOrigin) {
   const gd = body0 => body0 && body0.product === 'gd';
   if (!env.ND) return json({ error: 'Not available.' }, 503);
   let body; try { body = await req.json(); } catch (e) { return json({ error: 'Bad request.' }, 400); }
+  if (path === 'checkout' && body.product === 'calm') {
+    // Calm games for grown-ups: 7-day free trial (card needed) on monthly, then C$4.99/month; or C$39/year.
+    const PRICES = { calm_monthly: env.CALM_PRICE_MONTHLY, calm_yearly: env.CALM_PRICE_YEARLY };
+    const plan = PRICES[body.plan] ? body.plan : 'calm_monthly', price = PRICES[plan];
+    if (!env.STRIPE_SECRET_KEY || !price) return json({ error: 'Subscriptions for the grown-ups games are not open yet.' }, 503);
+    const params = { mode: 'subscription', 'line_items[0][price]': price, 'line_items[0][quantity]': '1',
+      success_url: origin + '/grown-ups/welcome/?session_id={CHECKOUT_SESSION_ID}', cancel_url: origin + '/grown-ups/',
+      allow_promotion_codes: 'true', 'automatic_tax[enabled]': 'true', integration_identifier: 'hosted_web_0001',
+      'metadata[plan]': plan, 'metadata[product]': 'calm', 'subscription_data[metadata][product]': 'calm', 'subscription_data[metadata][plan]': plan };
+    if (plan === 'calm_monthly') {
+      Object.assign(params, { 'subscription_data[trial_period_days]': '7', payment_method_collection: 'always', 'metadata[trial]': '1' });
+      const dev = String(body.device || ''); if (/^[A-Za-z0-9-]{16,64}$/.test(dev)) params['metadata[dev]'] = dev;
+    }
+    const rid = /^[A-Za-z0-9-]{16,64}$/.test(String(body.rid || '')) ? body.rid : null;
+    const se = await stripe(env, 'POST', 'checkout/sessions', params, rid ? 'calm-checkout-' + plan + '-' + rid : undefined);
+    return se && se.url ? json({ url: se.url }) : json({ error: 'Checkout could not start. Please try again in a moment.' }, 502);
+  }
   if (path === 'checkout') {
     const isGd = gd(body);
     const PRICES = isGd ? { monthly: env.GD_PRICE_MONTHLY, yearly: env.GD_PRICE_YEARLY, plus_monthly: env.GD_PRICE_PLUS_MONTHLY, plus_yearly: env.GD_PRICE_PLUS_YEARLY }
@@ -1715,7 +1755,7 @@ async function billing(path, req, env, origin, gdOrigin) {
     if (sub && String(sub.session || '').startsWith('cs_test_') && /_live_/.test(env.STRIPE_SECRET_KEY || '')) return json({ error: 'There is no subscription for this code.' }, 404);
     if (!sub || !sub.customer || !env.STRIPE_SECRET_KEY) return json({ error: 'There is no subscription for this code.' }, 404);
     const isGdSub = sub.product === 'gd';
-    const pp = { customer: sub.customer, return_url: isGdSub ? gdOrigin + '/build/' : origin + '/#start' };
+    const pp = { customer: sub.customer, return_url: isGdSub ? gdOrigin + '/build/' : sub.product === 'calm' ? origin + '/grown-ups/' : origin + '/#start' };
     if (isGdSub && env.STRIPE_PORTAL_GD) pp.configuration = env.STRIPE_PORTAL_GD;
     // From the pricing cards: open straight on Stripe's "change your plan" page.
     if (body.change && sub.subscription && sub.status !== 'canceled') Object.assign(pp, { 'flow_data[type]': 'subscription_update', 'flow_data[subscription_update][subscription]': sub.subscription });
@@ -1753,6 +1793,7 @@ export default {
       else if (p === '/welcome' || p === '/welcome/') map = '/nd-site/welcome/';
       else if ((mm2 = p.match(/^\/games\/([a-z0-9-]{3,40})\/?$/)) && !/^(lantern-drift|stone-stack)$/.test(mm2[1])) map = '/nd-site/games/' + mm2[1] + '/'; // any built game (kids' free games and grown-ups games); unknown names give the normal 404
       else if (p === '/grown-ups' || p === '/grown-ups/') map = '/nd-site/grown-ups/';
+      else if (p === '/grown-ups/welcome' || p === '/grown-ups/welcome/') map = '/nd-site/grown-ups/welcome/';
       else if (/^\/games\/(lantern-drift|stone-stack)\/?$/.test(p)) return Response.redirect('https://neurodough.ca/grown-ups/', 301); // removed games
       else if (p === '/robots.txt') map = '/nd-site/robots.txt';
       else if (p === '/sitemap.xml') map = '/nd-site/sitemap.xml';
@@ -1801,6 +1842,10 @@ export default {
       if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
       try { return await billing(p.slice(8), req, env, ndHost ? url.origin : 'https://neurodough.ca', /(^|\.)gamedough\.ca$/.test(url.hostname) ? url.origin : 'https://gamedough.ca'); }
       catch (e) { return json({ error: 'Something went wrong. Please try again.' }, 500); }
+    }
+    if (p === '/api/nd/calm') {
+      if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
+      try { return await calmApi(req, env); } catch (e) { return json({ error: 'Something went wrong. Please try again.' }, 500); }
     }
     if (p.startsWith('/api/nd/')) {
       if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
