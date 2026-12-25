@@ -72,16 +72,18 @@ function redraw(){clearArt();for(const s of strokes)for(let i=1;i<s.pts.length;i
 // Controls: each option button shows its current choice; tap to change it.
 const opt=document.createElement('div');opt.className='opt';
 function btn(fn,label){const b=document.createElement('button');b.type='button';b.addEventListener('click',()=>fn(b));opt.appendChild(b);if(label)b.textContent=label;return b}
-const symB=btn(()=>{sym=SYMS[(SYMS.indexOf(sym)+1)%SYMS.length];sync()});
-const wB=btn(()=>{const i=WS.findIndex(x=>x[1]===lw);lw=WS[(i+1)%WS.length][1];sync()});
-const palB=btn(()=>{pal=pal>=4?0:pal+1;sync();note(392,.4,'sine',.03)});
+function sel(label,opts,get,set){const w=document.createElement('label');w.className='msel';const sp=document.createElement('span');sp.className='vh';sp.textContent=label;
+  const e=document.createElement('select');opts.forEach(([v,t])=>{const o=document.createElement('option');o.value=String(v);o.textContent=t;e.appendChild(o)});
+  e.addEventListener('change',()=>{set(e.value);sync()});w.appendChild(sp);w.appendChild(e);opt.appendChild(w);e.refresh=()=>{e.value=String(get())};return e}
+const symS=sel('Mirror',SYMS.map(n=>[n,n+' ways']),()=>sym,v=>{sym=Number(v)});
+const wS=sel('Line',WS.map(([l,w])=>[w,l+' line']),()=>lw,v=>{lw=Number(v)});
+const palS=sel('Colours',PALS.map(([n],i)=>[i,(i===5?'My colour':n)]),()=>pal,v=>{pal=Number(v);note(392,.4,'sine',.03)});
 const pickB=btn(()=>openWheel());
+const mst=document.createElement('style');mst.textContent='.msel{pointer-events:auto;position:relative;display:inline-flex}.msel .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.msel select{font:800 16px Nunito,system-ui,sans-serif;background:rgba(255,255,255,.82) url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2712%27 height=%278%27%3E%3Cpath d=%27M1 1l5 5 5-5%27 fill=%27none%27 stroke=%27%231E1B3A%27 stroke-width=%272%27/%3E%3C/svg%3E") no-repeat right 14px center;color:#1E1B3A;border:2px solid rgba(30,27,58,.15);border-radius:999px;padding:0 36px 0 16px;height:48px;-webkit-appearance:none;appearance:none;cursor:pointer}.msel select:focus-visible{outline:3px solid #19B3A6;outline-offset:2px}';document.head.appendChild(mst);
 const undoB=btn(()=>{if(!strokes.length)return;strokes.pop();redraw();note(294,.35,'sine',.03);sync()},'Undo');
 btn(()=>{save()},'Save image');
 btn(()=>{if(!strokes.length)return;strokes=[];redraw();note(196,1,'sine',.03);sync()},'Clear');
-function sync(){symB.textContent=sym+' ways';symB.setAttribute('aria-label','Mirror '+sym+' ways. Tap to change');
-  wB.textContent=WS.find(x=>x[1]===lw)[0];wB.setAttribute('aria-label','Line: '+wB.textContent+'. Tap to change');
-  palB.textContent='Colours: '+PALS[pal][0];palB.style.boxShadow='inset 0 -4px 0 '+PALS[pal][1](ci+40);
+function sync(){symS.refresh();wS.refresh();palS.refresh();palS.style.boxShadow='inset 0 -4px 0 '+PALS[pal][1](ci+40);
   pickB.innerHTML='<span aria-hidden="true" style="display:inline-block;width:18px;height:18px;border-radius:50%;margin-right:8px;border:2px solid rgba(30,27,58,.25);background:hsl('+myH+','+myS+'%,'+myL+'%)"></span>Pick colour';pickB.setAttribute('aria-pressed',pal===5?'true':'false');
   undoB.disabled=!strokes.length;undoB.style.opacity=strokes.length?1:.5;
   try{localStorage.setItem('ndg-mandala',JSON.stringify({sym,lw,pal,myH,myS,myL}))}catch(e){}}
