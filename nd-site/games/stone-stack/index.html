@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stone Stack | NeuroDough</title><link rel="canonical" href="https://neurodough.ca/games/stone-stack/"><meta property="og:image" content="https://neurodough.ca/nd-site/og.png">
+<meta name="description" content="Stone Stack: a free calm game for grown-ups on NeuroDough. No timers, no scores, no sign-up.">
+<link rel="icon" href="/nd-site/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#F2C7A5;font-family:Nunito,system-ui,sans-serif;color:#1E1B3A;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
+.bar{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;z-index:5;pointer-events:none}
+.bar a,.bar button,.opt button{pointer-events:auto;font:800 16px Nunito,system-ui,sans-serif;background:rgba(255,255,255,.82);color:#1E1B3A;border:2px solid rgba(30,27,58,.15);border-radius:999px;padding:10px 16px;height:48px;line-height:1;box-sizing:border-box;text-decoration:none;cursor:pointer;display:inline-flex;align-items:center}
+.opt{position:fixed;left:0;right:0;bottom:12px;display:flex;justify-content:center;flex-wrap:wrap;gap:8px;z-index:5;pointer-events:none}
+.opt button[aria-pressed="true"]{background:#19B3A6;color:#fff;border-color:#19B3A6}
+a:focus-visible,button:focus-visible{outline:3px solid #19B3A6;outline-offset:2px}
+#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:6;background:rgba(18,22,40,.82)}
+#start .card{background:#fff;border-radius:28px;padding:28px 28px 32px;max-width:440px;margin:16px;text-align:center;box-shadow:0 8px 0 rgba(30,27,58,.12)}
+#start h1{font:800 34px Nunito,system-ui,sans-serif;margin:0 0 10px}
+#start p{font-size:18px;line-height:1.5;margin:0 0 22px}
+#play{font:800 22px Nunito,system-ui,sans-serif;background:#3D5A80;color:#fff;border:0;border-radius:999px;padding:16px 48px;min-height:64px;cursor:pointer}
+#start .back{display:inline-block;margin-top:16px;font-weight:800;color:#0E6E66}
+</style>
+</head>
+<body>
+<div class="bar"><a href="/grown-ups/">&larr; Grown-ups</a><button id="snd" type="button" aria-pressed="true">Sound on</button></div>
+<canvas id="c" aria-label="Stone Stack game"></canvas>
+<div id="start" role="dialog" aria-labelledby="st"><div class="card"><h1 id="st">Stone Stack</h1><p>Drag smooth stones from the shore onto a cairn. Nothing falls over; each stone settles gently with a low note.</p><button id="play" type="button">Play</button><br><a class="back" href="/grown-ups/">Back to calm games for grown-ups</a></div></div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');let W=0,H=0,S=1;
+function fit(){const d=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);S=Math.max(.75,Math.min(1.4,Math.min(W,H)/620));if(window.onFit)onFit()}
+addEventListener('resize',fit);
+let AC=null,sound=true;try{sound=localStorage.getItem('ndg-sound')!=='0'}catch(e){}
+const sndBtn=document.getElementById('snd');function syncS(){sndBtn.textContent=sound?'Sound on':'Sound off';sndBtn.setAttribute('aria-pressed',sound?'true':'false')}syncS();
+sndBtn.addEventListener('click',()=>{sound=!sound;syncS();audio();try{localStorage.setItem('ndg-sound',sound?'1':'0')}catch(e){}});
+function audio(){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}}
+function note(f,d,type,vol,f2){if(!sound||!AC)return;try{const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();d=d||.4;o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.linearRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol||.07,t+Math.min(.05,d/4));g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.05)}catch(e){}}
+let started=false;
+document.getElementById('play').addEventListener('click',()=>{audio();started=true;document.getElementById('start').style.display='none';if(window.onStart)onStart()});
+const RM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+const font=(px,w)=>(w||700)+' '+Math.round(px*S)+'px Nunito,system-ui,sans-serif';
+function rr(x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+</script>
+<script>
+// Stone Stack (grown-ups): drag a smooth stone from the shore onto the cairn. Nothing falls; stones settle gently.
+const SC=['#9AA3A8','#B8AE9C','#8C8F93','#C9C1B3','#A7A08F','#7F8A8E','#BDB5A8'];
+let stack=[],tray=[],hold=null,falling=null,msg='',msgT=0,cairns=0,clear=0,last=performance.now();
+function mk(){return{w:(70+Math.random()*60)*S,h:(26+Math.random()*16)*S,c:SC[(Math.random()*SC.length)|0],tilt:(Math.random()-.5)*.08}}
+function base(){return H*.78}
+function topY(){let y=base();for(const s of stack)y-=s.h*.92;return y}
+function topX(){return stack.length?stack[stack.length-1].x:W/2}
+function topW(){return stack.length?stack[stack.length-1].w:W}
+function layTray(){const n=5,gap=W/(n+1);tray.forEach((s,i)=>{s.tx=gap*(i+1);s.ty=H*.9})}
+function fill(){while(tray.length<5)tray.push(Object.assign(mk(),{x:W/2,y:H+40}));layTray()}
+function onFit(){layTray();for(const s of stack)s.x=Math.max(s.w/2,Math.min(W-s.w/2,s.x))}
+function onStart(){fill();for(const s of tray){s.x=s.tx;s.y=s.ty}}
+function hit(x,y){for(let i=tray.length-1;i>=0;i--){const s=tray[i];if(Math.abs(x-s.x)<s.w/2+10*S&&Math.abs(y-s.y)<s.h/2+18*S)return i}return -1}
+cv.addEventListener('pointerdown',e=>{if(!started||falling||clear>0)return;audio();const i=hit(e.clientX,e.clientY);if(i<0)return;hold=tray.splice(i,1)[0];hold.x=e.clientX;hold.y=e.clientY;note(330,.25,'sine',.04);try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{if(hold){hold.x=e.clientX;hold.y=Math.min(e.clientY,H*.84)}});
+cv.addEventListener('pointerup',()=>{if(!hold)return;const s=hold;hold=null;
+  const lim=stack.length?topW()*.32:W*.3;s.tgx=Math.max(topX()-lim,Math.min(topX()+lim,s.x));s.tgx=Math.max(s.w/2,Math.min(W-s.w/2,s.tgx));
+  s.tgy=topY()-s.h*.46;falling=s;fill()});
+function loop(now){
+  const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;
+  for(const s of tray){s.x+=(s.tx-s.x)*Math.min(1,dt*6);s.y+=(s.ty-s.y)*Math.min(1,dt*6)}
+  if(falling){const s=falling;s.x+=(s.tgx-s.x)*Math.min(1,dt*(RM?12:7));s.y+=(s.tgy-s.y)*Math.min(1,dt*(RM?12:7));
+    if(Math.abs(s.y-s.tgy)<1.5){s.x=s.tgx;s.y=s.tgy;s.wob=RM?0:1;stack.push(s);falling=null;const f=[196,220,246.94,293.66,329.63,392][Math.min(5,stack.length-1)];note(f,1.2,'sine',.06);note(f*1.5,1,'sine',.02);
+      if(topY()<H*.3){cairns++;msg=['A lovely cairn','Steady and calm','Beautifully balanced'][(cairns-1)%3];msgT=3.5;clear=2.6;[261.63,329.63,392,523.25].forEach((f,i)=>setTimeout(()=>note(f,1.4,'sine',.04),i*220))}}}
+  for(const s of stack)if(s.wob)s.wob=Math.max(0,s.wob-dt*1.6);
+  if(clear>0){clear-=dt;if(clear<=0)stack=[]}
+  if(msgT>0)msgT-=dt;
+  draw(now/1000);requestAnimationFrame(loop);
+}
+function stone(s,y,a){ctx.save();ctx.globalAlpha=a==null?1:a;ctx.translate(s.x,y);ctx.rotate(s.tilt+(s.wob?Math.sin(s.wob*14)*.04*s.wob:0));
+  ctx.fillStyle='rgba(20,25,40,.18)';ctx.beginPath();ctx.ellipse(0,s.h*.42,s.w*.48,s.h*.16,0,0,7);ctx.fill();
+  ctx.fillStyle=s.c;ctx.beginPath();ctx.ellipse(0,0,s.w/2,s.h/2,0,0,7);ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.22)';ctx.beginPath();ctx.ellipse(-s.w*.12,-s.h*.16,s.w*.26,s.h*.14,0,0,7);ctx.fill();ctx.restore()}
+function draw(t){
+  let g=ctx.createLinearGradient(0,0,0,H*.62);g.addColorStop(0,'#F2C7A5');g.addColorStop(.6,'#D9A9A8');g.addColorStop(1,'#A9B3C9');ctx.fillStyle=g;ctx.fillRect(0,0,W,H*.62);
+  ctx.fillStyle='rgba(255,235,200,.9)';ctx.beginPath();ctx.arc(W*.3,H*.5,34*S,0,7);ctx.fill();
+  g=ctx.createLinearGradient(0,H*.5,0,H*.7);g.addColorStop(0,'#8FA3C0');g.addColorStop(1,'#6F86A8');ctx.fillStyle=g;ctx.fillRect(0,H*.52,W,H*.2);
+  ctx.strokeStyle='rgba(255,240,220,.25)';ctx.lineWidth=2;for(let i=0;i<4;i++){const y=H*(.56+i*.04);ctx.beginPath();for(let x=0;x<=W;x+=30)ctx.lineTo(x,y+Math.sin(x/70+t*(RM?0:.8)+i)*2);ctx.stroke()}
+  g=ctx.createLinearGradient(0,H*.7,0,H);g.addColorStop(0,'#E4D4BC');g.addColorStop(1,'#CDB89A');ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(0,H*.72);for(let x=0;x<=W+40;x+=40)ctx.lineTo(x,H*.71+Math.sin(x/120)*5);ctx.lineTo(W+40,H);ctx.lineTo(0,H);ctx.fill();
+  const fadeA=clear>0?Math.min(1,clear/1.2):1;
+  for(const s of stack)stone(s,s.y,fadeA);
+  if(falling)stone(falling,falling.y);
+  for(const s of tray)stone(s,s.y);
+  if(hold)stone(hold,hold.y);
+  if(started){ctx.textAlign='center';ctx.textBaseline='middle';const y=W<560?96:40;
+    ctx.font=font(18,700);ctx.fillStyle='rgba(40,35,60,.65)';ctx.fillText(stack.length?'Drag a stone onto the cairn':'Drag a stone from the shore',W/2,y);
+    if(msgT>0){ctx.globalAlpha=Math.min(1,msgT);ctx.font=font(26,800);ctx.fillStyle='#3D3554';ctx.fillText(msg,W/2,y+36*S);ctx.globalAlpha=1}}
+}
+requestAnimationFrame(loop);
+
+fit();
+</script>
+<script src="/nd-site/track.js"></script><script>if(window.NDT&&NDT.code)NDT.pickKid().then(function(){NDT.track("free:stone-stack",{breaks:true})});</script></body>
+</html>

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lantern Drift | NeuroDough</title><link rel="canonical" href="https://neurodough.ca/games/lantern-drift/"><meta property="og:image" content="https://neurodough.ca/nd-site/og.png">
+<meta name="description" content="Lantern Drift: a free calm game for grown-ups on NeuroDough. No timers, no scores, no sign-up.">
+<link rel="icon" href="/nd-site/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0F1530;font-family:Nunito,system-ui,sans-serif;color:#1E1B3A;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
+.bar{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;z-index:5;pointer-events:none}
+.bar a,.bar button,.opt button{pointer-events:auto;font:800 16px Nunito,system-ui,sans-serif;background:rgba(255,255,255,.82);color:#1E1B3A;border:2px solid rgba(30,27,58,.15);border-radius:999px;padding:10px 16px;height:48px;line-height:1;box-sizing:border-box;text-decoration:none;cursor:pointer;display:inline-flex;align-items:center}
+.opt{position:fixed;left:0;right:0;bottom:12px;display:flex;justify-content:center;flex-wrap:wrap;gap:8px;z-index:5;pointer-events:none}
+.opt button[aria-pressed="true"]{background:#19B3A6;color:#fff;border-color:#19B3A6}
+a:focus-visible,button:focus-visible{outline:3px solid #19B3A6;outline-offset:2px}
+#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:6;background:rgba(18,22,40,.82)}
+#start .card{background:#fff;border-radius:28px;padding:28px 28px 32px;max-width:440px;margin:16px;text-align:center;box-shadow:0 8px 0 rgba(30,27,58,.12)}
+#start h1{font:800 34px Nunito,system-ui,sans-serif;margin:0 0 10px}
+#start p{font-size:18px;line-height:1.5;margin:0 0 22px}
+#play{font:800 22px Nunito,system-ui,sans-serif;background:#3D5A80;color:#fff;border:0;border-radius:999px;padding:16px 48px;min-height:64px;cursor:pointer}
+#start .back{display:inline-block;margin-top:16px;font-weight:800;color:#0E6E66}
+</style>
+</head>
+<body>
+<div class="bar"><a href="/grown-ups/">&larr; Grown-ups</a><button id="snd" type="button" aria-pressed="true">Sound on</button></div>
+<canvas id="c" aria-label="Lantern Drift game"></canvas>
+<div id="start" role="dialog" aria-labelledby="st"><div class="card"><h1 id="st">Lantern Drift</h1><p>Tap the lake to release a paper lantern. Each one drifts up into the night with a soft chord. Nothing to win, nowhere to be.</p><button id="play" type="button">Play</button><br><a class="back" href="/grown-ups/">Back to calm games for grown-ups</a></div></div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');let W=0,H=0,S=1;
+function fit(){const d=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);S=Math.max(.75,Math.min(1.4,Math.min(W,H)/620));if(window.onFit)onFit()}
+addEventListener('resize',fit);
+let AC=null,sound=true;try{sound=localStorage.getItem('ndg-sound')!=='0'}catch(e){}
+const sndBtn=document.getElementById('snd');function syncS(){sndBtn.textContent=sound?'Sound on':'Sound off';sndBtn.setAttribute('aria-pressed',sound?'true':'false')}syncS();
+sndBtn.addEventListener('click',()=>{sound=!sound;syncS();audio();try{localStorage.setItem('ndg-sound',sound?'1':'0')}catch(e){}});
+function audio(){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}}
+function note(f,d,type,vol,f2){if(!sound||!AC)return;try{const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();d=d||.4;o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.linearRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol||.07,t+Math.min(.05,d/4));g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.05)}catch(e){}}
+let started=false;
+document.getElementById('play').addEventListener('click',()=>{audio();started=true;document.getElementById('start').style.display='none';if(window.onStart)onStart()});
+const RM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+const font=(px,w)=>(w||700)+' '+Math.round(px*S)+'px Nunito,system-ui,sans-serif';
+function rr(x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+</script>
+<script>
+// Lantern Drift (grown-ups): tap the lake to release a paper lantern. Each one rises slowly with a soft chord.
+const CH=[[196.0,246.94,293.66],[220.0,261.63,329.63],[174.61,220.0,261.63],[246.94,293.66,369.99],[261.63,329.63,392.0]];
+const LC=['#FFB86B','#FFD27A','#FF9F7A','#FFC98B','#FFE3A3'];
+let lan=[],stars=[],count=0,last=performance.now(),auto=0;
+const spd=RM?.55:1;
+function onFit(){stars=[];const n=Math.round(W*H/9000);for(let i=0;i<n;i++)stars.push({x:Math.random()*W,y:Math.random()*H*.6,r:Math.random()*1.4+.3,p:Math.random()*6})}
+function release(x){
+  const hz=H*.66,c=CH[(Math.random()*CH.length)|0];
+  c.forEach((f,i)=>setTimeout(()=>note(f,2.2,'sine',.035),i*90));note(c[0]/2,2.6,'triangle',.02);
+  lan.push({x:Math.max(30,Math.min(W-30,x)),y:hz-6*S,vy:(14+Math.random()*8)*S*spd,ph:Math.random()*6,c:LC[(Math.random()*LC.length)|0],s:(.8+Math.random()*.4)*S,a:0});
+  if(lan.length>40)lan.shift();count++;
+}
+cv.addEventListener('pointerdown',e=>{if(!started)return;audio();release(e.clientX)});
+function onStart(){release(W*.5)}
+function loop(now){
+  const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;
+  if(started){auto-=dt;if(auto<=0&&lan.length<3){release(W*(.2+Math.random()*.6));auto=9}}
+  for(const l of lan){l.y-=l.vy*dt;l.ph+=dt;l.x+=Math.sin(l.ph*.6)*6*S*dt;l.a=Math.min(1,l.a+dt*.8)}
+  lan=lan.filter(l=>l.y>-60);
+  draw(now/1000);requestAnimationFrame(loop);
+}
+function glow(x,y,r,c,a){const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,c);g.addColorStop(1,'rgba(0,0,0,0)');ctx.globalAlpha=a;ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.globalAlpha=1}
+function lantern(l,y,refl){
+  const w=22*l.s,h=30*l.s,fl=RM?1:.85+Math.sin(l.ph*7)*.08+Math.sin(l.ph*11)*.05,fade=Math.min(1,Math.max(0,(l.y+40)/(H*.35)));
+  const a=l.a*fade*(refl?.35:1);
+  glow(l.x,y,70*l.s,'rgba(255,190,110,.55)',a*fl);
+  ctx.globalAlpha=a;ctx.fillStyle=l.c;rr(l.x-w/2,y-h/2,w,h,w*.35);ctx.fill();
+  ctx.fillStyle='rgba(255,250,230,.75)';rr(l.x-w*.22,y-h*.3,w*.44,h*.55,w*.2);ctx.fill();
+  ctx.fillStyle='rgba(90,50,30,.5)';ctx.fillRect(l.x-w*.35,y+h/2-2*l.s,w*.7,3*l.s);ctx.globalAlpha=1;
+}
+function draw(t){
+  const hz=H*.66;
+  let g=ctx.createLinearGradient(0,0,0,hz);g.addColorStop(0,'#0F1530');g.addColorStop(.7,'#283A63');g.addColorStop(1,'#4A5B85');ctx.fillStyle=g;ctx.fillRect(0,0,W,hz);
+  for(const s of stars){ctx.globalAlpha=RM?.7:.45+Math.sin(t*.8+s.p)*.3;ctx.fillStyle='#EAF0FF';ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);ctx.fill()}ctx.globalAlpha=1;
+  glow(W*.78,H*.16,90*S,'rgba(230,235,255,.35)',1);ctx.fillStyle='#E9EDF8';ctx.beginPath();ctx.arc(W*.78,H*.16,26*S,0,7);ctx.fill();
+  ctx.fillStyle='#1B2546';ctx.beginPath();ctx.moveTo(0,hz);for(let x=0;x<=W;x+=W/8)ctx.lineTo(x,hz-(20+Math.sin(x/97)*14+Math.sin(x/41)*6)*S);ctx.lineTo(W,hz);ctx.fill();
+  g=ctx.createLinearGradient(0,hz,0,H);g.addColorStop(0,'#263557');g.addColorStop(1,'#0E1428');ctx.fillStyle=g;ctx.fillRect(0,hz,W,H-hz);
+  ctx.strokeStyle='rgba(200,215,255,.08)';ctx.lineWidth=1;for(let i=1;i<9;i++){const y=hz+(H-hz)*i/9;ctx.beginPath();for(let x=0;x<=W;x+=24)ctx.lineTo(x,y+Math.sin(x/60+t*(RM?0:.6)+i)*2);ctx.stroke()}
+  for(const l of lan){if(l.y<hz)lantern(l,hz+(hz-l.y)*.55,true)}
+  for(const l of lan)lantern(l,l.y,false);
+  if(started){ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=font(18,700);ctx.fillStyle='rgba(234,240,255,.7)';ctx.fillText(count+(count===1?' lantern':' lanterns'),W/2,W<560?96:40)}
+}
+requestAnimationFrame(loop);
+
+fit();
+</script>
+<script src="/nd-site/track.js"></script><script>if(window.NDT&&NDT.code)NDT.pickKid().then(function(){NDT.track("free:lantern-drift",{breaks:true})});</script></body>
+</html>
