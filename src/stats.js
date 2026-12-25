@@ -41,7 +41,9 @@ export function gdPageName(path) {
 export function countVisit(req, env, ctx, mappedPath, site = 'nd', pageName = null) {
   try {
     if (!env.STATS || req.method !== 'GET') return;
-    const page = pageName || (site === 'nd' ? PAGES[mappedPath] : null);
+    let page = pageName || (site === 'nd' ? PAGES[mappedPath] : null);
+    const gm = !page && site === 'nd' && /^\/nd-site\/games\/([a-z0-9-]{3,40})\/$/.exec(mappedPath || '');
+    if (gm) page = 'Game: ' + gm[1].replace(/-/g, ' '); // games added later (e.g. new grown-ups games)
     if (!page) return;
     const ua = req.headers.get('user-agent') || '';
     const nav = req.headers.get('sec-fetch-mode');

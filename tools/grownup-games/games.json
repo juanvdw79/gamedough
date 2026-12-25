@@ -1,0 +1,54 @@
+{
+  "games": [
+    {
+      "slug": "mandala",
+      "title": "Mandala",
+      "how": "Draw anywhere and your line is mirrored around the centre. Pick 6, 8 or 12 ways, a colour palette or your own colour from the wheel, undo a line, and save your mandala as a picture.",
+      "bg": "#10132A",
+      "color": "#2B2F5E",
+      "emoji": "✨",
+      "kit": false,
+      "status": "live"
+    },
+    {
+      "slug": "silk-threads",
+      "title": "Silk Threads",
+      "how": "Draw slowly and your line becomes dozens of soft, glowing strands that follow your finger and drift as they settle. Mirror it, pick colours, save it.",
+      "bg": "#0A0C1C",
+      "color": "#1D1B3F",
+      "emoji": "🧵",
+      "kit": true,
+      "status": "live"
+    },
+    {
+      "slug": "ink-garden",
+      "title": "Ink Garden",
+      "how": "Brush ink onto soft paper and watch it spread as it soaks in. Slow strokes are wide and soft. Let the paper dry clean, or keep your painting.",
+      "bg": "#F4EEDF",
+      "color": "#4A4038",
+      "emoji": "🖌️",
+      "kit": true,
+      "status": "live"
+    },
+    {
+      "slug": "rain-window",
+      "title": "Rain Window",
+      "how": "A rainy night behind misty glass. Draw on the window with a fine or thick line, and Keep any pane you want to stay clear. Elsewhere the mist slowly returns.",
+      "bg": "#141A2E",
+      "color": "#26304A",
+      "emoji": "🌧️",
+      "kit": false,
+      "status": "live"
+    },
+    {
+      "slug": "sand-garden",
+      "title": "Sand Garden",
+      "how": "Rake patterns into fine sand with one, three or five tines. Place smooth stones, and smooth it all away whenever you like.",
+      "bg": "#E7DCC6",
+      "color": "#6E5A44",
+      "emoji": "🪷",
+      "kit": false,
+      "status": "live"
+    }
+  ]
+}
