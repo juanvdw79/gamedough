@@ -27,7 +27,7 @@ a:focus-visible,button:focus-visible{outline:3px solid #19B3A6;outline-offset:2p
 <body>
 <div class="bar"><a href="/grown-ups/">&larr; Grown-ups</a><button id="snd" type="button" aria-pressed="true">Sound on</button></div>
 <canvas id="c" aria-label="Mandala game"></canvas>
-<div id="start" role="dialog" aria-labelledby="st"><div class="card"><h1 id="st">Mandala</h1><p>Draw anywhere and your line is mirrored around the centre. Pick 6, 8 or 12 ways and a colour palette, undo a line, and save your mandala as a picture.</p><button id="play" type="button">Play</button><br><a class="back" href="/grown-ups/">Back to calm games for grown-ups</a></div></div>
+<div id="start" role="dialog" aria-labelledby="st"><div class="card"><h1 id="st">Mandala</h1><p>Draw anywhere and your line is mirrored around the centre. Pick 6, 8 or 12 ways, a colour palette or your own colour from the wheel, undo a line, and save your mandala as a picture.</p><button id="play" type="button">Play</button><br><a class="back" href="/grown-ups/">Back to calm games for grown-ups</a></div></div>
 <script>
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');let W=0,H=0,S=1;
 function fit(){const d=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);S=Math.max(.75,Math.min(1.4,Math.min(W,H)/620));if(window.onFit)onFit()}
@@ -48,13 +48,15 @@ function rr(x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));ctx.beginPath();ctx.mov
 // Options: 6/8/12 ways, line thickness, colour palettes, Undo, Save image and Clear.
 const art=document.createElement('canvas'),ax=art.getContext('2d');
 let K=1,sym=8,lw=4,pal=0,ci=0,lastP=null,cur=null,strokes=[],last=performance.now(),noteT=0;
+let myH=280,myS=70,myL=68;
 const SC=[261.63,293.66,329.63,392.0,440.0,523.25];
 const PALS=[
   ['Auto',c=>'hsl('+((200+c*.35)%360)+',70%,72%)'],
   ['Ocean',c=>'hsl('+(185+Math.sin(c/40)*25)+',72%,'+(66+Math.sin(c/23)*8)+'%)'],
   ['Sunset',c=>{const h=[350,15,32,45][Math.floor(c/30)%4];return 'hsl('+h+',85%,70%)'}],
   ['Forest',c=>'hsl('+(120+Math.sin(c/35)*35)+',48%,'+(60+Math.sin(c/19)*10)+'%)'],
-  ['Rainbow',c=>'hsl('+((c*2.5)%360)+',80%,70%)']];
+  ['Rainbow',c=>'hsl('+((c*2.5)%360)+',80%,70%)'],
+  ['Mine',c=>'hsl('+myH+','+myS+'%,'+myL+'%)']];
 const SYMS=[6,8,12],WS=[['Fine',2],['Medium',4],['Thick',9]];
 function clearArt(){ax.fillStyle='#10132A';ax.fillRect(0,0,art.width,art.height)}
 function onFit(){K=Math.min(1,1600/Math.max(1,W));art.width=Math.max(1,Math.round(W*K));art.height=Math.max(1,Math.round(H*K));redraw()}
@@ -72,16 +74,41 @@ const opt=document.createElement('div');opt.className='opt';
 function btn(fn,label){const b=document.createElement('button');b.type='button';b.addEventListener('click',()=>fn(b));opt.appendChild(b);if(label)b.textContent=label;return b}
 const symB=btn(()=>{sym=SYMS[(SYMS.indexOf(sym)+1)%SYMS.length];sync()});
 const wB=btn(()=>{const i=WS.findIndex(x=>x[1]===lw);lw=WS[(i+1)%WS.length][1];sync()});
-const palB=btn(()=>{pal=(pal+1)%PALS.length;sync();note(392,.4,'sine',.03)});
+const palB=btn(()=>{pal=pal>=4?0:pal+1;sync();note(392,.4,'sine',.03)});
+const pickB=btn(()=>openWheel());
 const undoB=btn(()=>{if(!strokes.length)return;strokes.pop();redraw();note(294,.35,'sine',.03);sync()},'Undo');
 btn(()=>{save()},'Save image');
 btn(()=>{if(!strokes.length)return;strokes=[];redraw();note(196,1,'sine',.03);sync()},'Clear');
 function sync(){symB.textContent=sym+' ways';symB.setAttribute('aria-label','Mirror '+sym+' ways. Tap to change');
   wB.textContent=WS.find(x=>x[1]===lw)[0];wB.setAttribute('aria-label','Line: '+wB.textContent+'. Tap to change');
   palB.textContent='Colours: '+PALS[pal][0];palB.style.boxShadow='inset 0 -4px 0 '+PALS[pal][1](ci+40);
+  pickB.innerHTML='<span aria-hidden="true" style="display:inline-block;width:18px;height:18px;border-radius:50%;margin-right:8px;border:2px solid rgba(30,27,58,.25);background:hsl('+myH+','+myS+'%,'+myL+'%)"></span>Pick colour';pickB.setAttribute('aria-pressed',pal===5?'true':'false');
   undoB.disabled=!strokes.length;undoB.style.opacity=strokes.length?1:.5;
-  try{localStorage.setItem('ndg-mandala',JSON.stringify({sym,lw,pal}))}catch(e){}}
-try{const o=JSON.parse(localStorage.getItem('ndg-mandala')||'{}');if(SYMS.includes(o.sym))sym=o.sym;if(WS.some(x=>x[1]===o.lw))lw=o.lw;if(o.pal>=0&&o.pal<PALS.length)pal=o.pal}catch(e){}
+  try{localStorage.setItem('ndg-mandala',JSON.stringify({sym,lw,pal,myH,myS,myL}))}catch(e){}}
+try{const o=JSON.parse(localStorage.getItem('ndg-mandala')||'{}');if(SYMS.includes(o.sym))sym=o.sym;if(WS.some(x=>x[1]===o.lw))lw=o.lw;if(o.pal>=0&&o.pal<PALS.length)pal=o.pal;if(typeof o.myH==='number'){myH=o.myH;myS=o.myS;myL=o.myL}}catch(e){}
+
+// Colour wheel: tap or drag on the wheel for the colour, use the slider for lighter or darker.
+const wp=document.createElement('div');wp.id='wheel';wp.setAttribute('role','dialog');wp.setAttribute('aria-label','Pick your colour');wp.hidden=true;
+wp.innerHTML='<div class="wcard"><canvas id="wc" width="240" height="240" aria-label="Colour wheel"></canvas><label class="wl">Lighter or darker<input id="wlr" type="range" min="35" max="88" step="1"></label><div class="wrow"><span id="wsw"></span><button id="wdone" type="button">Use this colour</button></div></div>';
+const wst=document.createElement('style');wst.textContent='#wheel{position:fixed;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;background:rgba(10,12,28,.6)}#wheel[hidden]{display:none}.wcard{background:#1B2546;border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:14px;align-items:center;box-shadow:0 10px 40px rgba(0,0,0,.4)}#wc{width:240px;height:240px;border-radius:50%;touch-action:none;cursor:crosshair}.wl{color:#E4E9F7;font:800 15px Nunito,system-ui,sans-serif;display:flex;flex-direction:column;gap:6px;width:240px}.wl input{width:100%;accent-color:#9DB4FF}.wrow{display:flex;align-items:center;gap:12px}#wsw{width:44px;height:44px;border-radius:50%;border:3px solid rgba(255,255,255,.7)}#wdone{font:800 17px Nunito,system-ui,sans-serif;background:#fff;color:#1B2546;border:0;border-radius:999px;padding:12px 20px;min-height:48px;cursor:pointer}#wdone:focus-visible,.wl input:focus-visible{outline:3px solid #19B3A6;outline-offset:2px}';
+document.head.appendChild(wst);document.body.appendChild(wp);
+const wc=wp.querySelector('#wc'),wx=wc.getContext('2d'),wlr=wp.querySelector('#wlr'),wsw=wp.querySelector('#wsw');
+let wheelImg=null;
+function hsl2rgb(h,s,l){s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));return [f(0)*255,f(8)*255,f(4)*255]}
+function paintWheel(){if(!wheelImg){wheelImg=wx.createImageData(240,240);const d=wheelImg.data;for(let y=0;y<240;y++)for(let x=0;x<240;x++){const dx=x-120,dy=y-120,r=Math.hypot(dx,dy),i=(y*240+x)*4;if(r>119){d[i+3]=0;continue}
+  const h=(Math.atan2(dy,dx)*180/Math.PI+360)%360,c=hsl2rgb(h,r/119*100,62);d[i]=c[0];d[i+1]=c[1];d[i+2]=c[2];d[i+3]=255}}
+  wx.putImageData(wheelImg,0,0);const a=myH*Math.PI/180,r=myS/100*119;wx.strokeStyle='#fff';wx.lineWidth=3;wx.beginPath();wx.arc(120+Math.cos(a)*r,120+Math.sin(a)*r,9,0,7);wx.stroke();wx.strokeStyle='rgba(0,0,0,.5)';wx.lineWidth=1.5;wx.beginPath();wx.arc(120+Math.cos(a)*r,120+Math.sin(a)*r,11,0,7);wx.stroke();
+  wsw.style.background='hsl('+myH+','+myS+'%,'+myL+'%)'}
+function pickAt(e){const b=wc.getBoundingClientRect(),x=(e.clientX-b.left)*240/b.width-120,y=(e.clientY-b.top)*240/b.height-120;myH=Math.round((Math.atan2(y,x)*180/Math.PI+360)%360);myS=Math.round(Math.min(1,Math.hypot(x,y)/119)*100);paintWheel()}
+let wdrag=false;
+wc.addEventListener('pointerdown',e=>{wdrag=true;pickAt(e);try{wc.setPointerCapture(e.pointerId)}catch(_){}});
+wc.addEventListener('pointermove',e=>{if(wdrag)pickAt(e)});wc.addEventListener('pointerup',()=>{wdrag=false});
+wlr.addEventListener('input',()=>{myL=Number(wlr.value);paintWheel()});
+function openWheel(){wlr.value=myL;paintWheel();wp.hidden=false;wp.querySelector('#wdone').focus()}
+function closeWheel(use){wp.hidden=true;if(use){pal=5;note(659.25,.5,'sine',.03)}sync();pickB.focus()}
+wp.querySelector('#wdone').addEventListener('click',()=>closeWheel(true));
+wp.addEventListener('pointerdown',e=>{if(e.target===wp)closeWheel(false)});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!wp.hidden)closeWheel(false)});
 sync();document.body.appendChild(opt);
 function save(){
   try{const out=document.createElement('canvas');out.width=art.width;out.height=art.height;const o=out.getContext('2d');o.drawImage(art,0,0);
