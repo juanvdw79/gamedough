@@ -1751,7 +1751,7 @@ export default {
       else if (p === '/move' || p === '/move/') map = '/nd-site/move/';
       else if (p === '/phonics' || p === '/phonics/') return Response.redirect('https://neurodough.ca/', 302); // hidden for now
       else if (p === '/welcome' || p === '/welcome/') map = '/nd-site/welcome/';
-      else if ((mm2 = p.match(/^\/games\/(bubble-garden|train-sort|breathing-balloon|rain-window)\/?$/))) map = '/nd-site/games/' + mm2[1] + '/';
+      else if ((mm2 = p.match(/^\/games\/(bubble-garden|train-sort|breathing-balloon|rain-window|sand-garden|mandala)\/?$/))) map = '/nd-site/games/' + mm2[1] + '/';
       else if (p === '/grown-ups' || p === '/grown-ups/') map = '/nd-site/grown-ups/';
       else if (/^\/games\/(lantern-drift|stone-stack)\/?$/.test(p)) return Response.redirect('https://neurodough.ca/grown-ups/', 301); // removed games
       else if (p === '/robots.txt') map = '/nd-site/robots.txt';

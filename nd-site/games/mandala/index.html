@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mandala | NeuroDough</title><link rel="canonical" href="https://neurodough.ca/games/mandala/"><meta property="og:image" content="https://neurodough.ca/nd-site/og.png">
+<meta name="description" content="Mandala: a free calm game for grown-ups on NeuroDough. No timers, no scores, no sign-up.">
+<link rel="icon" href="/nd-site/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#10132A;font-family:Nunito,system-ui,sans-serif;color:#1E1B3A;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
+.bar{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;z-index:5;pointer-events:none}
+.bar a,.bar button,.opt button{pointer-events:auto;font:800 16px Nunito,system-ui,sans-serif;background:rgba(255,255,255,.82);color:#1E1B3A;border:2px solid rgba(30,27,58,.15);border-radius:999px;padding:10px 16px;height:48px;line-height:1;box-sizing:border-box;text-decoration:none;cursor:pointer;display:inline-flex;align-items:center}
+.opt{position:fixed;left:0;right:0;bottom:12px;display:flex;justify-content:center;flex-wrap:wrap;gap:8px;z-index:5;pointer-events:none}
+.opt button[aria-pressed="true"]{background:#3D5A80;color:#fff;border-color:#3D5A80}
+a:focus-visible,button:focus-visible{outline:3px solid #19B3A6;outline-offset:2px}
+#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:6;background:rgba(18,22,40,.82)}
+#start .card{background:#fff;border-radius:28px;padding:28px 28px 32px;max-width:440px;margin:16px;text-align:center;box-shadow:0 8px 0 rgba(30,27,58,.12)}
+#start h1{font:800 34px Nunito,system-ui,sans-serif;margin:0 0 10px}
+#start p{font-size:18px;line-height:1.5;margin:0 0 22px}
+#play{font:800 22px Nunito,system-ui,sans-serif;background:#3D5A80;color:#fff;border:0;border-radius:999px;padding:16px 48px;min-height:64px;cursor:pointer}
+#start .back{display:inline-block;margin-top:16px;font-weight:800;color:#0E6E66}
+</style>
+</head>
+<body>
+<div class="bar"><a href="/grown-ups/">&larr; Grown-ups</a><button id="snd" type="button" aria-pressed="true">Sound on</button></div>
+<canvas id="c" aria-label="Mandala game"></canvas>
+<div id="start" role="dialog" aria-labelledby="st"><div class="card"><h1 id="st">Mandala</h1><p>Draw anywhere and your line is mirrored around the centre in soft, slowly changing colours. Choose 6, 8 or 12 ways.</p><button id="play" type="button">Play</button><br><a class="back" href="/grown-ups/">Back to calm games for grown-ups</a></div></div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');let W=0,H=0,S=1;
+function fit(){const d=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);S=Math.max(.75,Math.min(1.4,Math.min(W,H)/620));if(window.onFit)onFit()}
+addEventListener('resize',fit);
+let AC=null,sound=true;try{sound=localStorage.getItem('ndg-sound')!=='0'}catch(e){}
+const sndBtn=document.getElementById('snd');function syncS(){sndBtn.textContent=sound?'Sound on':'Sound off';sndBtn.setAttribute('aria-pressed',sound?'true':'false')}syncS();
+sndBtn.addEventListener('click',()=>{sound=!sound;syncS();audio();try{localStorage.setItem('ndg-sound',sound?'1':'0')}catch(e){}});
+function audio(){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}}
+function note(f,d,type,vol,f2){if(!sound||!AC)return;try{const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();d=d||.4;o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.linearRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol||.07,t+Math.min(.05,d/4));g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.05)}catch(e){}}
+let started=false;
+document.getElementById('play').addEventListener('click',()=>{audio();started=true;document.getElementById('start').style.display='none';if(window.onStart)onStart()});
+const RM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+const font=(px,w)=>(w||700)+' '+Math.round(px*S)+'px Nunito,system-ui,sans-serif';
+function rr(x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+</script>
+<script>
+// Mandala (grown-ups): draw anywhere and your line is mirrored around the centre in soft, slowly changing colours.
+const art=document.createElement('canvas'),ax=art.getContext('2d');
+let K=1,sym=8,lw=4,hue=200,lastP=null,last=performance.now(),noteT=0;
+const SC=[261.63,293.66,329.63,392.0,440.0,523.25];
+function clearArt(){ax.fillStyle='#10132A';ax.fillRect(0,0,art.width,art.height)}
+function onFit(){const old=art.width?document.createElement('canvas'):null;if(old){old.width=art.width;old.height=art.height;old.getContext('2d').drawImage(art,0,0)}
+  K=Math.min(1,1600/Math.max(1,W));art.width=Math.max(1,Math.round(W*K));art.height=Math.max(1,Math.round(H*K));clearArt();if(old)ax.drawImage(old,(art.width-old.width)/2,(art.height-old.height)/2)}
+function seg(x0,y0,x1,y1){
+  const cx=W/2,cy=H/2,c='hsl('+hue+',70%,72%)';
+  ax.save();ax.translate(cx*K,cy*K);ax.lineCap='round';ax.lineJoin='round';
+  ax.shadowColor='hsla('+hue+',80%,70%,.8)';ax.shadowBlur=RM?0:10*S*K;ax.strokeStyle=c;ax.lineWidth=Math.max(1,lw*S*K);
+  for(let i=0;i<sym;i++){for(const m of [1,-1]){ax.save();ax.rotate(i*2*Math.PI/sym);ax.scale(1,m);ax.beginPath();ax.moveTo((x0-cx)*K,(y0-cy)*K);ax.lineTo((x1-cx)*K,(y1-cy)*K);ax.stroke();ax.restore()}}
+  ax.restore();
+}
+const opt=document.createElement('div');opt.className='opt';
+function btn(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',()=>fn(b));opt.appendChild(b);return b}
+const symBtns=[6,8,12].map(n=>btn(n+' ways',()=>{sym=n;sync()}));
+const wBtns=[['Fine',2],['Medium',4],['Thick',9]].map(([l,w])=>btn(l,()=>{lw=w;sync()}));
+btn('Clear',()=>{clearArt();note(196,1,'sine',.03)});
+function sync(){symBtns.forEach((b,i)=>b.setAttribute('aria-pressed',[6,8,12][i]===sym?'true':'false'));wBtns.forEach((b,i)=>b.setAttribute('aria-pressed',[2,4,9][i]===lw?'true':'false'))}
+sync();document.body.appendChild(opt);
+cv.addEventListener('pointerdown',e=>{if(!started)return;audio();lastP=[e.clientX,e.clientY];seg(e.clientX,e.clientY,e.clientX+.1,e.clientY+.1);try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{if(!lastP)return;const x=e.clientX,y=e.clientY;if(Math.hypot(x-lastP[0],y-lastP[1])<1.5)return;seg(lastP[0],lastP[1],x,y);hue=(hue+.35)%360;lastP=[x,y];
+  if(noteT<=0){note(SC[(Math.random()*SC.length)|0],1.2,'sine',.022);noteT=.35}});
+cv.addEventListener('pointerup',()=>{lastP=null});cv.addEventListener('pointercancel',()=>{lastP=null});
+function loop(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;noteT-=dt;draw();requestAnimationFrame(loop)}
+function draw(){
+  ctx.drawImage(art,0,0,W,H);
+  ctx.strokeStyle='rgba(200,210,255,.07)';ctx.lineWidth=1;for(let i=0;i<sym;i++){const a=i*2*Math.PI/sym,r=Math.hypot(W,H);ctx.beginPath();ctx.moveTo(W/2,H/2);ctx.lineTo(W/2+Math.cos(a)*r,H/2+Math.sin(a)*r);ctx.stroke()}
+  ctx.fillStyle='rgba(220,228,255,.25)';ctx.beginPath();ctx.arc(W/2,H/2,3,0,7);ctx.fill();
+  if(started){ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=font(18,700);ctx.fillStyle='rgba(220,228,255,.55)';ctx.fillText('Draw anywhere',W/2,W<560?96:44)}
+}
+requestAnimationFrame(loop);
+
+fit();
+</script>
+<script src="/nd-site/track.js"></script><script>if(window.NDT&&NDT.code)NDT.pickKid().then(function(){NDT.track("free:mandala",{breaks:true})});</script></body>
+</html>
