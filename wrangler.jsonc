@@ -29,6 +29,8 @@
   "vars": {
     "TRIAL_DAYS": "7",
     "STRIPE_PRICE_MONTHLY": "price_1UkrQrQXcyNN9A3fVeVDZNLV",
+    "CALM_PRICE_MONTHLY": "price_1UqiPMQXcyNN9A3fctqe8weC",
+    "CALM_PRICE_YEARLY": "price_1UqiPNQXcyNN9A3fVcP2anxk",
     "STRIPE_PRICE_YEARLY": "price_1UkrQsQXcyNN9A3fV93CSWnT",
     "STRIPE_PRICE_PLUS_MONTHLY": "price_1UksN6QXcyNN9A3fYOVHLngt",
     "STRIPE_PRICE_PLUS_YEARLY": "price_1UksN7QXcyNN9A3fJzlfJki6",

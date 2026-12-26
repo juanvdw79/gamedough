@@ -22,7 +22,7 @@ def page(g, preview):
     js = open(os.path.join(HERE, 'games', g['slug'] + '.js')).read()
     if g.get('kit'):
         js = open(os.path.join(HERE, 'kit.js')).read() + '\n' + js
-    desc = g['title'] + ': a free calm game for grown-ups on NeuroDough. No timers, no scores, no sign-up.'
+    desc = g['title'] + ': a calm game for grown-ups on NeuroDough. No timers, no scores. 3 free plays, then a 7-day free trial.'
     h = (shell.replace('__TITLE__', esc(g['title'])).replace('__HOWTO__', esc(g['how'])).replace('__BG__', g['bg'])
          .replace('__DESC__', esc(desc)).replace('__GAME__', js))
     if preview:
