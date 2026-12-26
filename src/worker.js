@@ -219,7 +219,7 @@ function aiProblem(status, text) {
 const AI_FIX = {
   credits: 'Your Claude API credits have run out. Add credits, and turn on auto-reload, at platform.claude.com/settings/billing.',
   key: 'The Claude API key was refused. It may have been deleted or changed: make a new key in the Claude Console and save it as ANTHROPIC_API_KEY in Cloudflare.',
-  access: 'The Claude API refused access for this account. Check the Claude Console for any notice on your organisation.',
+  access: 'The Claude API refused access for this account. Check the Claude Console for any notice on your organization.',
 };
 async function aiAlert(env, kind, status, text) {
   if (!env.ND) return;
@@ -1117,7 +1117,7 @@ async function bulkRequest(req, env) {
   let b; try { b = await req.json(); } catch (e) { return json({ error: 'Bad request.' }, 400); }
   if (b.website) return json({ ok: true }); // a hidden field only robots fill in
   const r = { id: rid(12), at: Date.now(), org: clean(b.org, 120), name: clean(b.name, 80), email: clean(b.email, 120), type: clean(b.type, 40), children: Math.max(0, Math.min(100000, parseInt(b.children, 10) || 0)), message: clean(b.message, 1500), done: false };
-  if (!r.org || !r.name || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(r.email)) return json({ error: 'Please fill in your organisation, name and a valid email.' }, 400);
+  if (!r.org || !r.name || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(r.email)) return json({ error: 'Please fill in your organization, name and a valid email.' }, 400);
   const ip = req.headers.get('cf-connecting-ip') || 'x', rl = 'bulkrl:' + ip, n = parseInt(await env.ND.get(rl) || '0', 10);
   if (n >= 5) return json({ error: 'Thanks, we have your request. Please email hello@gamedough.ca if you need anything else.' }, 429);
   await env.ND.put(rl, String(n + 1), { expirationTtl: 3600 });
@@ -1125,7 +1125,7 @@ async function bulkRequest(req, env) {
   console.log(JSON.stringify({ nd: 'bulk_request', children: r.children }));
   await notify(env, 'New NeuroDough request: ' + r.org + ' (' + (r.children || '?') + ' children)',
     'A new schools and clinics request came in on neurodough.ca.\n\n' +
-    'Organisation: ' + r.org + '\nName: ' + r.name + '\nEmail: ' + r.email + '\nType: ' + r.type + '\nChildren: ' + (r.children || 'not given') +
+    'Organization: ' + r.org + '\nName: ' + r.name + '\nEmail: ' + r.email + '\nType: ' + r.type + '\nChildren: ' + (r.children || 'not given') +
     (r.message ? '\n\nMessage:\n' + r.message : '') + '\n\nReply to this email to answer them. Make their codes at https://gamedough.ca/admin/', r.email);
   return json({ ok: true });
 }
@@ -1423,7 +1423,7 @@ async function adminApi(path, req, env) {
       const raw = await env.ND.get('dev:' + it.code), rec = raw ? JSON.parse(raw) : { d: {}, places: {}, resets: {} };
       const sub = await subOf(env, it.code), org = sub ? null : await orgOf(env, it.code);
       out.push({ code: showCode(it.code), reason: it.reason, at: it.at, seen: it.seen, blocked: !!(await env.ND.get('blocked:' + it.code)),
-        who: sub ? 'Subscriber (Stripe customer ' + (sub.customer || '?') + ')' : org ? 'Organisation: ' + org.org : 'Other code',
+        who: sub ? 'Subscriber (Stripe customer ' + (sub.customer || '?') + ')' : org ? 'Organization: ' + org.org : 'Other code',
         devices: Object.values(rec.d).map(d => ({ where: d.where, last: d.last })), places: Object.keys(rec.places || {}), resets: (rec.resets && rec.resets.n) || 0 });
     }
     return json({ sharing: out });
@@ -1435,7 +1435,7 @@ async function adminApi(path, req, env) {
   }
   if (path === 'bulk-codes') {
     const orgName = clean(body.org, 120), count = Math.max(1, Math.min(500, parseInt(body.count, 10) || 0)), months = Math.max(1, Math.min(36, parseInt(body.months, 10) || 12));
-    if (!orgName) return json({ error: 'Give the organisation a name.' }, 400);
+    if (!orgName) return json({ error: 'Give the organization a name.' }, 400);
     const tier = tierOk(body.tier), expires = Date.now() + months * 30.44 * 24 * 3600 * 1000, batch = rid(10), made = [];
     while (made.length < count) { const c = randomCode(); if (codes(env).includes(c) || made.includes(c) || await env.ND.get('org:' + c) || await env.ND.get('sub:' + c)) continue; made.push(c); }
     for (const c of made) await env.ND.put('org:' + c, JSON.stringify({ org: orgName, expires, tier, batch }));

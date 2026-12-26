@@ -90,11 +90,11 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 <h2 style="margin: 24px 0 0; font-family: Fredoka, sans-serif; font-size: 28px">NeuroDough: schools and clinics</h2>
 <h3 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 22px">Requests</h3><div id="bReq" style="display: flex; flex-direction: column; gap: 12px"></div>
 <form id="bMake" class="nd-card" style="display: flex; flex-direction: column; gap: 10px">
-<h3 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 22px">Make codes for an organisation</h3>
+<h3 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 22px">Make codes for an organization</h3>
 <p class="nd-small" style="font-size: 15px">Send the invoice from Stripe first (Invoices, Create invoice). Make the codes once it is paid, or when you are happy to trust them.</p>
 <input type="hidden" name="request">
 <div class="nd-row" style="align-items: flex-end">
-<label style="font-weight: 800; display: flex; flex-direction: column; gap: 4px; flex: 2 1 240px">Organisation<input name="org" class="nd-in" required maxlength="120"></label>
+<label style="font-weight: 800; display: flex; flex-direction: column; gap: 4px; flex: 2 1 240px">Organization<input name="org" class="nd-in" required maxlength="120"></label>
 <label style="font-weight: 800; display: flex; flex-direction: column; gap: 4px; flex: 1 1 110px">How many codes<input name="count" type="number" min="1" max="500" value="10" class="nd-in"></label>
 <label style="font-weight: 800; display: flex; flex-direction: column; gap: 4px; flex: 1 1 110px">Months<input name="months" type="number" min="1" max="36" value="12" class="nd-in"></label>
 <label style="font-weight: 800; display: flex; flex-direction: column; gap: 4px; flex: 1 1 140px">Plan<select name="tier" class="nd-in"><option value="standard">NeuroDough</option><option value="plus">Plus</option><option value="family">Family</option><option value="max">Max</option></select></label>

@@ -138,7 +138,7 @@ textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #1
 <button type="button" class="nd-btn" data-plan="max" style="align-self: flex-start; margin-top: auto"><span class="nd-cta" data-m="Start 7-day free trial" data-y="Choose Max">Choose Max</span></button>
 </div>
 </div>
-<div class="nd-card" style="max-width: 1100px; background: #EEF4FF; border-color: #B9CDF5">
+<div id="ndTrialBox" class="nd-card" style="max-width: 1100px; background: #EEF4FF; border-color: #B9CDF5">
 <h3 style="margin: 0 0 8px; font-family: Fredoka, sans-serif; font-size: 20px">Try any monthly plan free for 7 days</h3>
 <p style="margin: 0; line-height: 1.6">The trial includes 1 game, 3 changes and 10 helper messages; the plan&#39;s full games start when the trial ends. Cancel before then from your NeuroDough page and you won&#39;t be charged. Stripe asks for a card when the trial starts. One free trial per family.</p>
 </div>
@@ -154,14 +154,26 @@ function paint(){document.querySelectorAll(".nd-per").forEach(function(b){var on
 document.querySelectorAll(".nd-price").forEach(function(e){e.textContent=per==="yearly"?e.dataset.y:e.dataset.m});
 document.querySelectorAll(".nd-unit").forEach(function(e){e.textContent=per==="yearly"?"a year":"a month"});
 document.querySelectorAll(".nd-note").forEach(function(e){e.textContent=per==="yearly"?e.dataset.y:e.dataset.m});
-document.querySelectorAll(".nd-cta").forEach(function(e){e.textContent=per==="yearly"?e.dataset.y:e.dataset.m})}
+document.querySelectorAll(".nd-cta").forEach(function(e){e.textContent=per==="yearly"?e.dataset.y:e.dataset.m});
+var me=window.ndPlan,ORD=["standard","plus","family","max"],NM={standard:"NeuroDough",plus:"Plus",family:"Family",max:"Max"},tb=document.getElementById("ndTrialBox");if(tb)tb.hidden=!!me;
+if(me){document.querySelectorAll(".nd-note").forEach(function(e){if(per!=="yearly")e.textContent="Billed monthly. Cancel any time."});
+  document.querySelectorAll("[data-plan]").forEach(function(b){var p=b.dataset.plan,c=b.querySelector(".nd-cta");if(!c)return;var cur=p===me.tier;
+    c.textContent=cur?"Your plan":(ORD.indexOf(p)>ORD.indexOf(me.tier)?"Upgrade to ":"Switch to ")+NM[p];b.disabled=cur;b.style.opacity=cur?".6":""})}}
+window.ndPricingPaint=paint;
 document.querySelectorAll(".nd-per").forEach(function(b){b.onclick=function(){per=b.dataset.per;paint()}});paint();
-document.querySelectorAll("[data-plan]").forEach(function(b){b.onclick=function(){var all=document.querySelectorAll("[data-plan]");all.forEach(function(x){x.disabled=true});var e=document.getElementById("ndPayErr");e.textContent="";var t=b.innerHTML;b.textContent="Opening checkout...";
+document.querySelectorAll("[data-plan]").forEach(function(b){b.onclick=function(){if(window.ndPlan&&window.ndPlan.billing&&window.ndChangePlan){window.ndChangePlan(b);return}var all=document.querySelectorAll("[data-plan]");all.forEach(function(x){x.disabled=true});var e=document.getElementById("ndPayErr");e.textContent="";var t=b.innerHTML;b.textContent="Opening checkout...";
 var plan=(b.dataset.plan==="standard"?"":b.dataset.plan+"_")+per;
-fetch("/api/nd/checkout",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({plan:plan,device:(function(){try{return localStorage.getItem("nd-device")||""}catch(x){return ""}})(),rid:(window.crypto&&crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2,12))})}).then(function(r){return r.json()}).then(function(d){if(d.url){location.href=d.url;return}throw new Error(d.error||"Checkout could not start.")})
+fetch("/api/nd/checkout",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({plan:plan,signedIn:!!window.ndPlan,device:(function(){try{return localStorage.getItem("nd-device")||""}catch(x){return ""}})(),rid:(window.crypto&&crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2,12))})}).then(function(r){return r.json()}).then(function(d){if(d.url){location.href=d.url;return}throw new Error(d.error||"Checkout could not start.")})
 .catch(function(err){e.textContent=err.message||"Checkout could not start. Please try again.";b.innerHTML=t;paint();all.forEach(function(x){x.disabled=false})})}})})();</script>
 </section>
 
+<section id="grownups" class="nd-wrap" style="padding-top: 48px; padding-bottom: 8px">
+<a href="/grown-ups/" style="text-decoration: none; color: #EEF2FF; background: linear-gradient(135deg, #1B2546, #3D5A80); border-radius: 26px; padding: 26px 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 18px 28px">
+<span style="font-size: 44px" aria-hidden="true">✨</span>
+<span style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 6px"><span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 30px">Calm games for grown-ups too</span><span style="font-size: 17px; line-height: 1.5; color: #D7DEF5">Need a quiet minute yourself? Draw a glowing mandala or silky threads, paint with ink, or draw on a rainy window. No timers, no scores. Your first 3 plays are free, then try a week free.</span></span>
+<span style="font: 800 17px Nunito, system-ui, sans-serif; background: #FFFFFF; color: #1B2546; border-radius: 999px; padding: 12px 20px">Try them &rarr;</span>
+</a>
+</section>
 <section id="bulk" class="nd-wrap" style="padding-top: 48px; padding-bottom: 8px; display: flex; flex-direction: column; gap: 16px">
 <h2 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 40px">For schools and clinics</h2>
 <p style="margin: 0; font-size: 18px; line-height: 1.55; max-width: 44em">Buying NeuroDough for several families? Schools, therapists, clinics and support groups can get a set of access codes to hand out. Each family uses their own code, chats with the helper about their child and gets games made just for them. We send one invoice you can pay by card or bank transfer.</p>
@@ -177,7 +189,7 @@ fetch("/api/nd/checkout",{method:"POST",headers:{"content-type":"application/jso
 </div>
 <form id="ndBulkForm" class="nd-card" style="display: flex; flex-direction: column; gap: 10px">
 <h3 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 20px">Ask for a quote</h3>
-<label style="font-weight: 800; display: flex; flex-direction: column; gap: 4px">Organisation<input name="org" class="nd-in" required maxlength="120" autocomplete="organization"></label>
+<label style="font-weight: 800; display: flex; flex-direction: column; gap: 4px">Organization<input name="org" class="nd-in" required maxlength="120" autocomplete="organization"></label>
 <label style="font-weight: 800; display: flex; flex-direction: column; gap: 4px">Your name<input name="name" class="nd-in" required maxlength="80" autocomplete="name"></label>
 <label style="font-weight: 800; display: flex; flex-direction: column; gap: 4px">Email<input name="email" type="email" class="nd-in" required maxlength="120" autocomplete="email"></label>
 <div class="nd-row" style="align-items: flex-end">
@@ -217,6 +229,7 @@ if(x.ok){f.reset();m.style.color="#0E6E66";m.textContent="Thank you! We'll be in
 <p style="margin: 0; line-height: 1.5">We read every note. Ideas from families shape what NeuroDough does next.</p>
 <div class="nd-row" role="radiogroup" aria-label="What kind of note"><label class="nd-row" style="gap: 6px; font-weight: 700"><input type="radio" name="ndIdeaKind" value="idea" checked> An idea</label><label class="nd-row" style="gap: 6px; font-weight: 700"><input type="radio" name="ndIdeaKind" value="problem"> Something went wrong</label></div>
 <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 700">Your note<textarea id="ndIdeaText" class="nd-in" rows="4" maxlength="1500" placeholder="For example: a game idea, something your child loved, or something that was hard or confusing."></textarea></label>
+<div class="nd-row"><button id="ndIdeaMic" class="nd-mic" type="button" hidden aria-pressed="false" style="font: 800 15px Nunito, sans-serif; background: #FFFFFF; border: 2px solid #BDE9E4; border-radius: 999px; padding: 6px 16px; color: #0E6E66; cursor: pointer; min-height: 44px">🎤 Speak instead</button><span id="ndIdeaMicMsg" class="nd-small" role="status"></span></div>
 <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 700">Email, if you'd like a reply (optional)<input id="ndIdeaEmail" class="nd-in" type="email" maxlength="120" autocomplete="email"></label>
 <p class="nd-small" style="margin: 0; font-size: 14px">Please don't include your child's full name or medical details.</p>
 <div class="nd-row"><button type="submit" class="nd-btn">Send</button><button id="ndIdeaClose" type="button" class="nd-btn alt">Close</button></div>
@@ -259,9 +272,10 @@ if(x.ok){f.reset();m.style.color="#0E6E66";m.textContent="Thank you! We'll be in
 <label for="ndText" id="ndTextLabel" style="font-weight: 800">Your answer</label>
 <div class="nd-row" style="align-items: flex-end">
 <textarea id="ndText" class="nd-in" rows="2" maxlength="2000" placeholder="Type your answer..." style="flex: 1 1 320px; resize: vertical"></textarea>
-<button id="ndSend" class="nd-btn" type="submit">Send</button>
+<button id="ndMic" class="nd-mic" type="button" hidden aria-pressed="false" style="font: 800 15px Nunito, sans-serif; background: #FFFFFF; border: 2px solid #BDE9E4; border-radius: 999px; padding: 6px 16px; color: #0E6E66; cursor: pointer; min-height: 44px">🎤 Speak</button><button id="ndSend" class="nd-btn" type="submit">Send</button>
 <button id="ndCancel" class="nd-btn alt" type="button" hidden>Cancel</button>
 </div>
+<p id="ndMicMsg" class="nd-small" role="status" style="margin: 0"></p>
 </form>
 </div>
 
@@ -366,6 +380,7 @@ function renderTrial(){const t=st.trial;$('ndTrial').hidden=!t;if(!t)return;
   $('ndTrialP').textContent=t.ends?'Your trial includes 1 game, 3 changes and 10 helper messages. Your '+nm+' plan starts on '+trialDay()+', with its full games and changes. To cancel before then, use Manage subscription below; you won’t be charged.':'Your trial includes 1 game, 3 changes and 10 helper messages. Your '+nm+' plan starts once the first payment goes through.'}
 function render(){
   $('ndGate').hidden=true;$('ndApp').hidden=false;renderTrial();
+  window.ndPlan={tier:st.trial?(st.trial.plan||'standard'):(st.tier||'standard'),billing:!!st.billing};if(window.ndPricingPaint)ndPricingPaint();
   intro(['#how','#pricing','#bulk'].includes(location.hash)); // signed in: hide the intro, How it works and Pricing
   const planning=st.games.length>0&&!st.chatBuilt&&st.messages.length>0;
   const fold=st.games.length>0&&(!chatOpen||st.chatBuilt);$('ndChatBox').hidden=fold;$('ndChatToggle').hidden=!planning;$('ndChatToggle').textContent=fold?'Show the chat for your next game':'Hide the chat';
@@ -625,6 +640,24 @@ $('ndForm').onsubmit=async e=>{e.preventDefault();if(busy)return;const typed=$('
   if(d.newPlan){const cards=document.querySelectorAll('.nd-pcard');const lc=cards[cards.length-1];if(lc)lc.scrollIntoView({behavior:'smooth',block:'start'})}else $('ndText').focus()};
 $('ndCancel').onclick=()=>{changeMode=false;$('ndText').value='';showForm()};
 $('ndText').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('ndForm').requestSubmit()}});
+/* Speak instead of typing: the browser turns speech into text in the box; no recording is kept or sent to NeuroDough. */
+const ndMicStop=(()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let cur=null;
+  function stop(discard){if(cur){const r=cur.r;try{if(discard){r.onresult=null;r.abort()}else r.stop()}catch(e){}}}
+  function attach(btnId,boxId,msgId,label){const b=$(btnId),box=$(boxId),m=$(msgId);if(!b||!box||!SR)return;b.hidden=false;
+    b.onclick=()=>{if(cur&&cur.b===b){stop();return}stop();
+      const r=new SR();r.lang=navigator.language||'en-CA';r.continuous=true;r.interimResults=true;
+      const start=box.value.replace(/\s+$/,''),sep=start?' ':'';let done='';
+      const show=t=>{box.value=(start+sep+t).slice(0,+box.maxLength||2000);box.scrollTop=box.scrollHeight};
+      r.onresult=e=>{let live='';for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)done+=' '+t;else live+=' '+t}show((done+live).replace(/\s+/g,' ').trim())};
+      r.onerror=e=>{m.textContent=e.error==='not-allowed'||e.error==='service-not-allowed'?'The microphone is blocked. Allow it in your browser settings, or type instead.':e.error==='no-speech'?'I didn\'t hear anything. Try again a little closer to the microphone.':'Speaking didn\'t work this time. You can type instead.'};
+      r.onend=()=>{if(cur&&cur.r===r)cur=null;if(m.textContent.startsWith('Listening'))m.textContent='';b.setAttribute('aria-pressed','false');b.textContent=label;b.style.background='#FFFFFF';if(r.onresult&&!m.textContent&&box.value.trim()){m.textContent='Check the words, then press Send.';box.focus()}};
+      cur={r,b};m.textContent='Listening... speak, then press Stop.';b.setAttribute('aria-pressed','true');b.textContent='⏹ Stop';b.style.background='#E6F7F5';
+      try{r.start()}catch(e){cur=null;r.onend()}}}
+  attach('ndMic','ndText','ndMicMsg','🎤 Speak');attach('ndIdeaMic','ndIdeaText','ndIdeaMicMsg','🎤 Speak instead');
+  return stop})();
+$('ndForm').addEventListener('submit',()=>{ndMicStop(true);$('ndMicMsg').textContent=''},true);
+$('ndIdea').addEventListener('submit',()=>{ndMicStop(true);$('ndIdeaMicMsg').textContent=''},true);
+$('ndIdeaClose').addEventListener('click',()=>ndMicStop(true));
 async function approve(trade){if(busy)return;$('ndErr').textContent='';if(!st.planOk){const d=await post('approve');if(d.error){$('ndErr').textContent=d.error;return}st=d}build('build',trade?{trade:true}:{})}
 const FUN=['Mixing the dough...','Rolling out the levels...','Shaping the characters...','Adding the sprinkles...','Tuning the sounds...','Testing the bounce...','Almost out of the oven...'];
 const waitVis=ms=>new Promise(r=>{let t;const done=()=>{clearTimeout(t);document.removeEventListener('visibilitychange',vis);r()};const vis=()=>{if(!document.hidden)done()};t=setTimeout(done,ms);document.addEventListener('visibilitychange',vis)});
@@ -682,6 +715,7 @@ $('ndSwapLater').onclick=()=>newPlan();
 async function buy(item,btn){const t=btn.textContent;btn.disabled=true;btn.textContent='Opening checkout...';$('ndErr').textContent='';
   const d=await post('topup',{item,rid:(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2,12))});
   if(d.url){location.href=d.url;return}btn.disabled=false;btn.textContent=t;$('ndErr').textContent=d.error}
+window.ndChangePlan=async b=>{const t=b.innerHTML;b.disabled=true;b.textContent='Opening your plan...';const d=await post('portal',{change:true});if(d.url){location.href=d.url;return}b.innerHTML=t;b.disabled=false;const e=document.getElementById('ndPayErr');if(e)e.textContent=d.error||'Your plan page could not open. Please try again.';if(window.ndPricingPaint)ndPricingPaint()};
 async function upgrade(){if(st.billing){const d=await post('portal');if(d.url){location.href=d.url;return}$('ndErr').textContent=d.error}else{intro(true);location.hash='#pricing';const t=$('pricing');if(t)t.scrollIntoView({behavior:'smooth'})}}
 $('ndBuyGame').onclick=()=>buy('game',$('ndBuyGame'));
 $('ndUpgrade').onclick=()=>upgrade();
@@ -691,7 +725,7 @@ $('ndMusic').onclick=()=>Music.toggle();
 $('ndDevs').onclick=async()=>{const d=await post('devices-reset');if(d.error){$('ndErr').textContent=d.error;return}st=d;$('ndDevs').hidden=true;$('ndErr').style.color='#0E6E66';$('ndErr').textContent='Other devices are signed out. They can sign in again with your code.';setTimeout(()=>{$('ndErr').textContent='';$('ndErr').style.color=''},6000)};
 $('ndChatToggle').onclick=()=>{chatOpen=!chatOpen;render();if(chatOpen)$('ndChatBox').scrollIntoView({behavior:'smooth',block:'start'})};
 $('ndHow').onclick=()=>{intro(true);$('how').scrollIntoView({behavior:'smooth',block:'start'})};
-$('ndOut').onclick=()=>{selGid=null;intro(true);chatOpen=false;try{localStorage.removeItem('nd-code')}catch(e){}code='';st=null;$('ndApp').hidden=true;$('ndGate').hidden=false;$('ndCode').value='';$('ndConsent').checked=false};
+$('ndOut').onclick=()=>{window.ndPlan=null;if(window.ndPricingPaint)ndPricingPaint();selGid=null;intro(true);chatOpen=false;try{localStorage.removeItem('nd-code')}catch(e){}code='';st=null;$('ndApp').hidden=true;$('ndGate').hidden=false;$('ndCode').value='';$('ndConsent').checked=false};
 $('ndDel').onclick=()=>{$('ndDelYes').hidden=false;$('ndDel').hidden=true;setTimeout(()=>{$('ndDelYes').hidden=true;$('ndDel').hidden=false},8000)};
 $('ndDelYes').onclick=async()=>{const d=await post('delete');if(d.error){$('ndErr').textContent=d.error;return}$('ndOut').click();$('ndGateErr').textContent='Everything has been deleted.'};
 addEventListener('message',e=>{
