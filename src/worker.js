@@ -1310,7 +1310,7 @@ async function adminApi(path, req, env) {
     // Visits to NeuroDough, GameDough or the studio page, counted on the server (see stats.js).
     if (!env.STATS) return json({ error: 'The visit counter is not switched on yet.' }, 503);
     const site = ['nd', 'gd', 'studio'].includes(body.site) ? body.site : 'nd';
-    const r = await env.STATS.get(env.STATS.idFromName(site)).fetch('https://stats/report?days=' + (Number(body.days) || 30));
+    const r = await env.STATS.get(env.STATS.idFromName(site)).fetch('https://stats/report?' + (body.hours ? 'hours=24' : 'days=' + (Number(body.days) || 30)));
     return json(await r.json());
   }
   if (path === 'ideas-list') {

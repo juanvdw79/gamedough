@@ -62,6 +62,7 @@ export function countVisit(req, env, ctx, mappedPath, site = 'nd', pageName = nu
   } catch (e) {}
 }
 
+const hour = (t = Date.now()) => new Date(t).toISOString().slice(0, 13); // UTC hour, e.g. 2027-01-01T18
 const day = (t = Date.now()) => new Date(t - 7 * 3600e3).toISOString().slice(0, 10); // days in Mountain time (UTC-7)
 
 export class Stats {
@@ -69,9 +70,14 @@ export class Stats {
     this.sql = state.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS hits (day TEXT, kind TEXT, k TEXT, n INTEGER, PRIMARY KEY (day, kind, k));
       CREATE TABLE IF NOT EXISTS seen (day TEXT, h TEXT, PRIMARY KEY (day, h));
+      CREATE TABLE IF NOT EXISTS hhits (hour TEXT, kind TEXT, k TEXT, n INTEGER, PRIMARY KEY (hour, kind, k));
       CREATE TABLE IF NOT EXISTS salt (day TEXT PRIMARY KEY, s TEXT);`);
   }
-  add(d, kind, k) { this.sql.exec('INSERT INTO hits (day, kind, k, n) VALUES (?, ?, ?, 1) ON CONFLICT (day, kind, k) DO UPDATE SET n = n + 1', d, kind, k); }
+  add(d, kind, k) {
+    this.sql.exec('INSERT INTO hits (day, kind, k, n) VALUES (?, ?, ?, 1) ON CONFLICT (day, kind, k) DO UPDATE SET n = n + 1', d, kind, k);
+    // Same count by hour, kept for 2 days, for the "last 24 hours" view.
+    this.sql.exec('INSERT INTO hhits (hour, kind, k, n) VALUES (?, ?, ?, 1) ON CONFLICT (hour, kind, k) DO UPDATE SET n = n + 1', hour(), kind, k);
+  }
   async fetch(req) {
     const u = new URL(req.url);
     if (u.pathname === '/hit') {
@@ -96,6 +102,13 @@ export class Stats {
         this.add(d, 'device', String(ev.device).slice(0, 20));
       }
       return new Response('ok');
+    }
+    if (u.pathname === '/report' && u.searchParams.get('hours')) {
+      this.sql.exec('DELETE FROM hhits WHERE hour < ?', hour(Date.now() - 48 * 3600e3));
+      const from = hour(Date.now() - 23 * 3600e3);
+      const first = (this.sql.exec('SELECT MIN(hour) AS h FROM hhits').toArray()[0] || {}).h || null;
+      const rows = this.sql.exec('SELECT hour AS day, kind, k, n FROM hhits WHERE hour >= ? ORDER BY hour', from).toArray();
+      return Response.json({ from, to: hour(), hours: true, since: first, rows });
     }
     if (u.pathname === '/report') {
       const days = Math.min(365, Math.max(1, Number(u.searchParams.get('days')) || 30));
