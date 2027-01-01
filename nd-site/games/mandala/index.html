@@ -122,11 +122,18 @@ cv.addEventListener('pointerdown',e=>{if(!started)return;audio();lastP=[e.client
   const p=rel(e.clientX,e.clientY);cur={sym,lw,pts:[p,[p[0]+.1,p[1]+.1]],cols:[null,PALS[pal][1](ci)]};strokes.push(cur);seg(cur,1);sync();
   try{cv.setPointerCapture(e.pointerId)}catch(_){}});
 cv.addEventListener('pointermove',e=>{if(!lastP||!cur)return;const x=e.clientX,y=e.clientY;if(Math.hypot(x-lastP[0],y-lastP[1])<1.5)return;
-  ci++;cur.pts.push(rel(x,y));cur.cols.push(PALS[pal][1](ci));seg(cur,cur.pts.length-1);lastP=[x,y];
-  if(noteT<=0){note(SC[(Math.random()*SC.length)|0],1.2,'sine',.022);noteT=.35}});
+  ci++;cur.pts.push(rel(x,y));cur.cols.push(PALS[pal][1](ci));seg(cur,cur.pts.length-1);lastP=[x,y];});
 function end(){lastP=null;cur=null;if(strokes.length>300)strokes.splice(0,strokes.length-300);sync()}
 cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
-function loop(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;noteT-=dt;draw();requestAnimationFrame(loop)}
+// Soft music that plays on its own the whole time (while Sound is on and the page is showing):
+// a slow pentatonic melody that wanders up and down, with a low note every few bars.
+const MEL=[196,220,261.63,293.66,329.63,392,440,523.25,587.33,659.25];let mi=4,beat=0;
+function music(dt){if(!started||!sound||document.hidden)return;noteT-=dt;if(noteT>0)return;
+  mi=Math.max(0,Math.min(MEL.length-1,mi+[-2,-1,-1,1,1,2,0][(Math.random()*7)|0]));
+  if(Math.random()<.85)note(MEL[mi],2.6,'sine',.022);
+  if(beat%6===0)note([98,110,130.81,146.83][(Math.random()*4)|0],5,'sine',.02);
+  beat++;noteT=.9+Math.random()*.7}
+function loop(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;music(dt);draw();requestAnimationFrame(loop)}
 function draw(){
   ctx.drawImage(art,0,0,W,H);
   ctx.strokeStyle='rgba(200,210,255,.07)';ctx.lineWidth=1;for(let i=0;i<sym;i++){const a=i*2*Math.PI/sym,r=Math.hypot(W,H);ctx.beginPath();ctx.moveTo(W/2,H/2);ctx.lineTo(W/2+Math.cos(a)*r,H/2+Math.sin(a)*r);ctx.stroke()}
