@@ -49,6 +49,16 @@
       "emoji": "🪷",
       "kit": false,
       "status": "live"
+    },
+    {
+      "slug": "stained-glass",
+      "title": "Stained Glass",
+      "how": "Draw lead lines across a window, then tap each space to fill it with glowing coloured glass. Pick a window shape, a glass palette or your own colour from the wheel, undo, and save your window as a picture.",
+      "bg": "#17141F",
+      "color": "#3A2C4E",
+      "emoji": "🪟",
+      "kit": true,
+      "status": "preview"
     }
   ]
 }
