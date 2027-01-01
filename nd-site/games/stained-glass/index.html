@@ -200,7 +200,7 @@ function reach(p,ux,uy){const L=Math.hypot(ux,uy);if(L<.01||isB(p[0],p[1]))retur
 function pos(e){return [e.clientX,e.clientY]}
 cv.addEventListener('pointerdown',e=>{if(!started)return;audio();down=pos(e);path=[down];drag=false;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
 cv.addEventListener('pointermove',e=>{if(!down)return;const p=pos(e);if(!drag&&Math.hypot(p[0]-down[0],p[1]-down[1])>9*Math.min(1,S))drag=true;if(!drag)return;
-  if(lines===1){const q=path[path.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>3)path.push(p);if(noteT<=0){note(SC[(Math.random()*4)|0]/2,1.2,'sine',.014);noteT=.6}}else path=[down,p]});
+  if(lines===1){const q=path[path.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>3)path.push(p)}else path=[down,p]});
 function up(e){if(!down)return;const p=pos(e);
   if(drag){let pts=lines===1?path.concat([p]):[down,p];
     let len=0;for(let i=1;i<pts.length;i++)len+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
@@ -213,7 +213,14 @@ function up(e){if(!down)return;const p=pos(e);
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',()=>{down=null;path=[];drag=false});
 
 function wall(c,w,h){const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#1E1A29');g.addColorStop(1,'#121019');c.fillStyle=g;c.fillRect(0,0,w,h)}
-function loop(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;noteT-=dt;draw(now/1000);requestAnimationFrame(loop)}
+// Soft music that plays on its own the whole time (while Sound is on and the page is showing).
+const MEL=[196,220,261.63,293.66,329.63,392,440,523.25,587.33,659.25],BASS=[98,110,130.81,146.83];let mi=5,beat=0;
+function music(dt){if(!started||!sound||document.hidden)return;noteT-=dt;if(noteT>0)return;
+  mi=Math.max(0,Math.min(MEL.length-1,mi+[-2,-1,-1,1,1,2,0][(Math.random()*7)|0]));
+  if(Math.random()<.85)note(MEL[mi],2.8,'sine',.018);
+  if(beat%5===0)note(BASS[(Math.random()*BASS.length)|0],5,'sine',.018);
+  beat++;noteT=1.1+Math.random()*.7}
+function loop(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;music(dt);draw(now/1000);requestAnimationFrame(loop)}
 function draw(t){wall(ctx,W,H);
   const cx=R.x+R.w/2,cy=R.y+R.h/2,rg=ctx.createRadialGradient(cx,cy,0,cx,cy,Math.max(R.w,R.h)*.9);rg.addColorStop(0,'rgba(255,225,180,.10)');rg.addColorStop(1,'rgba(255,225,180,0)');ctx.fillStyle=rg;ctx.fillRect(0,0,W,H);
   ctx.drawImage(glass,0,0,W,H);

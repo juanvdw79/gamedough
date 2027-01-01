@@ -28,7 +28,7 @@ function line(x0,y0,x1,y1,col){
   ax.restore();
 }
 cv.addEventListener('pointerdown',e=>{if(!started)return;audio();undo.push();P=[e.clientX,e.clientY];tgt=P.slice();spawn(P[0],P[1]);settle=0;keep();try{cv.setPointerCapture(e.pointerId)}catch(_){}});
-cv.addEventListener('pointermove',e=>{if(!P)return;tgt=[e.clientX,e.clientY];if(noteT<=0){note([261.63,329.63,392,493.88,587.33][(Math.random()*5)|0],1.6,'sine',.018);noteT=.45}});
+cv.addEventListener('pointermove',e=>{if(!P)return;tgt=[e.clientX,e.clientY]});
 function end(){if(!P)return;P=null;settle=1.1}
 cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
 function step(dt,t){
@@ -40,7 +40,14 @@ function step(dt,t){
     if(Math.hypot(s.x-ox,s.y-oy)>.3)line(ox,oy,s.x,s.y,PALS[pal][1](ci)+(.11*fade)+')')}
   ci+=dt*20;
 }
-function loop(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;noteT-=dt;
+// Soft music that plays on its own the whole time (while Sound is on and the page is showing).
+const MEL=[261.63,293.66,329.63,392,440,523.25,587.33,659.25,783.99,880],BASS=[130.81,146.83,196,220];let mi=5,beat=0;
+function music(dt){if(!started||!sound||document.hidden)return;noteT-=dt;if(noteT>0)return;
+  mi=Math.max(0,Math.min(MEL.length-1,mi+[-2,-1,-1,1,1,2,0][(Math.random()*7)|0]));
+  if(Math.random()<.85)note(MEL[mi],3,'sine',0.018);
+  if(beat%5===0)note(BASS[(Math.random()*BASS.length)|0],5,'sine',.018);
+  beat++;noteT=1.0+Math.random()*.7}
+function loop(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;music(dt);
   // a few small steps per frame keep the strands smooth when you move fast
   for(let i=0;i<3;i++)step(dt/3,now/1000);
   draw();requestAnimationFrame(loop)}

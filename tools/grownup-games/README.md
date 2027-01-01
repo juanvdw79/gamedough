@@ -11,7 +11,9 @@ Source for the games on https://neurodough.ca/grown-ups/.
 - `build.py`: writes the pages. Run `python3 tools/grownup-games/build.py`, then commit and push (Cloudflare deploys).
 - `gate.js`: added to live games: 3 free plays per device, then the 7-day trial / subscription card (only once `CALM_PRICE_MONTHLY` and `CALM_PRICE_YEARLY` are set in wrangler.jsonc). Preview pages have no gate.
 
-House style for new games: calm, no timers, no scores, no losing, no flashing; soft optional sound; works with touch
+House style for new games: calm, no timers, no scores, no losing, no flashing; calm, continuous background music
+(a slow, soft pentatonic melody that plays on its own from Play, not only while drawing; silent when Sound is off or the tab
+is hidden; see `music()` in mandala.js) plus optional soft action sounds; works with touch
 and mouse; readable on a phone (390 px wide); dropdowns for choices, buttons for actions; Undo / Save image / Clear
 for drawing games. Adults are the audience: no cartoon characters.
 

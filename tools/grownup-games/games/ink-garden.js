@@ -34,11 +34,17 @@ function stroke(x0,y0,x1,y1,dt){
   for(let i=1;i<=n;i++){const t=i/n,x=x0+(x1-x0)*t,y=y0+(y1-y0)*t;stamp(x,y,w,.16);if(Math.random()<.03)blooms.push({x:x+(Math.random()-.5)*w,y:y+(Math.random()-.5)*w,r:w*.6,g:0,max:w*(1.4+Math.random()*1.2),c:hsl().slice()})}
 }
 cv.addEventListener('pointerdown',e=>{if(!started)return;audio();undo.push();P=[e.clientX,e.clientY];lastT=performance.now();stamp(P[0],P[1],size*S*1.1,.3);
-  blooms.push({x:P[0],y:P[1],r:size*S,g:0,max:size*S*1.8,c:hsl().slice()});note(220+Math.random()*60,1.2,'sine',.03);keep();try{cv.setPointerCapture(e.pointerId)}catch(_){}});
-cv.addEventListener('pointermove',e=>{if(!P)return;const now=performance.now(),x=e.clientX,y=e.clientY;if(Math.hypot(x-P[0],y-P[1])<1)return;stroke(P[0],P[1],x,y,(now-lastT)/1000);P=[x,y];lastT=now;
-  if(noteT<=0){note([196,220,261.63,293.66,329.63][(Math.random()*5)|0],1.4,'sine',.015);noteT=.6}});
+  blooms.push({x:P[0],y:P[1],r:size*S,g:0,max:size*S*1.8,c:hsl().slice()});keep();try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{if(!P)return;const now=performance.now(),x=e.clientX,y=e.clientY;if(Math.hypot(x-P[0],y-P[1])<1)return;stroke(P[0],P[1],x,y,(now-lastT)/1000);P=[x,y];lastT=now;});
 function end(){P=null}cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
-function loop(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;noteT-=dt;
+// Soft music that plays on its own the whole time (while Sound is on and the page is showing).
+const MEL=[146.83,164.81,196,220,246.94,293.66,329.63,392,440],BASS=[73.42,98,110];let mi=4,beat=0;
+function music(dt){if(!started||!sound||document.hidden)return;noteT-=dt;if(noteT>0)return;
+  mi=Math.max(0,Math.min(MEL.length-1,mi+[-2,-1,-1,1,1,2,0][(Math.random()*7)|0]));
+  if(Math.random()<.85)note(MEL[mi],3.2,'sine',0.022);
+  if(beat%4===0)note(BASS[(Math.random()*BASS.length)|0],5,'sine',.018);
+  beat++;noteT=1.3+Math.random()*.7}
+function loop(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;music(dt);
   // ink keeps spreading for a moment after it lands
   for(const b of blooms){const prev=b.g;b.g=Math.min(1,b.g+dt*(RM?2:.8));
     // a few very faint, soft washes as the ink soaks outwards (no hard rings)
